@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Milan – Saath dekho, saath suno</title>
+<meta name="description" content="Dosto ke saath YouTube, YT Music, apni files aur screen share – sab sync mein. Free, bina signup.">
+<meta name="theme-color" content="#0b0a12">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="home">
+<main class="hero">
+  <div class="brand"><img src="/icons/icon-192.png" alt=""> Milan</div>
+  <h1>Saath dekho. Saath suno.<br><span>Kahin se bhi.</span></h1>
+  <p class="lead">YouTube, YT Music, apni downloaded movies aur screen share – sab ek room mein, sabke saath ek hi second par. Signup nahi, download nahi.</p>
+  <div class="cta">
+    <button id="create" class="primary big">+ Naya room banao</button>
+    <form id="joinForm" class="joinform">
+      <input id="code" placeholder="Room code ya link" autocomplete="off">
+      <button class="big">Join</button>
+    </form>
+  </div>
+  <a class="btn applink" href="/app">📱 Android app download karo <span class="muted">&nbsp;– phone ki screen + awaaz share</span></a>
+  <div class="features">
+    <div><b>▶ YouTube &amp; YT Music</b><span>Sabka video seedha YouTube se HD mein – kam internet par bhi smooth</span></div>
+    <div><b>📁 File sync</b><span>Sabke paas same movie ho to bina data kharch kiye original quality</span></div>
+    <div><b>📡 File stream</b><span>Sirf aapke paas file ho to sabko live dikhao</span></div>
+    <div><b>📲 Screen share</b><span>Computer: koi bhi website / tab. Phone (app): koi bhi app – screen + awaaz</span></div>
+    <div><b>🎤 Voice + video</b><span>Mic aur camera on karke saath baat karo</span></div>
+    <div><b>💬 Chat, queue, reactions</b><span>Agla gaana queue karo, emoji udao</span></div>
+  </div>
+</main>
+<script>
+  document.getElementById('create').onclick = async () => {
+    try {
+      const r = await fetch('/api/new');
+      const { id } = await r.json();
+      location.href = '/r/' + id;
+    } catch { alert('Server se connect nahi hua'); }
+  };
+  document.getElementById('joinForm').onsubmit = (e) => {
+    e.preventDefault();
+    let v = document.getElementById('code').value.trim();
+    if (!v) return;
+    const m = v.match(/\/r\/([a-z0-9-]+)/i);
+    if (m) v = m[1];
+    location.href = '/r/' + encodeURIComponent(v.toLowerCase());
+  };
+</script>
+</body>
+</html>
