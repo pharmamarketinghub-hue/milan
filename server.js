@@ -24,6 +24,53 @@ const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, maxHttp
 app.disable('x-powered-by');
 app.use(express.json({ limit: '20kb' }));
 app.set('trust proxy', 1);
+/* ---------- two faces on one server: website (hoomie.in) and web app (app.hoomie.in) ---------- */
+const SITE_HOSTS = (process.env.SITE_HOSTS || 'hoomie.in,www.hoomie.in,site.localhost').split(',').map((h) => h.trim());
+const hostOf = (req) => String(req.headers.host || '').split(':')[0].toLowerCase();
+const isSite = (req) => SITE_HOSTS.includes(hostOf(req));
+const appOrigin = (req) => {
+  if (process.env.APP_ORIGIN) return process.env.APP_ORIGIN;
+  const h = hostOf(req), port = String(req.headers.host || '').split(':')[1];
+  if (h.endsWith('localhost')) return `http://app.localhost${port ? ':' + port : ''}`;
+  return 'https://app.' + h.replace(/^www\./, '');
+};
+const SITE_DIR = path.join(__dirname, 'site');
+const sitePages = { '/': 'index.html', '/download': 'download.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/contact': 'contact.html', '/about': 'index.html' };
+const fsP = require('fs');
+function renderSite(file, req) {
+  let html = fsP.readFileSync(path.join(SITE_DIR, file), 'utf8');
+  const client = process.env.ADSENSE_CLIENT || '';
+  html = html
+    .replace(/{{APP}}/g, appOrigin(req))
+    .replace(/{{ADSENSE_HEAD}}/g, client ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"></script><meta name="google-adsense-account" content="${client}">` : '')
+    .replace(/{{ADSENSE_CLIENT}}/g, client)
+    .replace(/{{AD_SLOT_1}}/g, process.env.ADSENSE_SLOT_1 || '')
+    .replace(/{{AD_SLOT_2}}/g, process.env.ADSENSE_SLOT_2 || '')
+    .replace(/{{YEAR}}/g, String(new Date().getFullYear()));
+  return html;
+}
+app.use((req, res, next) => {
+  if (!isSite(req)) return next();
+  if (req.method !== 'GET') return next();
+  // the Android app (older builds point at the main domain) always goes to the web app
+  if (/com\.hoomie\.app/.test(String(req.get('x-requested-with') || '')) && !req.path.startsWith('/site/')) return res.redirect(302, appOrigin(req) + req.originalUrl);
+  if (req.path === '/ads.txt') {
+    const c = (process.env.ADSENSE_CLIENT || '').replace(/^ca-/, '');
+    return res.type('text/plain').send(c ? `google.com, ${c}, DIRECT, f08c47fec0942fa0\n` : '');
+  }
+  if (req.path === '/robots.txt') return res.type('text/plain').send('User-agent: *\nAllow: /\nSitemap: https://hoomie.in/sitemap.xml\n');
+  if (req.path === '/sitemap.xml') return res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['', 'download', 'privacy', 'terms', 'contact'].map((p) => `<url><loc>https://hoomie.in/${p}</loc></url>`).join('')}</urlset>`);
+  if (req.path === '/apk') return res.redirect(302, APK_URL);
+  if (req.path === '/app') return res.redirect(302, '/download');
+  if (req.path === '/open') return res.redirect(302, appOrigin(req) + '/');
+  // old shared room links on the main domain keep working
+  if (req.path.startsWith('/r/')) return res.redirect(301, appOrigin(req) + req.originalUrl);
+  const page = sitePages[req.path.replace(/\/$/, '') || '/'];
+  if (page) return res.type('html').send(renderSite(page, req));
+  if (req.path.startsWith('/site/')) return res.sendFile(path.join(SITE_DIR, req.path.slice(6)), (e) => e && next());
+  next();
+});
+app.use('/site', express.static(SITE_DIR));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 /* ---------------- ICE / TURN ---------------- */
@@ -185,7 +232,8 @@ app.get('/api/search', async (req, res) => {
 });
 
 const APK_URL = process.env.APK_URL || 'https://github.com/pharmamarketinghub-hue/milan/releases/latest/download/Hoomie.apk';
-app.get('/app', (req, res) => res.redirect(302, APK_URL));
+// In the web app, "get the app" goes to the website's download page (ads + countdown), not straight to the APK
+app.get('/app', (req, res) => res.redirect(302, (process.env.SITE_ORIGIN || (hostOf(req).endsWith('localhost') ? `http://site.localhost:${String(req.headers.host).split(':')[1] || ''}` : 'https://hoomie.in')) + '/download'));
 
 app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'room.html')));
 

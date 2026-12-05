@@ -11,7 +11,7 @@ const ROOM_HOURS = Number(process.env.ROOM_HOURS || 5);
 const AD_REWARD = 1;
 const ADS_PER_DAY = Number(process.env.ADS_PER_DAY || 30);
 const AD_MIN_MS = Number(process.env.AD_MIN_MS || 5000);
-const SIGNUPS_PER_IP_DAY = Number(process.env.SIGNUPS_PER_IP_DAY || 3);
+const SIGNUPS_PER_IP_DAY = Number(process.env.SIGNUPS_PER_IP_DAY || 20);
 
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const today = () => new Date().toISOString().slice(0, 10);
