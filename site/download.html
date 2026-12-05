@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download Hoomie for Android – free watch party app</title>
+<meta name="description" content="Download the Hoomie Android app (APK). Watch movies together, share your phone screen with sound, video call and play games with your person.">
+<meta name="theme-color" content="#050505">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/site/site.css">
+{{ADSENSE_HEAD}}
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><symbol id="android" viewBox="0 0 24 24"><path fill="currentColor" d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.4 11.4 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></symbol></svg>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/site/img/mark.png" alt="">Hoomie</a>
+    <nav><a href="/#features">Features</a><a href="/#video">Video</a><a href="/#faq">FAQ</a><a href="{{APP}}">Web app</a></nav>
+  </div>
+</header>
+
+<main class="dl">
+  <div class="wrap">
+    <div class="dl-card">
+      <img class="appico" src="/icons/icon-192.png" alt="Hoomie app icon">
+      <h1>Hoomie for Android</h1>
+      <div class="meta"><span>Free</span><span>Android 8+</span><span>Under 15 MB</span><span>Latest version</span></div>
+
+      <div class="adslot" id="ad1">
+        <ins class="adsbygoogle" data-ad-client="{{ADSENSE_CLIENT}}" data-ad-slot="{{AD_SLOT_1}}" data-ad-format="auto" data-full-width-responsive="true"></ins>
+      </div>
+
+      <div class="countdown" id="cd">
+        <div class="ring"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" id="ringFg" cx="32" cy="32" r="28" stroke-dasharray="175.9" stroke-dashoffset="0"/></svg><b id="cdNum">10</b></div>
+        <div style="text-align:left"><b>Preparing your download…</b><div class="note">Your download link will be ready in a few seconds.</div></div>
+      </div>
+      <button class="btn red big" id="dlBtn" disabled><svg><use href="#android"/></svg>Download APK</button>
+      <p class="note" style="margin-top:10px">The download starts from our official server. No sign-up needed.</p>
+
+      <div class="adslot" id="ad2">
+        <ins class="adsbygoogle" data-ad-client="{{ADSENSE_CLIENT}}" data-ad-slot="{{AD_SLOT_2}}" data-ad-format="auto" data-full-width-responsive="true"></ins>
+      </div>
+
+      <div class="install">
+        <h3>How to install</h3>
+        <ol>
+          <li>Tap <b>Download APK</b> above and open the file when it finishes.</li>
+          <li>If Android asks, allow your browser to <b>install unknown apps</b> (only needed the first time).</li>
+          <li>Tap <b>Install</b>, then open Hoomie and enter your name – that's it.</li>
+          <li>Updating? Just install the new version over the old one. Your tokens stay.</li>
+        </ol>
+        <p class="note">On iPhone or a computer? <a href="{{APP}}">Use Hoomie in your browser</a> – no install needed.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/site/img/mark.png" alt="">Hoomie</a>
+    <nav><a href="/">Home</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a><a href="/contact">Contact</a></nav>
+    <span>© {{YEAR}} Hoomie</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // Fill the two ad slots when AdSense is set up; otherwise they stay as labelled placeholders
+  var client = '{{ADSENSE_CLIENT}}';
+  document.querySelectorAll('.adslot ins').forEach(function (ins) {
+    if (client && ins.getAttribute('data-ad-slot')) { try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {} }
+    else { ins.remove(); }
+  });
+  if (!client) document.querySelectorAll('.adslot').forEach(function (s) { s.insertAdjacentHTML('beforeend', '<span>Ad space</span>'); });
+
+  var total = 10, left = total, num = document.getElementById('cdNum'), fg = document.getElementById('ringFg'), btn = document.getElementById('dlBtn');
+  var t = setInterval(function () {
+    left--;
+    num.textContent = Math.max(0, left);
+    fg.style.strokeDashoffset = String(175.9 * (1 - left / total));
+    if (left <= 0) {
+      clearInterval(t);
+      btn.disabled = false;
+      document.querySelector('#cd b').textContent = 'Your download is ready';
+      document.querySelector('#cd .note').textContent = 'Tap the button below to download Hoomie.';
+    }
+  }, 1000);
+  btn.onclick = function () { if (!btn.disabled) location.href = '/apk'; };
+})();
+</script>
+</body>
+</html>
