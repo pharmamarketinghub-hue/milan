@@ -49,6 +49,13 @@ function renderSite(file, req) {
     .replace(/{{YEAR}}/g, String(new Date().getFullYear()));
   return html;
 }
+// Only the website (hoomie.in) should appear in Google; the web app and onrender host stay out of search
+app.use((req, res, next) => {
+  if (isSite(req)) return next();
+  if (req.path === '/robots.txt') return res.type('text/plain').send('User-agent: *\nDisallow: /\n');
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
 app.use((req, res, next) => {
   if (!isSite(req)) return next();
   if (req.method !== 'GET') return next();
@@ -363,7 +370,8 @@ async function ytMeta(id) {
 async function normalizeItem(item) {
   if (!item || typeof item !== 'object') return null;
   if (item.kind === 'youtube') {
-    const id = String(item.videoId || '');
+    let id = String(item.videoId || '');
+    if (!id && item.url) { const m = String(item.url).match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/); if (m) id = m[1]; }
     if (!/^[\w-]{11}$/.test(id)) return null;
     const meta = item.title ? { title: String(item.title), channel: String(item.channel || '') } : await ytMeta(id);
     return {
