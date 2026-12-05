@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: apk-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,6 +30,7 @@ jobs:
 
       - name: Signing key (created once, then reused so updates install over the old app)
         run: |
+          git pull --rebase --quiet || true
           if [ ! -f android-app/milan.keystore ]; then
             keytool -genkeypair -keystore android-app/milan.keystore -storetype JKS -alias milan -keyalg RSA -keysize 2048 -validity 10000 -storepass milan123 -keypass milan123 -dname "CN=Milan, O=Pharma Marketing Hub, C=IN"
             git config user.name "milan-bot"
@@ -49,7 +54,7 @@ jobs:
 
       - name: App icon + splash
         working-directory: android-app
-        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0b0a12' --iconBackgroundColorDark '#0b0a12' --splashBackgroundColor '#0b0a12' --splashBackgroundColorDark '#0b0a12' || echo "icon generation skipped"
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0c0c0c' --iconBackgroundColorDark '#0c0c0c' --splashBackgroundColor '#000000' --splashBackgroundColorDark '#000000' || echo "icon generation skipped"
 
       - name: Add native screen share
         working-directory: android-app
@@ -66,16 +71,16 @@ jobs:
           chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Collect APK
-        run: cp android-app/android/app/build/outputs/apk/debug/app-debug.apk Milan.apk
+        run: cp android-app/android/app/build/outputs/apk/debug/app-debug.apk Hoomie.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Milan-apk
-          path: Milan.apk
+          name: Hoomie-apk
+          path: Hoomie.apk
 
       - name: Publish download link
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Milan.apk --target "${{ github.sha }}" --title "Milan Android app" --notes "Build ${{ github.run_number }}. Milan.apk download karke install karein." --latest
+          gh release create latest Hoomie.apk --target "${{ github.sha }}" --title "Hoomie Android app" --notes "Build ${{ github.run_number }}. Hoomie.apk download karke install karein." --latest
