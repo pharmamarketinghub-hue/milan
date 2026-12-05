@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="/style.css">
 <script src="/artfallback.js"></script>
+<script src="/wallet.js"></script>
 </head>
 <body class="home">
 
@@ -71,6 +72,7 @@
 <section class="screen homeapp hidden" id="sHome">
   <header class="apphead">
     <div class="brandrow"><img src="/icons/mark.png" alt=""><b>Hoomie</b></div>
+    <span id="tokSlot"></span>
     <button class="avatar-btn" id="meBtn" title="Change name"></button>
   </header>
   <div class="chips">
@@ -169,7 +171,8 @@
       <label class="toggle"><span class="ti"><i class="ic img i-chat"></i></span><span class="tt"><b>Chat</b><small>Talk while watching</small></span><input type="checkbox" id="optChat" checked><i></i></label>
       <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-smile"/></svg></span><span class="tt"><b>Reactions</b><small>Send emojis while watching</small></span><input type="checkbox" id="optReact" checked><i></i></label>
     </div>
-    <button class="primary big block" id="createBtn">Create Room</button>
+    <button class="primary big block" id="createBtn">Create Room · ◎ 5</button>
+    <small class="muted center block" id="costNote">5 tokens = 5 hours of watching together</small>
   </div>
 </section>
 
@@ -212,6 +215,10 @@
   const L = (k, d) => { try { const v = localStorage.getItem('hoomie.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const S = (k, v) => { try { localStorage.setItem('hoomie.' + k, JSON.stringify(v)); } catch {} };
   const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 3500); };
+  window.hoomieToast = toast;
+  $('#tokSlot').replaceWith(window.HW.chip());
+  const createLabel = () => { const m = window.HW.me; const c = m?.roomCost || 5; $('#createBtn').textContent = `Create Room · ◎ ${c}`; $('#costNote').textContent = m ? `${c} tokens = ${m.roomHours} hours · you have ${m.tokens} tokens` : `${c} tokens = 5 hours of watching together`; };
+  window.HW.onChange(createLabel);
   const isApp = !!window.Capacitor?.isNativePlatform?.();
   const hist = [];
 
@@ -365,16 +372,15 @@
     if (item?.bad) return toast('This link can’t be played. Paste a YouTube link or a direct video link – or leave it empty.');
     btn.disabled = true; btn.textContent = 'Creating…';
     try {
-      const r = await fetch('/api/rooms', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: $('#roomName').value, private: $('#optPrivate').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null }),
-      });
-      const j = await r.json();
+      const me = window.HW.me || await window.HW.ensure();
+      if (me.tokens < me.roomCost) { window.HW.openWallet(`A room needs ${me.roomCost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`); return; }
+      const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
+      if (j.error) { if (j.status === 402) window.HW.openWallet(j.error); else toast(j.error); return; }
       const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲' }[type];
       remember({ id: j.id, key: j.key, name: j.name, icon });
       openCreated(j.id, j.key, j.name, type === 'games');
-    } catch { toast('Could not reach the server, please try again'); }
-    btn.disabled = false; btn.textContent = 'Create Room';
+    } catch (e) { toast(e?.message && !/fetch/i.test(e.message) ? e.message : 'Could not reach the server, please try again'); }
+    finally { btn.disabled = false; createLabel(); }
   };
 
   // ---------- created / share ----------

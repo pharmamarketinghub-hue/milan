@@ -18,6 +18,7 @@
     <b id="roomName">Hoomie Room</b>
     <span class="rsub"><span id="netDot" class="dot"></span><i class="ic img i-people xs"></i><span id="userCount">0</span><span id="streak" class="streak hidden"><svg class="ic xs"><use href="/icons.svg#i-flame"/></svg><b></b></span></span>
   </div>
+  <button id="timeLeft" class="timepill hidden" title="Time left – tap to extend"><svg class="ic xs"><use href="/icons.svg#i-clock"/></svg><span id="timeLeftTxt">5h</span><b>+</b></button>
   <button id="btnInvite" class="icon-btn" title="Invite"><i class="ic img i-invite"></i></button>
   <button id="btnMore" class="icon-btn" title="Settings"><i class="ic img i-settings"></i></button>
 </header>
@@ -306,6 +307,7 @@
 <div id="toasts" class="toasts"></div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/wallet.js"></script>
 <script src="/app.js"></script>
 <script src="/games.js"></script>
 </body>

@@ -90,6 +90,8 @@
     socket.on('chat', (m) => addChat(m));
     socket.on('react', (r) => { floatReact(r.emoji, r.name); addReact(r); });
     socket.on('meta', applyMeta);
+    socket.on('room:ended', () => roomEnded());
+    socket.on('room:warn', () => { toast('⏳ 10 minutes left – tap the timer to extend'); $('#timeLeft')?.classList.add('warn'); });
     socket.on('signal', onSignal);
     socket.on('game', (g) => window.HM.onGame?.(g));
     socket.on('game:stroke', (st) => window.HM.onStroke?.(st));
@@ -108,6 +110,7 @@
         $('#joinTitle').textContent = 'Could not join';
         $('#joinRoomName').textContent = res.error;
         socket.disconnect();
+        if (res.ended) roomEnded(true);
         return;
       }
       S.me = res.you;
@@ -841,6 +844,9 @@
   function applyMeta(meta) {
     if (!meta) return;
     S.meta = meta;
+    S.expiresAt = meta.expiresAt || null;
+    $('#timeLeft')?.classList.toggle('hidden', !S.expiresAt);
+    if (S.expiresAt && S.expiresAt - Date.now() > 10 * 60000) $('#timeLeft')?.classList.remove('warn');
     $('#roomName').textContent = meta.name;
     document.title = meta.name + ' · Hoomie';
     $('#joinRoomName').textContent = meta.name;
@@ -1078,6 +1084,34 @@
     }
     const p = (st.requestFullscreen || st.webkitRequestFullscreen).call(st);
     Promise.resolve(p).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => { pseudoFs = true; st.classList.add('pseudo-fs'); });
+  }
+
+  /* ---------------- room time (tokens) ---------------- */
+  setInterval(() => {
+    if (!S.expiresAt) return;
+    const ms = S.expiresAt - (typeof serverNow === 'function' ? serverNow() : Date.now());
+    const m = Math.max(0, Math.floor(ms / 60000));
+    const el = $('#timeLeftTxt');
+    if (el) el.textContent = m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`;
+    $('#timeLeft')?.classList.toggle('warn', ms < 10 * 60000);
+  }, 1000);
+  async function extendRoom() {
+    const cost = S.meta?.roomCost || 5, hrs = S.meta?.roomHours || 5;
+    if (!window.HW) return;
+    const me = window.HW.me || (await window.HW.ensure());
+    if (me.tokens < cost) return window.HW.openWallet(`Extending needs ${cost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`);
+    if (!confirm(`Add ${hrs} more hours to this room for ${cost} tokens? You have ${me.tokens}.`)) return;
+    const r = await window.HW.api(`/api/rooms/${roomId}/extend`);
+    if (r.error) { if (r.status === 402) window.HW.openWallet(r.error); else toast(r.error, 'err'); return; }
+    toast(`Room extended by ${hrs} hours ✓ (${r.tokens} tokens left)`);
+  }
+  function roomEnded(fromJoin) {
+    if (document.querySelector('.endedscreen')) return;
+    const el = document.createElement('div');
+    el.className = 'endedscreen';
+    el.innerHTML = `<div><b>${fromJoin ? 'This room has ended' : 'Room time is over'}</b><p>Rooms run for ${S.meta?.roomHours || 5} hours on ${S.meta?.roomCost || 5} tokens. Start a new one from home – your tokens are waiting.</p><a class="btn primary big" href="/">Go to Home</a></div>`;
+    document.body.appendChild(el);
+    try { peers?.forEach?.((p) => p.pc?.close?.()); } catch {}
   }
 
   /* ---------------- OTT sync ---------------- */
@@ -1338,6 +1372,7 @@
   function wire() {
     $('#btnInvite').onclick = openInvite;
     $('#btnGames').onclick = () => window.HM.openGames?.();
+    $('#timeLeft')?.addEventListener('click', extendRoom);
     $('#ottStart').onclick = () => {
       if (!canControl()) return lockedToast();
       const title = $('#ottTitleIn').value.trim();
