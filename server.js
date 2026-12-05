@@ -10,6 +10,7 @@ const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
+const { GAMES, lobbyJoin, lobbyLeave } = require('./games');
 
 const PORT = process.env.PORT || 3000;
 const MAX_USERS = Number(process.env.MAX_USERS) || 12;
@@ -17,7 +18,7 @@ const ROOM_RE = /^[a-z0-9-]{3,32}$/;
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, maxHttpBufferSize: 2e5 });
+const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, maxHttpBufferSize: 8e5 });
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '20kb' }));
@@ -92,6 +93,8 @@ app.post('/api/rooms', async (req, res) => {
   room.key = room.private ? crypto.randomBytes(6).toString('hex') : null;
   room.chatOn = b.chat !== false;
   room.reactionsOn = b.reactions !== false;
+  const sched = Number(b.scheduledAt);
+  if (sched && sched > Date.now() && sched < Date.now() + 60 * 86400000) room.scheduledAt = sched;
   if (b.item) {
     const it = await normalizeItem(b.item);
     if (it && it.kind !== 'file') { setMedia(room, it); room.media.playing = false; }
@@ -175,6 +178,11 @@ function makeRoom(id) {
     chatOn: true,
     reactionsOn: true,
     reacts: [],
+    game: null,
+    watchlist: [],
+    buffering: new Set(),
+    waitAll: true,
+    scheduledAt: null,
   };
 }
 
@@ -262,7 +270,44 @@ async function normalizeItem(item) {
   return null;
 }
 
-const roomMeta = (r) => ({ name: r.name, private: r.private, chat: r.chatOn, reactions: r.reactionsOn });
+const roomMeta = (r) => ({ name: r.name, private: r.private, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt });
+
+/* ---------- games ---------- */
+function gameView(room, uid) {
+  const g = room.game;
+  if (!g) return null;
+  const G = GAMES[g.type];
+  return {
+    type: g.type, title: G.title, phase: g.phase, min: g.min, max: g.max, winner: g.winner, msg: g.msg, host: g.host,
+    players: g.players.map((id) => ({ id, name: room.users.get(id)?.name || 'Gaya' })),
+    ...(g.phase === 'lobby' ? {} : G.view(g, uid)),
+  };
+}
+function sendGame(room) {
+  for (const id of room.users.keys()) io.to(id).emit('game', gameView(room, id));
+}
+function closeGame(room) {
+  if (room.game) clearTimeout(room.game._t);
+  room.game = null;
+  sendGame(room);
+}
+
+/* ---------- pause for everyone when someone's internet is slow ---------- */
+function autoPause(room, name) {
+  const m = room.media;
+  if (!room.waitAll || !m.playing || m.kind === 'none') return;
+  m.position = curPos(m); m.playing = false; m.autoPaused = true; m.updatedAt = Date.now();
+  emitMedia(room, name, 'wait');
+  clearTimeout(room.waitTimer);
+  room.waitTimer = setTimeout(() => { room.buffering.clear(); autoResume(room); }, 20000);
+}
+function autoResume(room) {
+  const m = room.media;
+  if (!m.autoPaused || room.buffering.size) return;
+  clearTimeout(room.waitTimer);
+  m.autoPaused = false; m.playing = true; m.updatedAt = Date.now();
+  emitMedia(room, null, 'resume');
+}
 
 function publicUser(u) {
   return { id: u.id, name: u.name, mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData };
@@ -271,10 +316,12 @@ function publicUser(u) {
 /* ---------------- Sockets ---------------- */
 io.on('connection', (socket) => {
   let room = null;
-  const hits = [];
+  const hitMap = {};
   const me = () => room && room.users.get(socket.id);
   const canControl = () => !!room && (!room.hostOnly || socket.id === room.hostId);
   const limited = (max = 8, win = 3000) => {
+    const key = max + ':' + win;
+    const hits = (hitMap[key] ||= []);
     const now = Date.now();
     while (hits.length && now - hits[0] > win) hits.shift();
     hits.push(now);
@@ -311,11 +358,14 @@ io.on('connection', (socket) => {
       chat: room.chat.slice(-60),
       live: room.live,
       meta: roomMeta(room),
+      game: null,
+      watchlist: room.watchlist,
       key: room.key,
       reacts: room.reacts.slice(-40),
       serverNow: Date.now(),
     });
     socket.to(roomId).emit('user-joined', publicUser(user));
+    socket.emit('game', gameView(room, socket.id));
     sys(room, `${user.name} joined`);
   });
 
@@ -351,6 +401,8 @@ io.on('connection', (socket) => {
     const m = room.media;
     if (m.kind === 'none') return;
     const p = Number.isFinite(position) ? Math.max(0, position) : curPos(m);
+    m.autoPaused = false;
+    room.buffering.clear();
     if (action === 'play') {
       m.position = p;
       m.playing = true;
@@ -460,7 +512,125 @@ io.on('connection', (socket) => {
     if (typeof s.name === 'string' && s.name.trim()) room.name = s.name.replace(/\s+/g, ' ').trim().slice(0, 40);
     if (typeof s.chat === 'boolean') room.chatOn = s.chat;
     if (typeof s.reactions === 'boolean') room.reactionsOn = s.reactions;
+    if (typeof s.waitAll === 'boolean') room.waitAll = s.waitAll;
+    if (s.scheduledAt === null) room.scheduledAt = null;
+    else if (Number(s.scheduledAt) > Date.now()) room.scheduledAt = Number(s.scheduledAt);
     io.to(room.id).emit('meta', roomMeta(room));
+  });
+
+  /* ----- games ----- */
+  const nameOf = (id) => room?.users.get(id)?.name || 'Koi';
+  socket.on('game:new', ({ type, mode } = {}) => {
+    if (!room || !GAMES[type] || limited(6, 4000)) return;
+    if (room.game && room.game.phase === 'play' && room.game.players.length) {
+      if (socket.id !== room.hostId && socket.id !== room.game.host) return socket.emit('toast', 'Ek game pehle se chal raha hai');
+    }
+    if (room.game) clearTimeout(room.game._t);
+    const g = GAMES[type].create(room, socket.id, { mode });
+    g.host = socket.id;
+    lobbyJoin(g, socket.id);
+    room.game = g;
+    pushChat(room, { id: crypto.randomUUID(), system: true, text: `${nameOf(socket.id)} ne ${GAMES[type].title} shuru kiya – Games mein join karo!`, ts: Date.now() });
+    sendGame(room);
+  });
+  socket.on('game:join', () => {
+    if (!room?.game) return;
+    const err = lobbyJoin(room.game, socket.id);
+    if (err) socket.emit('toast', err);
+    sendGame(room);
+  });
+  socket.on('game:leave', () => {
+    if (!room?.game) return;
+    lobbyLeave(room.game, socket.id);
+    sendGame(room);
+  });
+  socket.on('game:start', () => {
+    const g = room?.game;
+    if (!g || g.phase !== 'lobby') return;
+    if (socket.id !== g.host && socket.id !== room.hostId) return socket.emit('toast', 'Game wahi shuru karega jisne banaya');
+    if (g.players.length < g.min) return socket.emit('toast', `Kam se kam ${g.min} khiladi chahiye`);
+    GAMES[g.type].start(g, room, () => sendGame(room));
+    sendGame(room);
+  });
+  socket.on('game:act', (a = {}) => {
+    const g = room?.game;
+    if (!g || limited(40, 3000)) return;
+    const err = GAMES[g.type].act(g, socket.id, a, () => sendGame(room), nameOf);
+    if (err) socket.emit('toast', err);
+    sendGame(room);
+  });
+  socket.on('game:stroke', (st) => {
+    const g = room?.game;
+    if (!g || g.type !== 'draw' || !st || !Array.isArray(st.p)) return;
+    const s = { p: st.p.slice(0, 200).map((q) => [Number(q[0]) || 0, Number(q[1]) || 0]), c: String(st.c || '#fff').slice(0, 9), w: Math.min(40, Number(st.w) || 4) };
+    if (GAMES.draw.stroke(g, socket.id, s)) socket.to(room.id).emit('game:stroke', s);
+  });
+  socket.on('game:close', () => {
+    if (!room?.game) return;
+    if (socket.id !== room.game.host && socket.id !== room.hostId) return;
+    closeGame(room);
+  });
+
+  /* ----- watch helpers ----- */
+  socket.on('media:buffer', ({ seq, on } = {}) => {
+    if (!room || room.media.seq !== seq) return;
+    if (on) { room.buffering.add(socket.id); autoPause(room, nameOf(socket.id)); }
+    else { room.buffering.delete(socket.id); autoResume(room); }
+  });
+  socket.on('doodle', (st) => {
+    if (!room || !st || !Array.isArray(st.p) || limited(60, 2000)) return;
+    socket.to(room.id).emit('doodle', { p: st.p.slice(0, 200), c: String(st.c || '#ff2d3d').slice(0, 9), w: Math.min(20, Number(st.w) || 4) });
+  });
+  socket.on('nudge', () => {
+    const self = me();
+    if (!self || limited(4, 5000)) return;
+    socket.to(room.id).emit('nudge', { name: self.name });
+  });
+  socket.on('chat:voice', ({ data, dur } = {}) => {
+    const self = me();
+    if (!self || limited(4) || !room.chatOn) return;
+    if (typeof data !== 'string' || !data.startsWith('data:audio/') || data.length > 700000) return socket.emit('toast', 'Voice note bahut lamba hai (max 60 sec)');
+    pushChat(room, { id: crypto.randomUUID(), from: socket.id, name: self.name, voice: data, dur: Math.min(60, Number(dur) || 0), ts: Date.now() });
+    // keep memory bounded: only last 15 voice notes keep audio
+    const voices = room.chat.filter((m) => m.voice);
+    voices.slice(0, Math.max(0, voices.length - 15)).forEach((m) => { m.voice = null; m.text = '🎤 voice note (purana)'; });
+  });
+  socket.on('watch:add', async ({ text } = {}) => {
+    const self = me();
+    if (!self || limited()) return;
+    text = String(text || '').trim().slice(0, 200);
+    if (!text) return;
+    let item = null;
+    try {
+      const u = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text);
+      const host = u.hostname.replace(/^(www|m|music)\./, '');
+      const id = host === 'youtu.be' ? u.pathname.split('/')[1] : host === 'youtube.com' ? u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{11})/) || [])[1] : null;
+      if (id) item = await normalizeItem({ kind: 'youtube', videoId: id });
+    } catch {}
+    if (!room) return;
+    room.watchlist.push({ wid: crypto.randomUUID(), title: item ? item.title : text, item, thumb: item?.thumb || null, by: self.name, done: false });
+    if (room.watchlist.length > 60) room.watchlist.shift();
+    io.to(room.id).emit('watchlist', room.watchlist);
+  });
+  socket.on('watch:toggle', (wid) => {
+    if (!room) return;
+    const w = room.watchlist.find((x) => x.wid === wid);
+    if (w) w.done = !w.done;
+    io.to(room.id).emit('watchlist', room.watchlist);
+  });
+  socket.on('watch:remove', (wid) => {
+    if (!room) return;
+    room.watchlist = room.watchlist.filter((x) => x.wid !== wid);
+    io.to(room.id).emit('watchlist', room.watchlist);
+  });
+  socket.on('watch:play', (wid) => {
+    if (!room || !canControl()) return;
+    const w = room.watchlist.find((x) => x.wid === wid);
+    if (!w?.item) return;
+    setMedia(room, w.item);
+    w.done = true;
+    emitMedia(room, me()?.name, 'load');
+    io.to(room.id).emit('watchlist', room.watchlist);
   });
 
   socket.on('host:transfer', (id) => {
@@ -477,6 +647,17 @@ io.on('connection', (socket) => {
     r.users.delete(socket.id);
     room = null;
     socket.to(r.id).emit('user-left', socket.id);
+    r.buffering.delete(socket.id);
+    autoResume(r);
+    if (r.game) {
+      const g = r.game;
+      lobbyLeave(g, socket.id);
+      if (g.phase !== 'lobby' && g.players.includes(socket.id)) {
+        const left = g.players.filter((p) => r.users.has(p));
+        if (left.length < g.min) { clearTimeout(g._t); g.phase = 'over'; g.winner = left[0] || null; g.msg = `${self?.name || 'Ek khiladi'} chale gaye`; }
+      }
+      if (!r.users.size) { clearTimeout(g._t); r.game = null; } else sendGame(r);
+    }
     if (r.live?.from === socket.id) {
       r.live = null;
       io.to(r.id).emit('live', null);
