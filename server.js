@@ -11,6 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 const { GAMES, lobbyJoin, lobbyLeave } = require('./games');
+const wallet = require('./wallet');
 
 const PORT = process.env.PORT || 3000;
 const MAX_USERS = Number(process.env.MAX_USERS) || 12;
@@ -22,6 +23,7 @@ const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, maxHttp
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '20kb' }));
+app.set('trust proxy', 1);
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 /* ---------------- ICE / TURN ---------------- */
@@ -81,11 +83,47 @@ app.get('/api/config', async (req, res) => {
   res.json({ iceServers: await iceServers(), search: !!process.env.YT_API_KEY, maxUsers: MAX_USERS });
 });
 
-app.get('/api/new', (req, res) => res.json({ id: newRoomId() }));
+/* ---------- wallet: accounts, tokens, rewarded ads ---------- */
+const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: 'Server error, please try again' }); });
+const needAcct = (fn) => wrap(async (req, res) => {
+  const a = await wallet.auth(req);
+  if (!a) return res.status(401).json({ error: 'Please sign in again', relogin: true });
+  return fn(req, res, a);
+});
+app.post('/api/account', wrap(async (req, res) => {
+  const r = await wallet.create(req.ip);
+  if (r.error) return res.status(429).json(r);
+  res.json(r);
+}));
+app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json(wallet.publicAcct(a)); }));
+app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.adStart(a))));
+app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
+app.get('/api/ads-config', (req, res) => res.json({
+  // Google's public TEST ids until the real AdMob unit is set in Render env vars
+  admobRewarded: process.env.ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917',
+  admobTesting: !process.env.ADMOB_REWARDED_ID,
+  adsenseClient: process.env.ADSENSE_CLIENT || null,
+}));
 
-// Create a named room with settings (from the "Create Room" screen)
-app.post('/api/rooms', async (req, res) => {
+// Extend a running room by another block of hours
+app.post('/api/rooms/:id/extend', needAcct(async (req, res, a) => {
+  const r = await getRoom(String(req.params.id).toLowerCase());
+  if (!r) return res.status(404).json({ error: 'This room has ended' });
+  const pay = await wallet.spend(a, wallet.ROOM_COST);
+  if (pay.error) return res.status(402).json(pay);
+  r.expiresAt = Math.max(r.expiresAt || Date.now(), Date.now()) + wallet.ROOM_HOURS * 3600000;
+  r.warned = false;
+  await wallet.saveRoom(roomRecord(r)).catch(() => {});
+  io.to(r.id).emit('meta', roomMeta(r));
+  sys(r, `Room extended by ${wallet.ROOM_HOURS} hours ⏳`);
+  res.json({ ...pay, expiresAt: r.expiresAt });
+}));
+
+// Create a named room with settings (from the "Create Room" screen) – costs tokens
+app.post('/api/rooms', needAcct(async (req, res, acct) => {
   const b = req.body || {};
+  const pay = await wallet.spend(acct, wallet.ROOM_COST);
+  if (pay.error) return res.status(402).json(pay);
   const id = newRoomId();
   const room = makeRoom(id);
   room.name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Watch Party';
@@ -99,16 +137,18 @@ app.post('/api/rooms', async (req, res) => {
     const it = await normalizeItem(b.item);
     if (it && it.kind !== 'file') { setMedia(room, it); room.media.playing = false; }
   }
+  room.expiresAt = Date.now() + wallet.ROOM_HOURS * 3600000;
+  room.owner = acct._id;
   rooms.set(id, room);
-  room.cleanup = setTimeout(() => { if (room.users.size === 0) rooms.delete(id); }, 60 * 60 * 1000);
-  res.json({ id, key: room.key, name: room.name });
-});
+  await wallet.saveRoom(roomRecord(room)).catch(() => {});
+  res.json({ id, key: room.key, name: room.name, expiresAt: room.expiresAt, tokens: pay.tokens });
+}));
 
-app.get('/api/rooms/:id', (req, res) => {
-  const r = rooms.get(String(req.params.id).toLowerCase());
+app.get('/api/rooms/:id', wrap(async (req, res) => {
+  const r = await getRoom(String(req.params.id).toLowerCase());
   if (!r) return res.json({ exists: false });
-  res.json({ exists: true, name: r.name, private: r.private, users: r.users.size });
-});
+  res.json({ exists: true, name: r.name, private: r.private, users: r.users.size, expiresAt: r.expiresAt });
+}));
 
 const decode = (s) =>
   String(s || '')
@@ -151,6 +191,37 @@ app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'roo
 
 /* ---------------- Rooms ---------------- */
 const rooms = new Map();
+const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner });
+// Find a live room, or bring a paid one back after a server restart
+async function getRoom(id) {
+  const live = rooms.get(id);
+  if (live) return live.expiresAt && live.expiresAt < Date.now() ? null : live;
+  if (!ROOM_RE.test(id)) return null;
+  const m = await wallet.loadRoom(id).catch(() => null);
+  if (!m) return null;
+  if (rooms.has(id)) return rooms.get(id);
+  const r = makeRoom(id);
+  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner });
+  rooms.set(id, r);
+  return r;
+}
+// End rooms whose paid time is over; warn 10 minutes before
+setInterval(() => {
+  const now = Date.now();
+  for (const r of rooms.values()) {
+    if (!r.expiresAt) continue;
+    if (r.expiresAt <= now) {
+      io.to(r.id).emit('room:ended', { reason: 'Room time is over' });
+      io.in(r.id).disconnectSockets(true);
+      rooms.delete(r.id);
+      wallet.dropRoom(r.id).catch(() => {});
+    } else if (!r.warned && r.expiresAt - now < 10 * 60000) {
+      r.warned = true;
+      sys(r, '⏳ 10 minutes left in this room – anyone can extend it for 5 tokens');
+      io.to(r.id).emit('room:warn', { expiresAt: r.expiresAt });
+    }
+  }
+}, 30000).unref();
 
 function newRoomId() {
   const a = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -278,7 +349,7 @@ async function normalizeItem(item) {
   return null;
 }
 
-const roomMeta = (r) => ({ name: r.name, private: r.private, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt });
+const roomMeta = (r) => ({ name: r.name, private: r.private, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS });
 
 /* ---------- games ---------- */
 function gameView(room, uid) {
@@ -338,12 +409,14 @@ io.on('connection', (socket) => {
 
   socket.on('time', (cb) => typeof cb === 'function' && cb(Date.now()));
 
-  socket.on('join', ({ roomId, name, key } = {}, cb) => {
+  socket.on('join', async ({ roomId, name, key } = {}, cb) => {
     if (typeof cb !== 'function') cb = () => {};
     if (room) return cb({ error: 'Already joined' });
     roomId = String(roomId || '').toLowerCase();
     if (!ROOM_RE.test(roomId)) return cb({ error: 'Invalid room link' });
-    const r = rooms.get(roomId) || makeRoom(roomId);
+    const r = await getRoom(roomId);
+    if (!r) return cb({ error: 'This room has ended or does not exist. Create a new room from the home screen.', ended: true });
+    if (room) return cb({ error: 'Already joined' });
     if (r.private && key !== r.key) return cb({ error: 'This is a private room – you can only join with the invite link.' });
     if (r.users.size >= MAX_USERS) return cb({ error: `Room is full (max ${MAX_USERS} people)` });
     rooms.set(roomId, r);
@@ -692,7 +765,7 @@ io.on('connection', (socket) => {
     }
     if (self) sys(r, `${self.name} left`);
     if (r.users.size === 0) {
-      // keep the room 10 minutes so a refresh / short drop doesn't lose the queue
+      // paid rooms stay until their time runs out (they come back from the DB after a restart)
       r.cleanup = setTimeout(() => {
         if (r.users.size === 0) rooms.delete(r.id);
       }, 10 * 60 * 1000);
@@ -700,4 +773,4 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => console.log(`Hoomie running on http://localhost:${PORT}`));
+wallet.init().finally(() => server.listen(PORT, () => console.log(`Hoomie running on http://localhost:${PORT}`)));
