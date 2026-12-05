@@ -1,0 +1,81 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['android-app/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Signing key (created once, then reused so updates install over the old app)
+        run: |
+          if [ ! -f android-app/milan.keystore ]; then
+            keytool -genkeypair -keystore android-app/milan.keystore -storetype JKS -alias milan -keyalg RSA -keysize 2048 -validity 10000 -storepass milan123 -keypass milan123 -dname "CN=Milan, O=Pharma Marketing Hub, C=IN"
+            git config user.name "milan-bot"
+            git config user.email "milan-bot@users.noreply.github.com"
+            git add android-app/milan.keystore
+            git commit -m "Add app signing key"
+            git push
+          fi
+
+      - name: Install Capacitor
+        working-directory: android-app
+        run: npm install
+
+      - name: Write config
+        working-directory: android-app
+        run: node scripts/config.js
+
+      - name: Add Android platform
+        working-directory: android-app
+        run: npx cap add android
+
+      - name: App icon + splash
+        working-directory: android-app
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0b0a12' --iconBackgroundColorDark '#0b0a12' --splashBackgroundColor '#0b0a12' --splashBackgroundColorDark '#0b0a12' || echo "icon generation skipped"
+
+      - name: Add native screen share
+        working-directory: android-app
+        run: node scripts/patch.js
+
+      - name: Sync
+        working-directory: android-app
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: android-app/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: cp android-app/android/app/build/outputs/apk/debug/app-debug.apk Milan.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Milan-apk
+          path: Milan.apk
+
+      - name: Publish download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest Milan.apk --target "${{ github.sha }}" --title "Milan Android app" --notes "Build ${{ github.run_number }}. Milan.apk download karke install karein." --latest
