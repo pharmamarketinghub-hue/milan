@@ -14,9 +14,9 @@ function baseGame(type, min, max) {
   return { type, phase: 'lobby', players: [], min, max, winner: null, msg: '' };
 }
 function lobbyJoin(g, uid) {
-  if (g.phase !== 'lobby') return 'Game shuru ho chuka hai';
+  if (g.phase !== 'lobby') return 'The game has already started';
   if (g.players.includes(uid)) return;
-  if (g.players.length >= g.max) return `Sirf ${g.max} khiladi khel sakte hain`;
+  if (g.players.length >= g.max) return `Only ${g.max} players can play`;
   g.players.push(uid);
 }
 function lobbyLeave(g, uid) {
@@ -31,10 +31,10 @@ const tictactoe = {
   start(g) { g.phase = 'play'; g.board = Array(9).fill(null); g.turn = 0; g.line = null; g.winner = null; },
   act(g, uid, a) {
     if (a.type === 'rematch') { g.players.reverse(); this.start(g); return; }
-    if (g.phase !== 'play') return 'Game chal nahi raha';
-    if (g.players[g.turn] !== uid) return 'Abhi aapki baari nahi';
+    if (g.phase !== 'play') return 'The game is not running';
+    if (g.players[g.turn] !== uid) return 'It is not your turn';
     const i = a.cell;
-    if (!(i >= 0 && i < 9) || g.board[i] != null) return 'Ye khana bhara hai';
+    if (!(i >= 0 && i < 9) || g.board[i] != null) return 'That square is taken';
     g.board[i] = g.turn;
     for (const L of LINES) if (L.every((k) => g.board[k] === g.turn)) { g.line = L; g.winner = uid; g.phase = 'over'; return; }
     if (g.board.every((x) => x != null)) { g.phase = 'over'; g.winner = 'draw'; return; }
@@ -50,13 +50,13 @@ const connect4 = {
   start(g) { g.phase = 'play'; g.board = Array.from({ length: 6 }, () => Array(7).fill(null)); g.turn = 0; g.line = null; g.winner = null; },
   act(g, uid, a) {
     if (a.type === 'rematch') { g.players.reverse(); this.start(g); return; }
-    if (g.phase !== 'play') return 'Game chal nahi raha';
-    if (g.players[g.turn] !== uid) return 'Abhi aapki baari nahi';
+    if (g.phase !== 'play') return 'The game is not running';
+    if (g.players[g.turn] !== uid) return 'It is not your turn';
     const c = a.col;
     if (!(c >= 0 && c < 7)) return;
     let r = 5;
     while (r >= 0 && g.board[r][c] != null) r--;
-    if (r < 0) return 'Ye column bhar gaya';
+    if (r < 0) return 'That column is full';
     g.board[r][c] = g.turn;
     const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
     for (const [dr, dc] of dirs) {
@@ -82,13 +82,13 @@ const chess = {
     if (a.type === 'rematch') { g.players.reverse(); this.start(g); return; }
     if (a.type === 'resign') {
       if (g.phase !== 'play' || !g.players.includes(uid)) return;
-      g.phase = 'over'; g.winner = g.players.find((p) => p !== uid); g.msg = 'Haar maan li'; return;
+      g.phase = 'over'; g.winner = g.players.find((p) => p !== uid); g.msg = 'Resigned'; return;
     }
-    if (g.phase !== 'play') return 'Game chal nahi raha';
+    if (g.phase !== 'play') return 'The game is not running';
     const turnIdx = g._c.turn() === 'w' ? 0 : 1;
-    if (g.players[turnIdx] !== uid) return 'Abhi aapki baari nahi';
+    if (g.players[turnIdx] !== uid) return 'It is not your turn';
     let mv;
-    try { mv = g._c.move({ from: a.from, to: a.to, promotion: a.promotion || 'q' }); } catch { return 'Ye chaal sahi nahi'; }
+    try { mv = g._c.move({ from: a.from, to: a.to, promotion: a.promotion || 'q' }); } catch { return 'That move is not allowed'; }
     g.fen = g._c.fen(); g.last = { from: mv.from, to: mv.to }; g.history.push(mv.san);
     if (g._c.isCheckmate()) { g.phase = 'over'; g.winner = uid; g.msg = 'Checkmate!'; }
     else if (g._c.isDraw() || g._c.isStalemate()) { g.phase = 'over'; g.winner = 'draw'; g.msg = 'Draw'; }
@@ -129,23 +129,23 @@ const ludo = {
   },
   act(g, uid, a) {
     if (a.type === 'rematch') { this.start(g); return; }
-    if (g.phase !== 'play') return 'Game chal nahi raha';
-    if (g.players[g.turn] !== uid) return 'Abhi aapki baari nahi';
+    if (g.phase !== 'play') return 'The game is not running';
+    if (g.players[g.turn] !== uid) return 'It is not your turn';
     const color = g.colors[uid];
     if (a.type === 'roll') {
-      if (g.rolled) return 'Pehle goti chalo';
+      if (g.rolled) return 'Move a token first';
       g.dice = 1 + Math.floor(Math.random() * 6);
       g.rolled = true;
       g.sixes = g.dice === 6 ? (g.sixes || 0) + 1 : 0;
-      if (g.sixes === 3) { g.log = 'Teen baar 6 – baari gayi'; this.next(g); return; }
+      if (g.sixes === 3) { g.log = 'Three sixes – turn lost'; this.next(g); return; }
       g.movable = this.movableFor(g, color, g.dice);
-      if (!g.movable.length) { g.log = 'Koi chaal nahi'; const d = g.dice; this.next(g); g.lastDice = d; }
+      if (!g.movable.length) { g.log = 'No moves possible'; const d = g.dice; this.next(g); g.lastDice = d; }
       return;
     }
     if (a.type === 'move') {
-      if (!g.rolled) return 'Pehle dice daalo';
+      if (!g.rolled) return 'Roll the dice first';
       const i = a.token;
-      if (!g.movable.includes(i)) return 'Ye goti nahi chal sakti';
+      if (!g.movable.includes(i)) return 'That token can’t move';
       const d = g.dice;
       let pos = g.tokens[color][i];
       pos = pos === -1 ? 0 : pos + d;
@@ -157,11 +157,11 @@ const ludo = {
         if (!SAFE.has(abs)) {
           for (const [c, toks] of Object.entries(g.tokens)) {
             if (c === color) continue;
-            toks.forEach((p, k) => { if (p >= 0 && p <= 50 && (STARTS[c] + p) % 52 === abs) { toks[k] = -1; bonus = true; g.log = 'Kaat diya! ⚔️'; } });
+            toks.forEach((p, k) => { if (p >= 0 && p <= 50 && (STARTS[c] + p) % 52 === abs) { toks[k] = -1; bonus = true; g.log = 'Captured! ⚔️'; } });
           }
         }
       }
-      if (pos === 56) { bonus = true; g.log = 'Goti ghar pahunchi! 🏠'; }
+      if (pos === 56) { bonus = true; g.log = 'Token reached home! 🏠'; }
       if (g.tokens[color].every((p) => p === 56) && !g.winners.includes(uid)) {
         g.winners.push(uid);
         if (!g.winner) g.winner = uid;
@@ -178,16 +178,16 @@ const ludo = {
 
 /* ------------------------------------------------------------------ Draw & Guess */
 const WORDS = [
-  'aam', 'kela', 'chai', 'samosa', 'pizza', 'burger', 'cake', 'ice cream', 'pani puri', 'jalebi',
-  'ghar', 'school', 'car', 'bike', 'train', 'aeroplane', 'rocket', 'boat', 'bus', 'cycle',
-  'billi', 'kutta', 'haathi', 'sher', 'machli', 'titli', 'bandar', 'gaay', 'murga', 'saanp',
-  'sooraj', 'chaand', 'taara', 'baarish', 'indradhanush', 'pahaad', 'ped', 'phool', 'nadi', 'samundar',
-  'phone', 'laptop', 'TV', 'guitar', 'cricket bat', 'football', 'chashma', 'ghadi', 'chhata', 'kursi',
-  'dil', 'smile', 'cake', 'gift', 'gubbara', 'diya', 'patang', 'rakhi', 'mehendi', 'shaadi',
-  'doctor', 'police', 'teacher', 'chef', 'king', 'queen', 'bhoot', 'robot', 'alien', 'superhero',
-  'popcorn', 'camera', 'movie', 'headphones', 'mic', 'book', 'pen', 'chabi', 'darwaza', 'khidki',
-  'tota', 'mor', 'ullu', 'penguin', 'dinosaur', 'giraffe', 'zebra', 'oont', 'kachhua', 'kekda',
-  'taj mahal', 'auto rickshaw', 'tractor', 'helicopter', 'ship', 'tent', 'bed', 'sofa', 'pankha', 'bulb',
+  'apple', 'banana', 'tea', 'pizza', 'burger', 'cake', 'ice cream', 'donut', 'popcorn', 'sandwich',
+  'house', 'school', 'car', 'bike', 'train', 'airplane', 'rocket', 'boat', 'bus', 'bicycle',
+  'cat', 'dog', 'elephant', 'lion', 'fish', 'butterfly', 'monkey', 'cow', 'chicken', 'snake',
+  'sun', 'moon', 'star', 'rain', 'rainbow', 'mountain', 'tree', 'flower', 'river', 'beach',
+  'phone', 'laptop', 'tv', 'guitar', 'cricket bat', 'football', 'glasses', 'watch', 'umbrella', 'chair',
+  'heart', 'smile', 'gift', 'balloon', 'candle', 'kite', 'crown', 'ring', 'wedding', 'kiss',
+  'doctor', 'police', 'teacher', 'chef', 'king', 'queen', 'ghost', 'robot', 'alien', 'superhero',
+  'camera', 'movie', 'headphones', 'microphone', 'book', 'pen', 'key', 'door', 'window', 'clock',
+  'parrot', 'peacock', 'owl', 'penguin', 'dinosaur', 'giraffe', 'zebra', 'camel', 'turtle', 'crab',
+  'taj mahal', 'tractor', 'helicopter', 'ship', 'tent', 'bed', 'sofa', 'fan', 'light bulb', 'snowman',
 ];
 const ROUND_MS = 80000;
 const draw = {
@@ -212,7 +212,7 @@ const draw = {
   reveal(g, tick) {
     clearTimeout(g._t);
     g.phase = 'reveal'; g.endsAt = Date.now() + 5000;
-    g.feed.push({ sys: true, text: `Word tha: ${g.word}` });
+    g.feed.push({ sys: true, text: `The word was: ${g.word}` });
     g._t = setTimeout(() => {
       g.round++;
       if (g.round > g.totalRounds) {
@@ -243,12 +243,12 @@ const draw = {
         g.scores[uid] = (g.scores[uid] || 0) + pts;
         g.scores[drawerId] = (g.scores[drawerId] || 0) + 25;
         g.guessed.push(uid);
-        g.feed.push({ sys: true, ok: true, text: `${nameOf(uid)} ne sahi guess kiya! +${pts}` });
+        g.feed.push({ sys: true, ok: true, text: `${nameOf(uid)} guessed it! +${pts}` });
         const guessers = g.players.filter((p) => p !== drawerId);
         if (guessers.every((p) => g.guessed.includes(p))) this.reveal(g, tick);
       } else {
         const close = g.phase === 'draw' && g.word && norm(text).length > 2 && norm(g.word).includes(norm(text)) && uid !== drawerId;
-        if (uid === drawerId && g.phase === 'draw') return 'Drawer guess nahi kar sakta';
+        if (uid === drawerId && g.phase === 'draw') return 'The drawer can’t guess';
         g.feed.push({ name: nameOf(uid), text, close });
       }
       if (g.feed.length > 40) g.feed.splice(0, g.feed.length - 40);
@@ -277,28 +277,28 @@ const draw = {
 /* ------------------------------------------------------------------ Couple Corner (answer → reveal) */
 const DECKS = {
   wyr: [
-    ['Pahaad trip', 'Beach trip'], ['Chai', 'Coffee'], ['Movie ghar par', 'Movie theatre mein'], ['Subah jaldi uthna', 'Raat der tak jaagna'],
-    ['Biryani', 'Pizza'], ['Message', 'Call'], ['Surprise gift', 'Surprise date'], ['Horror movie', 'Romantic movie'],
-    ['Long drive', 'Long walk'], ['Paise bachana', 'Ghoomne mein kharch'], ['Baarish', 'Sardi'], ['Cook karna', 'Order karna'],
-    ['Gaana gaana', 'Dance karna'], ['Kutta', 'Billi'], ['Shaadi mein dance', 'Shaadi mein khana'], ['Ek din bina phone', 'Ek din bina khana'],
+    ['Mountain trip', 'Beach trip'], ['Tea', 'Coffee'], ['Movie at home', 'Movie at the cinema'], ['Early bird', 'Night owl'],
+    ['Biryani', 'Pizza'], ['Texting', 'Calling'], ['Surprise gift', 'Surprise date'], ['Horror movie', 'Romantic movie'],
+    ['Long drive', 'Long walk'], ['Save money', 'Spend on travel'], ['Rainy day', 'Snowy day'], ['Cook together', 'Order in'],
+    ['Sing', 'Dance'], ['Dogs', 'Cats'], ['Dance at the wedding', 'Eat at the wedding'], ['A day without phone', 'A day without food'],
   ],
   daily: [
-    'Aaj ka sabse achha pal kya tha?', 'Agar abhi saath hote to kya karte?', 'Hamari pehli baat tumhe yaad hai? Kya thi?',
-    'Ek cheez jo tumhe mujhme sabse achhi lagti hai?', 'Agle mahine saath kya karna chahoge?', 'Tumhara aaj ka mood ek gaane mein?',
-    'Kaunsi aadat tum badalna chahte ho?', 'Bachpan ki sabse pyaari yaad?', 'Dream vacation kahan?', 'Aaj kis baat par hansi aayi?',
-    'Mujhe 3 shabdon mein describe karo', 'Kaunsi movie saath dekhni hai?',
+    'What was the best moment of your day?', 'If we were together right now, what would we do?', 'Do you remember our first conversation? What was it?',
+    'What is one thing you love most about me?', 'What should we do together next month?', 'Describe your mood today as a song.',
+    'Which habit do you want to change?', 'What is your sweetest childhood memory?', 'Where is your dream vacation?', 'What made you laugh today?',
+    'Describe me in three words.', 'Which movie should we watch together next?',
   ],
   quiz: [
-    ['Mera favourite khana?', ['Biryani', 'Pizza', 'Dal chawal', 'Momos']], ['Main gussa ho jaun to kya chahiye?', ['Chocolate', 'Space', 'Hug', 'Sorry bolo']],
-    ['Mera favourite season?', ['Garmi', 'Sardi', 'Baarish', 'Basant']], ['Weekend par main kya karna pasand karta/karti hoon?', ['Sona', 'Ghoomna', 'Movies', 'Doston se milna']],
-    ['Mera dream job?', ['Business', 'Doctor', 'Artist', 'Traveller']], ['Main sabse zyada kis cheez se darta/darti hoon?', ['Andhera', 'Kide', 'Oonchai', 'Akelapan']],
-    ['Mera favourite colour?', ['Laal', 'Kaala', 'Neela', 'Safed']], ['Mujhe kaunsa gift sabse achha lagega?', ['Kapde', 'Gadget', 'Handmade', 'Trip']],
+    ['My favourite food?', ['Biryani', 'Pizza', 'Home food', 'Momos']], ['When I am upset, what do I need?', ['Chocolate', 'Some space', 'A hug', 'An apology']],
+    ['My favourite season?', ['Summer', 'Winter', 'Monsoon', 'Spring']], ['What do I love doing on weekends?', ['Sleeping', 'Going out', 'Movies', 'Meeting friends']],
+    ['My dream job?', ['Business', 'Doctor', 'Artist', 'Traveller']], ['What am I most afraid of?', ['The dark', 'Insects', 'Heights', 'Being alone']],
+    ['My favourite colour?', ['Red', 'Black', 'Blue', 'White']], ['Which gift would I love most?', ['Clothes', 'A gadget', 'Something handmade', 'A trip']],
   ],
   truth: [
-    'Truth: Mujhe pehli baar dekh kar kya socha tha?', 'Dare: Apni sabse funny selfie camera par dikhao', 'Truth: Tumhara sabse embarrassing moment?',
-    'Dare: 10 second ek gaana gao', 'Truth: Koi aisi baat jo maine kabhi nahi jaani?', 'Dare: Mera naam 3 alag andaaz mein bolo',
-    'Truth: Mujhe kitna miss karte ho 1-10?', 'Dare: Abhi ek cute voice note bhejo', 'Truth: Tumhara secret talent?', 'Dare: Ek minute tak sirf English mein baat karo',
-    'Truth: Hamari sabse achhi yaad?', 'Dare: Apna favourite dance step dikhao',
+    'Truth: What did you think when you first saw me?', 'Dare: Show your funniest selfie face on camera', 'Truth: What is your most embarrassing moment?',
+    'Dare: Sing a song for 10 seconds', 'Truth: Tell me something I have never known about you', 'Dare: Say my name in three different styles',
+    'Truth: How much do you miss me, from 1 to 10?', 'Dare: Send a cute voice note right now', 'Truth: What is your secret talent?', 'Dare: Speak only in a funny accent for one minute',
+    'Truth: What is our best memory?', 'Dare: Show your favourite dance move',
   ],
 };
 const talk = {
@@ -332,7 +332,7 @@ const talk = {
   },
   view(g, uid) {
     const d = DECKS[g.mode][g.card];
-    const card = g.mode === 'wyr' ? { q: 'Kya chunoge?', options: d } : g.mode === 'quiz' ? { q: d[0], options: d[1] } : { q: d };
+    const card = g.mode === 'wyr' ? { q: 'Would you rather…', options: d } : g.mode === 'quiz' ? { q: d[0], options: d[1] } : { q: d };
     return {
       mode: g.mode, card, revealed: g.revealed, subject: g.players[g.subject], scores: g.scores,
       answered: Object.keys(g.answers),
