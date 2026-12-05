@@ -76,7 +76,7 @@ async function iceServers() {
 }
 
 /* ---------------- HTTP API ---------------- */
-app.get('/health', (req, res) => res.json({ ok: true, rooms: rooms.size }));
+app.get('/health', (req, res) => res.json({ ok: true, rooms: rooms.size, store: wallet.storeKind() }));
 
 app.get('/api/config', async (req, res) => {
   res.set('Cache-Control', 'no-store');

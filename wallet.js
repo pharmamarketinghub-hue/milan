@@ -27,7 +27,10 @@ async function init() {
   if (process.env.MONGODB_URI) {
     try {
       const { MongoClient } = require('mongodb');
-      const client = new MongoClient(process.env.MONGODB_URI);
+      // The password can live in its own env var so the URI itself holds no secret
+      let uri = process.env.MONGODB_URI;
+      if (process.env.MONGODB_PASSWORD) uri = uri.replace(/<db_password>|<password>/, encodeURIComponent(process.env.MONGODB_PASSWORD.trim()));
+      const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
       await client.connect();
       const db = client.db(process.env.MONGODB_DB || 'hoomie');
       col = db.collection('accounts');
@@ -166,4 +169,5 @@ async function dropRoom(id) {
   if (c) await c.deleteOne({ _id: id }); else rmem.delete(id);
 }
 
-module.exports = { saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
+const storeKind = () => (col ? 'mongodb' : 'file');
+module.exports = { storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
