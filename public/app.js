@@ -123,6 +123,8 @@
       renderWatchlist(res.watchlist || []);
       bumpStreak();
       if (new URLSearchParams(location.search).get('games') && !doJoin.opened) { doJoin.opened = true; setTimeout(() => window.HM.openGames?.(), 400); }
+      const tool = new URLSearchParams(location.search).get('tool');
+      if (tool && !doJoin.toolDone) { doJoin.toolDone = true; setTimeout(() => openTool(tool), 600); }
       applyMeta(res.meta);
       $('#reactList').replaceChildren();
       (res.reacts || []).forEach((r) => addReact(r, true));
@@ -1084,6 +1086,16 @@
     }
     const p = (st.requestFullscreen || st.webkitRequestFullscreen).call(st);
     Promise.resolve(p).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => { pseudoFs = true; st.classList.add('pseudo-fs'); });
+  }
+
+  /* ---------------- toolkit shortcuts from the home screen ---------------- */
+  function flash(el) { if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2400); }
+  function openTool(tool) {
+    const alone = S.users.size < 2;
+    if (tool === 'sleep') return setSleep(true);
+    if (tool === 'memory') return alone ? (toast('Memories work best together – invite your person, turn cameras on, then tap 📷'), flash($('#btnMemory'))) : makeMemory();
+    if (tool === 'nudge') { flash($('#btnNudge')); return toast(alone ? 'Invite your person – then tap 💓 any time to buzz their phone' : 'Tap 💓 to buzz their phone'); }
+    if (tool === 'voice') { document.querySelector('[data-tab="chat"]')?.click(); flash($('#btnVoice')); return toast('Tap 🎤 to record, tap again to send'); }
   }
 
   /* ---------------- room time (tokens) ---------------- */

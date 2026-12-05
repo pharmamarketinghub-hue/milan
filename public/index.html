@@ -123,11 +123,11 @@
 
   <div class="sect"><h3>Long Distance Toolkit</h3></div>
   <div class="feat">
-    <div><img src="/art/sleep.webp" alt=""><b>Sleep Together</b><small>Stay on call with calming sounds</small></div>
-    <div><img src="/art/nudge.webp" alt=""><b>Miss You 💓</b><small>One tap – their phone buzzes</small></div>
-    <div><img src="/art/memory.webp" alt=""><b>Memories</b><small>Photo cards of your time together</small></div>
-    <div><img src="/art/schedule.webp" alt=""><b>Movie Night Plan</b><small>Countdown + calendar</small></div>
-    <div><img src="/art/voice.webp" alt=""><b>Voice Notes</b><small>Talk instead of typing</small></div>
+    <button type="button" data-tool="sleep"><img src="/art/sleep.webp" alt=""><b>Sleep Together</b><small>Stay on call with calming sounds</small></button>
+    <button type="button" data-tool="nudge"><img src="/art/nudge.webp" alt=""><b>Miss You 💓</b><small>One tap – their phone buzzes</small></button>
+    <button type="button" data-tool="memory"><img src="/art/memory.webp" alt=""><b>Memories</b><small>Photo cards of your time together</small></button>
+    <button type="button" data-tool="schedule"><img src="/art/schedule.webp" alt=""><b>Movie Night Plan</b><small>Countdown + calendar</small></button>
+    <button type="button" data-tool="voice"><img src="/art/voice.webp" alt=""><b>Voice Notes</b><small>Talk instead of typing</small></button>
   </div>
 
   <div class="sect"><h3>Continue Watching</h3></div>
@@ -313,6 +313,27 @@
   $('#meetDate').onchange = (e) => { S('meet', e.target.value); renderMeet(); };
   $('#meetCard').onclick = (e) => { if (e.target.id !== 'meetDate') { try { $('#meetDate').showPicker(); } catch { $('#meetDate').click(); } } };
   function roomUrl(id, key) { return '/r/' + id + (key ? '?k=' + key : ''); }
+
+  // ---------- Long Distance Toolkit: open the tool in your latest live room, or create one ----------
+  let pendingTool = null;
+  async function openTool(tool) {
+    if (tool === 'schedule') {
+      pendingTool = null;
+      setType('youtube'); show('sCreate');
+      setTimeout(() => { const el = $('#schedIn'); el?.scrollIntoView({ block: 'center' }); el?.focus(); el?.showPicker?.(); }, 300);
+      return toast('Pick a date & time – your person gets a countdown and a calendar invite');
+    }
+    for (const r of L('recent', []).slice(0, 5)) {
+      try {
+        const j = await (await fetch('/api/rooms/' + r.id)).json();
+        if (j.exists) { location.href = roomUrl(r.id, r.key) + (r.key ? '&' : '?') + 'tool=' + tool; return; }
+      } catch {}
+    }
+    pendingTool = tool;
+    setType('youtube'); show('sCreate');
+    toast('Create a room first – the tool opens inside it');
+  }
+  $$('[data-tool]').forEach((b) => (b.onclick = () => openTool(b.dataset.tool)));
   function remember(r) {
     const list = L('recent', []).filter((x) => x.id !== r.id);
     list.unshift({ ...r, ts: Date.now() });
@@ -393,7 +414,9 @@
     const msg = `Watch with me 🍿 "${name}" – join on Hoomie: ${shareUrl}`;
     $('#cWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     $('#cTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(shareUrl) + '&text=' + encodeURIComponent(`Watch with me 🍿 "${name}" on Hoomie`);
-    $('#cEnter').href = roomUrl(id, key) + (games ? (key ? '&' : '?') + 'games=1' : '');
+    const extra = games ? 'games=1' : pendingTool ? 'tool=' + pendingTool : '';
+    $('#cEnter').href = roomUrl(id, key) + (extra ? (key ? '&' : '?') + extra : '');
+    pendingTool = null;
     show('sCreated');
   }
   async function copy() {
