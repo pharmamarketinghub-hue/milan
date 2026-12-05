@@ -1,0 +1,52 @@
+// Adds the native screen-share code, permissions, service, deps and signing to the generated Android project.
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..');
+const app = path.join(root, 'android', 'app');
+const pkgDir = path.join(app, 'src', 'main', 'java', 'com', 'pharmamarketinghub', 'milan');
+fs.mkdirSync(pkgDir, { recursive: true });
+for (const f of ['MainActivity.java', 'ScreenSharePlugin.java', 'ScreenShareService.java']) {
+  fs.copyFileSync(path.join(root, 'native', f), path.join(pkgDir, f));
+}
+// Remove a Kotlin MainActivity if the template generated one
+const kt = path.join(pkgDir, 'MainActivity.kt');
+if (fs.existsSync(kt)) fs.unlinkSync(kt);
+
+// Manifest
+const mf = path.join(app, 'src', 'main', 'AndroidManifest.xml');
+let m = fs.readFileSync(mf, 'utf8');
+const perms = [
+  'android.permission.CAMERA',
+  'android.permission.RECORD_AUDIO',
+  'android.permission.MODIFY_AUDIO_SETTINGS',
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION',
+  'android.permission.FOREGROUND_SERVICE_MICROPHONE',
+  'android.permission.POST_NOTIFICATIONS',
+  'android.permission.WAKE_LOCK',
+];
+const permXml = perms.filter((p) => !m.includes(`"${p}"`)).map((p) => `    <uses-permission android:name="${p}" />`).join('\n');
+m = m.replace(/(\s*)<application/, `\n${permXml}\n$1<application`);
+m = m.replace('</application>', `    <service android:name=".ScreenShareService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />\n    </application>`);
+if (!m.includes('hardwareAccelerated')) m = m.replace('<application', '<application android:hardwareAccelerated="true"');
+fs.writeFileSync(mf, m);
+
+// Gradle: deps + fixed signing key (so updates install over the old app)
+const bg = path.join(app, 'build.gradle');
+let g = fs.readFileSync(bg, 'utf8');
+if (!g.includes('androidx.webkit:webkit')) g = g.replace(/dependencies\s*\{/, `dependencies {\n    implementation "androidx.webkit:webkit:$rootProject.ext.androidxWebkitVersion"`);
+const run = process.env.GITHUB_RUN_NUMBER || '1';
+g = g.replace(/versionCode\s+\d+/, `versionCode ${run}`).replace(/versionName\s+"[^"]*"/, `versionName "1.0.${run}"`);
+const signing = `
+    signingConfigs {
+        milan {
+            storeFile file("../../milan.keystore")
+            storePassword "milan123"
+            keyAlias "milan"
+            keyPassword "milan123"
+        }
+    }`;
+g = g.replace(/android\s*\{/, (s) => s + signing);
+g = g.replace(/buildTypes\s*\{/, `buildTypes {\n        debug {\n            signingConfig signingConfigs.milan\n        }`);
+fs.writeFileSync(bg, g);
+console.log('patched');
