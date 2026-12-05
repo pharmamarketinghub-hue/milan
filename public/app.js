@@ -24,7 +24,8 @@
     }
     return el;
   }
-  const ic = (n, cls = '') => `<svg class="ic ${cls}"><use href="/icons.svg#i-${n}"/></svg>`;
+  const IMG_ICONS = { mic: 'mic', 'mic-off': 'mic-off', video: 'camera', 'video-off': 'camera-off', cast: 'screen', smartphone: 'screen', 'user-plus': 'invite', 'share-2': 'invite', settings: 'settings', 'message-circle': 'chat', users: 'people', 'gamepad-2': 'games', clapperboard: 'movie', link: 'link', 'folder-open': 'file', radio: 'live' };
+  const ic = (n, cls = '') => (IMG_ICONS[n] ? `<i class="ic img i-${IMG_ICONS[n]} ${cls}"></i>` : `<svg class="ic ${cls}"><use href="/icons.svg#i-${n}"/></svg>`);
   const fmt = (t) => {
     t = Math.max(0, Math.floor(t || 0));
     const hh = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = String(t % 60).padStart(2, '0');
@@ -62,7 +63,7 @@
   const local = { cam: new MediaStream(), mic: null, camTrack: null, screen: null, file: null, native: null };
   const serverNow = () => Date.now() + S.offset;
   const canControl = () => !S.hostOnly || S.me === S.hostId;
-  const lockedToast = () => toast('Host ne controls lock kiye hain – sirf host chala sakta hai.');
+  const lockedToast = () => toast('The host has locked the controls.');
 
   /* ---------------- socket ---------------- */
   let socket;
@@ -95,6 +96,7 @@
     socket.on('toast', (t) => toast(String(t)));
     socket.on('watchlist', renderWatchlist);
     socket.on('nudge', onNudge);
+    socket.on('ott:countdown', ottCountdown);
     socket.on('doodle', (st) => doodleDraw(st, true));
   }
 
@@ -103,7 +105,7 @@
       if (res?.error) {
         toast(res.error, 'err');
         $('#joinModal').classList.remove('hidden');
-        $('#joinTitle').textContent = 'Join nahi ho paaya';
+        $('#joinTitle').textContent = 'Could not join';
         $('#joinRoomName').textContent = res.error;
         socket.disconnect();
         return;
@@ -146,7 +148,7 @@
   }
   setInterval(() => socket?.connected && syncClock(), 60000);
 
-  function setNet(ok) { $('#netDot').classList.toggle('ok', ok); if (!ok && S.joined) toast('Connection toot gaya – dobara jod rahe hain…', 'err'); }
+  function setNet(ok) { $('#netDot').classList.toggle('ok', ok); if (!ok && S.joined) toast('Connection lost – reconnecting…', 'err'); }
 
   function updateMe() {
     if (!socket?.connected) return;
@@ -166,7 +168,7 @@
     return (ytApi ||= new Promise((res) => {
       window.onYouTubeIframeAPIReady = () => res();
       const s = h('script', { src: 'https://www.youtube.com/iframe_api' });
-      s.onerror = () => toast('YouTube load nahi hua – internet check karein', 'err');
+      s.onerror = () => toast('YouTube failed to load – check your internet', 'err');
       document.head.append(s);
     }));
   }
@@ -193,30 +195,34 @@
     if (e.data === 0 && mode === 'youtube' && S.media) socket.emit('media:ended', { seq: S.media.seq });
   }
   function onYTError(e) {
-    const msg = { 2: 'Video ID galat hai', 5: 'Ye video browser me nahi chal sakta', 100: 'Video nahi mila ya private hai', 101: 'Is video ke owner ne doosri websites par chalana band kiya hai', 150: 'Is video ke owner ne doosri websites par chalana band kiya hai' }[e.data];
-    toast((msg || 'YouTube error ' + e.data) + '. Agla item chalaya ja raha hai (ya screen share use karein).', 'err');
+    const msg = { 2: 'Invalid video ID', 5: 'This video can’t play in the browser', 100: 'Video not found or private', 101: 'The owner of this video does not allow it to be played on other sites', 150: 'The owner of this video does not allow it to be played on other sites' }[e.data];
+    toast((msg || 'YouTube error ' + e.data) + '. Playing the next item (or use screen share).', 'err');
     if (S.media) socket.emit('media:ended', { seq: S.media.seq });
   }
 
   const P = {
     ready() {
+      if (mode === 'ott') return true;
       if (mode === 'youtube') return ytReady && typeof ytPlayer?.getCurrentTime === 'function';
       if (mode === 'file' || mode === 'url') return vid.readyState >= 1;
       return false;
     },
-    cur() { return mode === 'youtube' ? ytPlayer.getCurrentTime() || 0 : vid.currentTime || 0; },
-    dur() { return mode === 'youtube' ? ytPlayer.getDuration() || 0 : isFinite(vid.duration) ? vid.duration : 0; },
+    cur() { return mode === 'ott' ? expected() : mode === 'youtube' ? ytPlayer.getCurrentTime() || 0 : vid.currentTime || 0; },
+    dur() { return mode === 'ott' ? 0 : mode === 'youtube' ? ytPlayer.getDuration() || 0 : isFinite(vid.duration) ? vid.duration : 0; },
     playing() {
+      if (mode === 'ott') return !!S.media?.playing;
       if (mode === 'youtube') { const s = ytPlayer.getPlayerState(); return s === 1 || s === 3; }
       return !vid.paused && !vid.ended;
     },
     play() {
+      if (mode === 'ott') return;
       if (mode === 'youtube') ytPlayer.playVideo();
       else vid.play()?.catch((err) => { if (err.name === 'NotAllowedError') showTap(() => { vid.play(); syncNow(true); }); });
     },
-    pause() { if (mode === 'youtube') ytPlayer.pauseVideo(); else vid.pause(); },
-    seek(t) { if (mode === 'youtube') ytPlayer.seekTo(t, true); else vid.currentTime = t; },
+    pause() { if (mode === 'ott') return; if (mode === 'youtube') ytPlayer.pauseVideo(); else vid.pause(); },
+    seek(t) { if (mode === 'ott') return; if (mode === 'youtube') ytPlayer.seekTo(t, true); else vid.currentTime = t; },
     rate(r) {
+      if (mode === 'ott') return;
       if (mode === 'youtube') { if (ytPlayer.getPlaybackRate() !== r) ytPlayer.setPlaybackRate(r); }
       else if (vid.playbackRate !== r) vid.playbackRate = r;
     },
@@ -236,8 +242,8 @@
 
   async function applyMedia(m, by, action) {
     if (!m) return;
-    if (action === 'wait') toast(`${by || 'Kisi'} ka internet slow hai – video sabke liye ruka hai ⏳`);
-    if (action === 'resume') toast('Sab ready – video chal pada ▶');
+    if (action === 'wait') toast(`${by || 'Someone'} has slow internet – paused for everyone ⏳`);
+    if (action === 'resume') toast('Everyone is ready – playing ▶');
     if (m.seq !== S.media?.seq) bufReported = false;
     S.media = m;
     renderNowPlaying(by, action);
@@ -294,14 +300,15 @@
   vid.addEventListener('error', () => {
     if (!vid.getAttribute('src') && !hls) return;
     toast(mode === 'file'
-      ? 'Ye file browser me nahi chal rahi (format/codec support nahi). MP4 (H.264) try karein.'
-      : 'Ye link play nahi hua. Website dikhane ke liye Screen share → Chrome Tab use karein.', 'err');
+      ? 'This file can’t play in the browser (unsupported format). Try an MP4 (H.264) file.'
+      : 'This link couldn’t be played. To show a website use Share → Chrome Tab.', 'err');
   });
 
   let stuckTicks = 0;
   function syncNow(force) {
     const m = S.media;
     if (!m || m.kind === 'none' || mode !== m.kind || !P.ready()) return;
+    if (mode === 'ott') return;
     const shouldPlay = m.playing && !S.live;
     const d = P.dur();
     const exp = expected();
@@ -342,7 +349,8 @@
   }
 
   function renderStage() {
-    const ids = ['stageEmpty', 'ytWrap', 'fileVideo', 'liveVideo', 'streamVideo'];
+    const ids = ['stageEmpty', 'ytWrap', 'fileVideo', 'liveVideo', 'streamVideo', 'ottStage'];
+    $('#stage')?.classList.toggle('ottmode', !S.live && S.media?.kind === 'ott');
     const show = (id) => ids.forEach((x) => $('#' + x).classList.toggle('hidden', x !== id));
     const lv = $('#liveVideo');
     $('#needFile').classList.add('hidden');
@@ -354,9 +362,9 @@
       $('#liveBanner').classList.remove('hidden');
       $('#stopLive').classList.toggle('hidden', !mine);
       $('#controls').classList.add('disabled');
-      if (mine && live.kind === 'file') { $('#liveText').textContent = 'Aap file stream kar rahe hain' + (live.label ? ': ' + live.label : ''); show('streamVideo'); return; }
+      if (mine && live.kind === 'file') { $('#liveText').textContent = 'You are streaming a file' + (live.label ? ': ' + live.label : ''); show('streamVideo'); return; }
       const stream = mine ? local.screen : remoteStream(live.from, live.kind);
-      $('#liveText').textContent = (mine ? `Aap ${what} kar rahe hain` : `${u?.name || 'Koi'} ${what} kar rahe hain`) + (stream ? '' : ' · connect ho raha hai…');
+      $('#liveText').textContent = (mine ? `You are ${what === 'screen share' ? 'sharing your screen' : 'streaming a file'}` : `${u?.name || 'Someone'} is ${what === 'screen share' ? 'sharing their screen' : 'streaming a file'}`) + (stream ? '' : ' · connecting…');
       if (lv.srcObject !== stream) lv.srcObject = stream;
       lv.muted = mine;
       lv.volume = volume;
@@ -370,9 +378,19 @@
     const m = S.media;
     if (!m || m.kind === 'none') return show('stageEmpty');
     if (m.kind === 'youtube') return show('ytWrap');
+    if (m.kind === 'ott') {
+      show('ottStage');
+      $('#ottSvc').textContent = m.service;
+      $('#ottTitle').textContent = m.title;
+      const HOME = { Netflix: 'https://www.netflix.com', 'Prime Video': 'https://www.primevideo.com', JioHotstar: 'https://www.hotstar.com', SonyLIV: 'https://www.sonyliv.com', ZEE5: 'https://www.zee5.com', 'Disney+': 'https://www.disneyplus.com', 'Apple TV+': 'https://tv.apple.com', YouTube: 'https://www.youtube.com' };
+      const url = m.url || HOME[m.service];
+      $('#ottOpen').classList.toggle('hidden', !url);
+      if (url) { $('#ottOpen').href = url; $('#ottOpen').textContent = 'Open ' + m.service; }
+      return;
+    }
     show('fileVideo');
     if (m.kind === 'file' && !vid.getAttribute('src')) {
-      $('#needFileText').textContent = `"${m.fileName}" ${m.fileSize ? '(' + fmtSize(m.fileSize) + ') ' : ''}chal rahi hai. Aapke paas same file hai to choose karein – nahi to jisne chalayi hai usse "File stream" use karne ko kahein.`;
+      $('#needFileText').textContent = `"${m.fileName}" ${m.fileSize ? '(' + fmtSize(m.fileSize) + ') ' : ''}is playing. If you have the same file, choose it – otherwise ask them to use "File stream".`;
       $('#needFile').classList.remove('hidden');
     }
   }
@@ -413,7 +431,7 @@
       if (pc.connectionState === 'failed') {
         pc.restartIce();
         const u = S.users.get(id);
-        toast(`${u?.name || 'Ek user'} se direct connection nahi ban paa raha. (TURN server lagane se theek hoga)`, 'err');
+        toast(`Can’t connect directly to ${u?.name || 'a user'}. (A TURN server will fix this)`, 'err');
       }
     };
     for (const [t, s, k] of localTracks()) addTrackTo(p, t, s, k);
@@ -525,7 +543,7 @@
         local.mic = s.getAudioTracks()[0];
         local.cam.addTrack(local.mic);
         publishCamTrack(local.mic);
-      } catch (e) { return toast('Mic ki permission nahi mili. Browser ke address bar me 🔒 par click karke allow karein.', 'err'); }
+      } catch (e) { return toast('Microphone permission was denied. Click the 🔒 in the address bar to allow it.', 'err'); }
     }
     updateMe(); renderTiles(); renderActions();
   }
@@ -540,7 +558,7 @@
         local.camTrack = s.getVideoTracks()[0];
         local.cam.addTrack(local.camTrack);
         publishCamTrack(local.camTrack);
-      } catch (e) { return toast('Camera ki permission nahi mili.', 'err'); }
+      } catch (e) { return toast('Camera permission was denied.', 'err'); }
     }
     updateMe(); renderTiles(); renderActions();
   }
@@ -564,11 +582,11 @@
 
   async function startScreen() {
     if (local.screen || local.file) { stopScreen(); stopFileStream(); return; }
-    if (S.live && S.live.from !== S.me && !canControl()) return toast('Koi aur abhi share kar raha hai.');
+    if (S.live && S.live.from !== S.me && !canControl()) return toast('Someone else is sharing right now.');
     if (isNativeApp() && nativePlugin('ScreenShare')) return startNativeScreen();
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      if (/Android/i.test(navigator.userAgent)) return toast(h('span', {}, 'Phone ke browser se screen share nahi hota. ', h('a', { href: '/app' }, 'Hoomie Android app download karo'), ' – usse phone ki screen aur awaaz dono jaati hai.'), 'err');
-      return toast('Is device/browser me screen share nahi hota. Computer par Chrome ya Edge use karein.', 'err');
+      if (/Android/i.test(navigator.userAgent)) return toast(h('span', {}, 'Phone browsers can’t share the screen. ', h('a', { href: '/app' }, 'download the Hoomie Android app'), ' – it shares your phone screen and sound.'), 'err');
+      return toast('Screen sharing isn’t supported here. Use Chrome or Edge on a computer.', 'err');
     }
     const q = QUALITY[S.quality] || QUALITY.hd;
     let s;
@@ -579,12 +597,12 @@
         systemAudio: 'include', surfaceSwitching: 'include', selfBrowserSurface: 'exclude',
       });
     } catch (e) {
-      if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast('Screen share shuru nahi hua: ' + e.message, 'err');
+      if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast('Screen share could not start: ' + e.message, 'err');
       return;
     }
     const vt = s.getVideoTracks()[0];
     if (vt) { vt.contentHint = S.contentMode; vt.addEventListener('ended', () => stopScreen()); }
-    if (!s.getAudioTracks().length) toast('Awaaz nahi jaa rahi. Awaaz ke liye share karte waqt "Chrome Tab" chunein aur "Also share tab audio" ON rakhein.');
+    if (!s.getAudioTracks().length) toast('No sound is being shared. For sound, pick a "Chrome Tab" and turn on "Also share tab audio".');
     goLive(s);
   }
 
@@ -645,11 +663,11 @@
     let info;
     try { info = await NS.start({ maxWidth: q.maxWidth, fps: q.fps, quality: q.jpeg }); }
     catch (e) {
-      if (!/denied|cancel/i.test(String(e?.message || e))) toast('Screen share shuru nahi hua: ' + (e?.message || e), 'err');
+      if (!/denied|cancel/i.test(String(e?.message || e))) toast('Screen share could not start: ' + (e?.message || e), 'err');
       return;
     }
     let port;
-    try { port = await portP; } catch { toast('Screen share connect nahi hua, dobara try karein.', 'err'); NS.stop().catch(() => {}); return; }
+    try { port = await portP; } catch { toast('Screen share could not connect, please try again.', 'err'); NS.stop().catch(() => {}); return; }
 
     const canvas = document.createElement('canvas');
     canvas.width = info.width || 720; canvas.height = info.height || 1280;
@@ -689,7 +707,7 @@
         dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
       } catch (e) { console.warn('pcm', e); }
     } else {
-      toast('Is phone par app ki awaaz share nahi ho sakti (Android 10+ chahiye) – sirf screen jaayegi.');
+      toast('App sound can’t be shared on this phone (needs Android 10+) – only the screen will be shared.');
     }
 
     let decoding = false, pending = null, lastBmp = null;
@@ -729,20 +747,20 @@
       },
     };
     goLive(stream);
-    toast('Phone ki screen share ho rahi hai. Ab koi bhi app kholo – sab dekh rahe hain. Rokne ke liye Hoomie me "Stop" dabao.');
+    toast('Your phone screen is being shared. Open any app – everyone can see it. Tap "Stop" in Hoomie to end.');
   }
 
   /* ---------------- file stream (only you have the file) ---------------- */
   async function startFileStream(f) {
-    if (S.live && S.live.from !== S.me && !canControl()) return toast('Koi aur abhi share kar raha hai.');
+    if (S.live && S.live.from !== S.me && !canControl()) return toast('Someone else is sharing right now.');
     if (local.screen) stopScreen(true);
     if (local.file) stopFileStream(true);
     const el = $('#streamVideo');
     el.src = URL.createObjectURL(f);
     el.volume = volume;
-    try { await el.play(); } catch { toast('Ye file browser me nahi chal rahi. MP4 (H.264) try karein.', 'err'); return; }
+    try { await el.play(); } catch { toast('This file can’t play in the browser. Try an MP4 (H.264) file.', 'err'); return; }
     const cap = el.captureStream ? el.captureStream() : el.mozCaptureStream?.();
-    if (!cap) return toast('Is browser me file stream nahi hota. Chrome use karein.', 'err');
+    if (!cap) return toast('This browser can’t stream files. Please use Chrome.', 'err');
     if (!cap.getTracks().length) await new Promise((r) => { cap.addEventListener('addtrack', r, { once: true }); setTimeout(r, 1500); });
     cap.getVideoTracks().forEach((t) => (t.contentHint = 'motion'));
     cap.addEventListener('addtrack', (e) => {
@@ -814,7 +832,7 @@
       const av = el.querySelector('.avatar span');
       av.textContent = ((u.name || '?').trim()[0] || '?').toUpperCase();
       av.style.background = avatarBg(u.name || '?');
-      el.querySelector('.tname').textContent = (id === S.hostId ? '👑 ' : '') + u.name + (me ? ' (Aap)' : '') + (u.mic ? ' 🎤' : ' 🔇');
+      el.querySelector('.tname').textContent = (id === S.hostId ? '👑 ' : '') + u.name + (me ? ' (You)' : '') + (u.mic ? ' 🎤' : ' 🔇');
       watchLevel(id, stream, el);
     }
     $('#userCount').textContent = S.users.size;
@@ -828,7 +846,7 @@
     $('#joinRoomName').textContent = meta.name;
     const chatOff = !meta.chat;
     $('#chatInput').disabled = chatOff;
-    $('#chatInput').placeholder = chatOff ? 'Host ne chat band kiya hai' : 'Type a message…';
+    $('#chatInput').placeholder = chatOff ? 'The host turned chat off' : 'Type a message…';
     $('#reactBar').classList.toggle('noreact', !meta.reactions);
     $('#setChat').checked = !!meta.chat;
     $('#setWait').checked = meta.waitAll !== false;
@@ -862,7 +880,7 @@
           h('div', { class: 't' }, u.id === S.me ? 'You' : u.name),
           h('div', { class: 'c' }, [u.id === S.hostId ? 'Host' : 'Joined', u.mic ? '🎤' : null, u.cam ? '📷' : null, u.lowData ? '🐢' : null].filter(Boolean).join(' · '))),
         u.id === S.hostId ? h('span', { class: 'crown' }, '👑') : null,
-        iAmHost && u.id !== S.me ? h('button', { class: 'small', onclick: () => socket.emit('host:transfer', u.id) }, 'Host banao') : null)));
+        iAmHost && u.id !== S.me ? h('button', { class: 'small', onclick: () => socket.emit('host:transfer', u.id) }, 'Make host') : null)));
     $('#userCount').textContent = S.users.size;
     renderInvite();
   }
@@ -875,15 +893,15 @@
     $('#iName').textContent = name;
     $('#iMeta').textContent = `👤 ${S.users.size}/12 joined` + (S.meta?.private ? ' · 🔒 Private' : '');
     $('#iLink').textContent = url.replace(/^https?:\/\//, '');
-    const msg = `Mere saath dekho 🍿 "${name}" – Hoomie par join karo: ${url}`;
+    const msg = `Watch with me 🍿 "${name}" – join on Hoomie: ${url}`;
     $('#iWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
-    $('#iTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(`Mere saath dekho 🍿 "${name}" – Hoomie par`);
+    $('#iTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(`Watch with me 🍿 "${name}" on Hoomie`);
   }
   async function copyInvite() {
-    try { await navigator.clipboard.writeText(inviteUrl()); toast('Link copy ho gaya ✓'); } catch { prompt('Link copy karo:', inviteUrl()); }
+    try { await navigator.clipboard.writeText(inviteUrl()); toast('Link copied ✓'); } catch { prompt('Copy this link:', inviteUrl()); }
   }
   async function shareInvite() {
-    if (navigator.share) { try { await navigator.share({ title: 'Hoomie', text: `Mere saath dekho 🍿 "${S.meta?.name || 'Hoomie'}"`, url: inviteUrl() }); } catch {} }
+    if (navigator.share) { try { await navigator.share({ title: 'Hoomie', text: `Watch with me 🍿 "${S.meta?.name || 'Hoomie'}"`, url: inviteUrl() }); } catch {} }
     else window.open($('#iWa').href, '_blank');
   }
   function openInvite() { renderInvite(); $('#inviteSheet').classList.remove('hidden'); }
@@ -892,16 +910,16 @@
     const list = $('#queueList');
     const c = $('#qCount');
     c.textContent = S.queue.length; c.classList.toggle('hidden', !S.queue.length);
-    if (!S.queue.length) return list.replaceChildren(h('div', { class: 'empty' }, 'Queue khaali hai. Link paste karke "+ Queue" dabao.'));
+    if (!S.queue.length) return list.replaceChildren(h('div', { class: 'empty' }, 'The queue is empty. Paste a link and tap "Queue".'));
     list.replaceChildren(...S.queue.map((q, i) =>
       h('div', { class: 'row' },
         q.thumb ? h('img', { src: q.thumb, alt: '', loading: 'lazy' }) : h('span', {}, '🎞'),
         h('div', { class: 'grow' }, h('div', { class: 't', title: q.title }, `${i + 1}. ${q.title}`), h('div', { class: 'c' }, q.by ? 'by ' + q.by : '')),
-        h('button', { class: 'small', title: 'Abhi chalao', onclick: () => (canControl() ? socket.emit('queue:play', q.qid) : lockedToast()) }, '▶'),
-        h('button', { class: 'small', title: 'Hatao', onclick: () => (canControl() ? socket.emit('queue:remove', q.qid) : lockedToast()) }, '✕'))));
+        h('button', { class: 'small', title: 'Play now', onclick: () => (canControl() ? socket.emit('queue:play', q.qid) : lockedToast()) }, '▶'),
+        h('button', { class: 'small', title: 'Remove', onclick: () => (canControl() ? socket.emit('queue:remove', q.qid) : lockedToast()) }, '✕'))));
   }
 
-  const ACTION_TEXT = { play: 'ne play kiya', pause: 'ne pause kiya', seek: 'ne aage/peeche kiya', rate: 'ne speed badli', load: 'ne chalaya', wait: 'ka internet slow – sabke liye ruka ⏳', resume: '' };
+  const ACTION_TEXT = { play: 'played', pause: 'paused', seek: 'skipped', rate: 'changed the speed', load: 'started this', wait: 'has slow internet – paused for everyone ⏳', resume: '' };
   function renderNowPlaying(by, action) {
     const m = S.media, el = $('#nowPlaying');
     if (!m || m.kind === 'none') return el.replaceChildren();
@@ -981,7 +999,7 @@
     else if (host === 'youtube.com' || host === 'youtube-nocookie.com')
       id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live|v)\/([\w-]{11})/) || [])[1];
     if (id && /^[\w-]{11}$/.test(id)) return { kind: 'youtube', videoId: id };
-    if (host === 'youtube.com') return { error: 'Is YouTube link me video nahi mila. Kisi ek video/gaane ka link paste karein (playlist/channel nahi).' };
+    if (host === 'youtube.com') return { error: 'No video found in this YouTube link. Paste a link to a single video or song (not a playlist or channel).' };
     if (/\.(mp4|webm|m4v|mov|ogv|ogg|mp3|m4a|aac|wav|flac|m3u8)$/i.test(u.pathname)) return { kind: 'url', url: u.href };
     return { site: u.href };
   }
@@ -992,10 +1010,10 @@
     if (!r) return;
     if (r.search) return doSearch(r.search);
     if (r.error) return toast(r.error, 'err');
-    if (r.site) return toast('Ye video ka direct link nahi hai. Website saath dekhne ke liye: 🖥 Screen share → "Chrome Tab" chunein → us website ka tab select karein.');
+    if (r.site) return toast('That’s not a direct video link. To watch a website together: Share → "Chrome Tab" → pick that site’s tab.');
     if (!canControl()) return lockedToast();
     socket.emit(toQueue ? 'queue:add' : 'media:load', r);
-    if (toQueue) toast('Queue me add ho gaya');
+    if (toQueue) toast('Added to queue');
     input.value = '';
     $('#searchResults').classList.add('hidden');
     closeSheet();
@@ -1004,15 +1022,15 @@
   async function doSearch(q) {
     const box = $('#searchResults');
     if (!S.config.search) {
-      return toast('Naam se search abhi on nahi hai. YouTube / YT Music app me gaana kholo → Share → Copy link → yahan paste karo.');
+      return toast('Search by name isn’t enabled yet. In the YouTube app open the video → Share → Copy link → paste it here.');
     }
     box.classList.remove('hidden');
-    box.replaceChildren(h('div', { class: 'empty' }, 'Dhoondh rahe hain…'));
+    box.replaceChildren(h('div', { class: 'empty' }, 'Searching…'));
     try {
       const r = await fetch('/api/search?q=' + encodeURIComponent(q));
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
-      if (!j.items.length) return box.replaceChildren(h('div', { class: 'empty' }, 'Kuch nahi mila'));
+      if (!j.items.length) return box.replaceChildren(h('div', { class: 'empty' }, 'Nothing found'));
       box.replaceChildren(
         h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', {}, 'Results'), h('button', { class: 'small ghost', onclick: () => box.classList.add('hidden') }, '✕')),
         ...j.items.map((it) => {
@@ -1021,10 +1039,10 @@
             h('img', { src: it.thumb, alt: '', loading: 'lazy' }),
             h('div', { class: 'meta' }, h('div', { class: 't', title: it.title }, it.title), h('div', { class: 'c' }, it.channel)),
             h('button', { class: 'small primary', onclick: () => { if (!canControl()) return lockedToast(); socket.emit('media:load', item); box.classList.add('hidden'); closeSheet(); } }, '▶'),
-            h('button', { class: 'small', onclick: () => { if (!canControl()) return lockedToast(); socket.emit('queue:add', item); toast('Queue me add: ' + it.title); } }, '+'));
+            h('button', { class: 'small', onclick: () => { if (!canControl()) return lockedToast(); socket.emit('queue:add', item); toast('Added to queue: ' + it.title); } }, '+'));
         }));
     } catch (e) {
-      box.replaceChildren(h('div', { class: 'empty' }, 'Search nahi hua: ' + (e.message || 'error')));
+      box.replaceChildren(h('div', { class: 'empty' }, 'Search failed: ' + (e.message || 'error')));
     }
   }
 
@@ -1060,6 +1078,27 @@
     }
     const p = (st.requestFullscreen || st.webkitRequestFullscreen).call(st);
     Promise.resolve(p).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => { pseudoFs = true; st.classList.add('pseudo-fs'); });
+  }
+
+  /* ---------------- OTT sync ---------------- */
+  const hms = (t) => { t = Math.max(0, Math.floor(t)); return `${Math.floor(t / 3600)}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+  setInterval(() => {
+    if (S.media?.kind !== 'ott') return;
+    $('#ottClock').textContent = hms(expected());
+    $('#ottStatus').textContent = S.media.playing ? '● Playing in sync' : 'Paused';
+    $('#ottStatus').classList.toggle('on', !!S.media.playing);
+    $('#ottGo').textContent = S.media.playing ? 'Pause for everyone' : '3-2-1 Play together';
+  }, 250);
+  function ottCountdown({ at, by }) {
+    const el = $('#ottCount');
+    el.classList.remove('hidden');
+    const tick = () => {
+      const left = Math.ceil((at - serverNow()) / 1000);
+      if (left <= 0) { el.textContent = 'PLAY ▶'; navigator.vibrate?.(200); setTimeout(() => el.classList.add('hidden'), 900); return; }
+      el.innerHTML = `<small>${by ? by + ' started the countdown' : 'Get ready'}</small><b>${left}</b><small>Press play in your app at zero</small>`;
+      setTimeout(tick, 100);
+    };
+    tick();
   }
 
   /* ---------------- pause for everyone (buffer report) ---------------- */
@@ -1098,10 +1137,10 @@
   let rec = null, recChunks = [], recStart = 0, recT = null, recCancelled = false;
   async function toggleVoice() {
     if (rec) { rec.stop(); return; }
-    if (S.meta && !S.meta.chat) return toast('Host ne chat band kiya hai');
+    if (S.meta && !S.meta.chat) return toast('The host turned chat off');
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-    catch { return toast('Mic ki permission nahi mili', 'err'); }
+    catch { return toast('Microphone permission was denied', 'err'); }
     const mime = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || '';
     rec = new MediaRecorder(stream, { mimeType: mime || undefined, audioBitsPerSecond: 32000 });
     recChunks = []; recStart = Date.now(); recCancelled = false;
@@ -1133,14 +1172,14 @@
   function renderWatchlist(list) {
     S.watchlist = list || [];
     const box = $('#watchList');
-    if (!S.watchlist.length) return box.replaceChildren(h('div', { class: 'empty' }, 'Watchlist khaali hai – upar movie ya link daalo 🍿'));
+    if (!S.watchlist.length) return box.replaceChildren(h('div', { class: 'empty' }, 'Your watchlist is empty – add a movie or link above 🍿'));
     box.replaceChildren(...S.watchlist.slice().reverse().map((w) =>
       h('div', { class: 'row' + (w.done ? ' done' : '') },
         w.thumb ? h('img', { src: w.thumb, alt: '', loading: 'lazy' }) : h('div', { class: 'wl-ic', html: ic('clapperboard') }),
-        h('div', { class: 'grow' }, h('div', { class: 't', title: w.title }, w.title), h('div', { class: 'c' }, (w.done ? '✓ Dekh liya · ' : '') + 'by ' + w.by)),
-        w.item ? h('button', { class: 'icon-btn sm', title: 'Abhi chalao', html: ic('play'), onclick: () => (canControl() ? socket.emit('watch:play', w.wid) : lockedToast()) }) : null,
-        h('button', { class: 'icon-btn sm', title: 'Dekh liya', html: ic('check'), onclick: () => socket.emit('watch:toggle', w.wid) }),
-        h('button', { class: 'icon-btn sm', title: 'Hatao', html: ic('trash-2'), onclick: () => socket.emit('watch:remove', w.wid) }))));
+        h('div', { class: 'grow' }, h('div', { class: 't', title: w.title }, w.title), h('div', { class: 'c' }, (w.done ? '✓ Watched · ' : '') + 'by ' + w.by)),
+        w.item ? h('button', { class: 'icon-btn sm', title: 'Play now', html: ic('play'), onclick: () => (canControl() ? socket.emit('watch:play', w.wid) : lockedToast()) }) : null,
+        h('button', { class: 'icon-btn sm', title: 'Watched', html: ic('check'), onclick: () => socket.emit('watch:toggle', w.wid) }),
+        h('button', { class: 'icon-btn sm', title: 'Remove', html: ic('trash-2'), onclick: () => socket.emit('watch:remove', w.wid) }))));
   }
 
   /* ---------------- schedule ---------------- */
@@ -1155,12 +1194,12 @@
     const z = (n) => String(n).padStart(2, '0');
     const gcal = (t) => `${t.getUTCFullYear()}${z(t.getUTCMonth() + 1)}${z(t.getUTCDate())}T${z(t.getUTCHours())}${z(t.getUTCMinutes())}00Z`;
     $('#schedCal').href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(name + ' – Hoomie') +
-      '&dates=' + gcal(d) + '/' + gcal(new Date(at + 2 * 3600000)) + '&details=' + encodeURIComponent('Saath dekhne ke liye join karo: ' + inviteUrl());
+      '&dates=' + gcal(d) + '/' + gcal(new Date(at + 2 * 3600000)) + '&details=' + encodeURIComponent('Join to watch together: ' + inviteUrl());
     const tick = () => {
       const ms = at - Date.now();
-      if (ms <= 0) { $('#schedText').textContent = `${name} shuru ho gaya! 🍿`; return; }
+      if (ms <= 0) { $('#schedText').textContent = `${name} has started! 🍿`; return; }
       const hh = Math.floor(ms / 3600000), mm = Math.floor((ms % 3600000) / 60000), ss = Math.floor((ms % 60000) / 1000);
-      $('#schedText').textContent = `${name} shuru hone mein ${hh ? hh + 'h ' : ''}${mm}m ${hh ? '' : ss + 's'} · ${d.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
+      $('#schedText').textContent = `${name} starts in ${hh ? hh + 'h ' : ''}${mm}m ${hh ? '' : ss + 's'} · ${d.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
     };
     tick(); schedT = setInterval(tick, 1000);
   }
@@ -1172,13 +1211,13 @@
     const yest = new Date(Date.now() - 86400000).toDateString();
     let st = load(key, { last: null, n: 0 });
     if (st.last !== today) { st = { last: today, n: st.last === yest ? st.n + 1 : 1 }; save(key, st); }
-    if (st.n >= 2) { $('#streak').classList.remove('hidden'); $('#streak b').textContent = st.n; $('#streak').title = `${st.n} din lagataar saath 🔥`; }
+    if (st.n >= 2) { $('#streak').classList.remove('hidden'); $('#streak b').textContent = st.n; $('#streak').title = `${st.n} days in a row together 🔥`; }
   }
 
   /* ---------------- nudge ---------------- */
   function onNudge({ name }) {
     navigator.vibrate?.([120, 80, 120, 80, 220]);
-    toast(`💓 ${name} ne aapko yaad kiya`);
+    toast(`💓 ${name} is missing you`);
     const fx = $('#nudgeFx');
     for (let i = 0; i < 14; i++) {
       const el = h('span', { style: `left:${10 + Math.random() * 80}%;animation-delay:${Math.random() * 0.6}s;font-size:${22 + Math.random() * 26}px` }, '❤');
@@ -1205,7 +1244,7 @@
     $('#stage').classList.toggle('doodling', on);
     $('#doodleBar').classList.toggle('hidden', !on);
     $('#btnDoodle').classList.toggle('on', on);
-    if (on) toast('Video par ungli se draw karo – sabko dikhega ✏️');
+    if (on) toast('Draw on the video – everyone will see it ✏️');
   }
   const dpos = (e) => { const r = dcv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
   dcv.addEventListener('pointerdown', (e) => {
@@ -1249,7 +1288,7 @@
       const tick = () => { $('#sleepClock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
       tick(); clockT = setInterval(tick, 10000);
       $('#sleepUsers').replaceChildren(...[...S.users.values()].map((u) => h('span', { class: 'gp' }, h('i', { style: `background:${avatarBg(u.name)}` }, (u.name[0] || '?').toUpperCase()), u.id === S.me ? 'You' : u.name, u.mic ? ' 🎤' : '')));
-      if (!local.mic) toast('Tip: Mic on karo taaki baat ho sake 🎤');
+      if (!local.mic) toast('Tip: turn your mic on so you can talk 🎤');
     } else stopNoise();
   }
 
@@ -1266,7 +1305,7 @@
     if (main) frames.push(main);
     frames.push(...vids);
     const pad = 70, top = 200;
-    if (!frames.length) { x.fillStyle = '#1a1a1d'; x.fillRect(pad, top, W - pad * 2, 760); x.fillStyle = '#9a9aa3'; x.font = '42px system-ui'; x.textAlign = 'center'; x.fillText('Camera on karo – photo mein aaoge 📷', W / 2, top + 380); }
+    if (!frames.length) { x.fillStyle = '#1a1a1d'; x.fillRect(pad, top, W - pad * 2, 760); x.fillStyle = '#9a9aa3'; x.font = '42px system-ui'; x.textAlign = 'center'; x.fillText('Turn your camera on to be in the photo 📷', W / 2, top + 380); }
     const cols = frames.length > 1 ? 2 : 1;
     const cw = (W - pad * 2 - (cols - 1) * 24) / cols, chh = frames.length > 2 ? 360 : 760;
     frames.slice(0, 4).forEach((v, i) => {
@@ -1291,7 +1330,7 @@
     $('#memorySheet').classList.remove('hidden');
     $('#memoryShare').onclick = async () => {
       try { const blob = await (await fetch(url)).blob(); await navigator.share({ files: [new File([blob], 'hoomie-memory.png', { type: 'image/png' })], title: 'Hoomie memory' }); }
-      catch { toast('Share nahi hua – Save dabao'); }
+      catch { toast('Could not share – tap Save instead'); }
     };
   }
 
@@ -1299,10 +1338,19 @@
   function wire() {
     $('#btnInvite').onclick = openInvite;
     $('#btnGames').onclick = () => window.HM.openGames?.();
+    $('#ottStart').onclick = () => {
+      if (!canControl()) return lockedToast();
+      const title = $('#ottTitleIn').value.trim();
+      if (!title) return toast('Enter the movie or show name');
+      socket.emit('media:load', { kind: 'ott', service: $('#ottService').value, title, url: $('#ottUrlIn').value.trim() });
+      setTimeout(() => socket.emit('media:ctl', { action: 'pause', position: 0 }), 300);
+      closeSheet();
+    };
+    $('#ottGo').onclick = () => { if (!canControl()) return lockedToast(); if (S.media?.playing) socket.emit('media:ctl', { action: 'pause', position: expected() }); else socket.emit('ott:countdown', { position: expected() }); };
     $('#btnVoice').onclick = toggleVoice;
     $('#recCancel').onclick = () => { recCancelled = true; rec?.stop(); };
     $('#watchForm').onsubmit = (e) => { e.preventDefault(); const v = $('#watchInput').value.trim(); if (v) socket.emit('watch:add', { text: v }); $('#watchInput').value = ''; };
-    $('#btnNudge').onclick = () => { socket.emit('nudge'); toast('💓 Yaad bhej diya'); const b = $('#btnNudge'); b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 800); };
+    $('#btnNudge').onclick = () => { socket.emit('nudge'); toast('💓 Sent'); const b = $('#btnNudge'); b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 800); };
     $('#btnDoodle').onclick = () => setDoodle(!doodleOn);
     $('#doodleDone').onclick = () => setDoodle(false);
     $$('#doodleBar .swatch').forEach((b) => (b.onclick = () => { dColor = b.dataset.c; $$('#doodleBar .swatch').forEach((x) => x.classList.toggle('on', x === b)); }));
@@ -1312,7 +1360,7 @@
     $('#btnMemory').onclick = makeMemory;
     $('#memorySheet').addEventListener('click', (e) => { if (e.target.id === 'memorySheet') e.currentTarget.classList.add('hidden'); });
     $('#setWait').onchange = (e) => socket.emit('room:settings', { waitAll: e.target.checked });
-    $('#setSchedBtn').onclick = () => { const v = $('#setSched').value; socket.emit('room:settings', { scheduledAt: v ? new Date(v).getTime() : null }); toast(v ? 'Schedule set ✓' : 'Schedule hata diya'); };
+    $('#setSchedBtn').onclick = () => { const v = $('#setSched').value; socket.emit('room:settings', { scheduledAt: v ? new Date(v).getTime() : null }); toast(v ? 'Schedule set ✓' : 'Schedule removed'); };
     window.addEventListener('resize', () => { if (doodleOn) sizeDoodle(); });
     $('#inviteBtn2').onclick = openInvite;
     $('#inviteSheet').addEventListener('click', (e) => { if (e.target.id === 'inviteSheet') e.currentTarget.classList.add('hidden'); });
@@ -1320,7 +1368,7 @@
     $('#iShare').onclick = shareInvite; $('#iMore').onclick = shareInvite;
     $('#btnMore').onclick = () => jumpTab('settings');
     $$('[data-jump]').forEach((b) => (b.onclick = () => jumpTab(b.dataset.jump)));
-    $('#pasteUrl').onclick = async () => { try { $('#urlInput').value = await navigator.clipboard.readText(); } catch { toast('Long press karke paste karo'); } };
+    $('#pasteUrl').onclick = async () => { try { $('#urlInput').value = await navigator.clipboard.readText(); } catch { toast('Long-press the box to paste'); } };
     $('#typeYt').onclick = () => $('#urlInput').focus();
     $('#setChat').onchange = (e) => socket.emit('room:settings', { chat: e.target.checked });
     $('#setReact').onchange = (e) => socket.emit('room:settings', { reactions: e.target.checked });
@@ -1398,8 +1446,8 @@
     $('#btnAdd').onclick = () => { $('#addSheet').classList.remove('hidden'); setTimeout(() => !isMobileWeb() && !isNativeApp() && $('#urlInput').focus(), 50); };
     $('#addSheet').addEventListener('click', (e) => { if (e.target.id === 'addSheet') closeSheet(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); $('#inviteSheet').classList.add('hidden'); } });
-    if (isNativeApp()) { $('#optScreenTitle').textContent = 'Phone Screen'; $('#optScreenSub').textContent = 'Koi bhi app + awaaz'; }
-    else if (isMobileWeb()) { $('#optScreenTitle').textContent = 'Phone Screen'; $('#optScreenSub').textContent = 'Android app se'; }
+    if (isNativeApp()) { $('#optScreenTitle').textContent = 'Phone Screen'; $('#optScreenSub').textContent = 'Any app + sound'; }
+    else if (isMobileWeb()) { $('#optScreenTitle').textContent = 'Phone Screen'; $('#optScreenSub').textContent = 'Needs Android app'; }
     if (isMobileWeb() && /Android/i.test(navigator.userAgent) && !load('bannerClosed', false)) $('#appBanner').classList.remove('hidden');
     $('#closeBanner').onclick = () => { $('#appBanner').classList.add('hidden'); save('bannerClosed', true); };
 
@@ -1416,7 +1464,7 @@
       if (m?.kind === 'file' && (pickingForNeed || (!vid.getAttribute('src') && (f.name === m.fileName || f.size === m.fileSize)))) {
         pickingForNeed = false;
         localFiles.set(fileKey(m.fileName, m.fileSize), f);
-        if (m.fileSize && f.size !== m.fileSize) toast('Dhyan dein: ye file size alag hai – shayad doosra version ho, sync thoda alag ho sakta hai.');
+        if (m.fileSize && f.size !== m.fileSize) toast('Note: this file has a different size – it may be another version, so sync could be slightly off.');
         loadedSeq = -1;
         applyMedia(m);
         return;
@@ -1424,12 +1472,12 @@
       pickingForNeed = false;
       if (!canControl()) return lockedToast();
       socket.emit('media:load', { kind: 'file', fileName: f.name, fileSize: f.size });
-      toast('Doosron ko bhi same file choose karni hogi. Agar unke paas nahi hai to "📡 File stream" use karein.');
+      toast('Others need to pick the same file. If they don’t have it, use "File stream".');
     };
     $('#pickStreamFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; closeSheet(); if (f) startFileStream(f); };
 
-    $('#reactPicker').replaceChildren(...REACTS.map((em) => h('button', { title: 'React', onclick: () => { if (S.meta && !S.meta.reactions) return toast('Host ne reactions band kiye hain'); socket.emit('react', em); } }, em)));
-    $('#reactList').replaceChildren(h('div', { class: 'empty' }, 'Abhi koi reaction nahi – upar emoji dabao ❤️'));
+    $('#reactPicker').replaceChildren(...REACTS.map((em) => h('button', { title: 'React', onclick: () => { if (S.meta && !S.meta.reactions) return toast('The host turned reactions off'); socket.emit('react', em); } }, em)));
+    $('#reactList').replaceChildren(h('div', { class: 'empty' }, 'No reactions yet – tap an emoji above ❤️'));
 
     $$('.tabs button').forEach((b) => (b.onclick = () => {
       $$('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
@@ -1452,7 +1500,7 @@
       const q = QUALITY[S.quality];
       local.screen?.getVideoTracks()[0]?.applyConstraints({ width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: q.fps } }).catch(() => {});
       reapplyAll();
-      toast('Quality badal di');
+      toast('Quality updated');
     };
     $('#contentMode').onchange = (e) => {
       S.contentMode = e.target.value; save('contentMode', S.contentMode);
@@ -1479,7 +1527,7 @@
     socket: () => socket,
     me: () => S.me,
     isHost: () => S.me === S.hostId,
-    nameOf: (id) => S.users.get(id)?.name || 'Koi',
+    nameOf: (id) => S.users.get(id)?.name || 'Someone',
   };
   wire();
   renderActions();

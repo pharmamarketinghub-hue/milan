@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Hoomie – Watch Together. Feel Closer.</title>
-<meta name="description" content="Hoomie: apne logon ke saath YouTube, YT Music, movies aur screen share – sab sync mein. Free, bina signup.">
+<meta name="description" content="Hoomie: watch YouTube, music, movies and screen share with your people – perfectly in sync. Free, no signup.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -34,7 +34,7 @@
         <span class="heart h1">❤</span><span class="heart h2">❤</span>
       </div>
       <h2>Watch Movies<br>Together</h2>
-      <p>Room banao, apne insaan ko invite karo aur sync mein dekho – doori koi baat nahi.</p>
+      <p>Create a room, invite your person and watch in sync – no matter the distance.</p>
     </div>
     <div class="slide">
       <div class="art art-grid">
@@ -44,12 +44,12 @@
         <div class="tile t4"><img src="/art/screen.webp" alt=""></div>
       </div>
       <h2>Watch, Play &amp; Stay<br>Together</h2>
-      <p>YouTube, movies, screen share, Ludo, Chess, Couple Quiz aur sleep call – doori mein bhi saath.</p>
+      <p>YouTube, movies, screen share, Ludo, Chess, Couple Quiz and sleep calls – together, even when apart.</p>
     </div>
   </div>
   <div class="onfoot">
     <div class="dots" id="dots"><i class="on"></i><i></i></div>
-    <button class="fab" id="nextSlide" aria-label="Aage">→</button>
+    <button class="fab" id="nextSlide" aria-label="Next">→</button>
   </div>
 </section>
 
@@ -59,9 +59,9 @@
     <img src="/icons/mark.png" alt="" class="mark-md">
     <div class="wordmark sm">Hoomie</div>
     <h2>Get Started</h2>
-    <p class="muted">Bas apna naam daalo – koi account ya password nahi</p>
+    <p class="muted">Just enter your name – no account or password needed</p>
     <form id="nameForm" class="stack">
-      <input id="nameIn" maxlength="24" placeholder="Aapka naam" autocomplete="nickname" enterkeyhint="go">
+      <input id="nameIn" maxlength="24" placeholder="Your name" autocomplete="nickname" enterkeyhint="go">
       <button class="primary big block">Continue</button>
     </form>
   </div>
@@ -71,7 +71,7 @@
 <section class="screen homeapp hidden" id="sHome">
   <header class="apphead">
     <div class="brandrow"><img src="/icons/mark.png" alt=""><b>Hoomie</b></div>
-    <button class="avatar-btn" id="meBtn" title="Naam badlo"></button>
+    <button class="avatar-btn" id="meBtn" title="Change name"></button>
   </header>
   <div class="chips">
     <button class="chip on" data-go="create" data-type="youtube">For You</button>
@@ -84,9 +84,9 @@
     <div class="hero-txt">
       <div class="kicker">TONIGHT</div>
       <h2>Movie Night?</h2>
-      <p>Room banao, link bhejo – sab ek saath, ek hi second par.</p>
+      <p>Create a room, share the link – everyone in sync, to the second.</p>
       <div class="row">
-        <button class="primary" data-go="create" data-type="youtube"><svg class="ic "><use href="/icons.svg#i-users"/></svg> Watch Together</button>
+        <button class="primary" data-go="create" data-type="youtube"><i class="ic img i-people"></i> Watch Together</button>
         <button class="ghost-btn" id="joinBtnHome">Join</button>
       </div>
     </div>
@@ -95,17 +95,17 @@
   <div class="meet" id="meetCard">
     <div class="meet-l">
       <small>NEXT MEET</small>
-      <b id="meetCount">Kab miloge?</b>
-      <span id="meetSub" class="muted small">Date set karo – countdown yahan dikhega</span>
+      <b id="meetCount">When do you meet next?</b>
+      <span id="meetSub" class="muted small">Set a date – the countdown shows here</span>
     </div>
-    <label class="icon-btn" title="Date set karo"><svg class="ic "><use href="/icons.svg#i-calendar-clock"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
+    <label class="icon-btn" title="Set date"><svg class="ic "><use href="/icons.svg#i-calendar-clock"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
   </div>
 
   <div class="sect"><h3>Quick Start</h3></div>
   <div class="quick">
-    <button class="qcard art" data-go="create" data-type="youtube"><img src="/art/watch.webp" alt=""><b>Watch Together</b><small>YouTube / YT Music</small></button>
-    <button class="qcard art" data-go="create" data-type="file"><img src="/art/movie.webp" alt=""><b>Movie / Show</b><small>Apni file</small></button>
-    <button class="qcard art" data-go="create" data-type="screen"><img src="/art/screen.webp" alt=""><b>Screen Share</b><small>Koi bhi app/site</small></button>
+    <button class="qcard art" data-go="create" data-type="youtube"><img src="/art/watch.webp" alt=""><b>Watch Together</b><small>YouTube & music</small></button>
+    <button class="qcard art" data-go="create" data-type="file"><img src="/art/movie.webp" alt=""><b>Movie / Show</b><small>Your own file</small></button>
+    <button class="qcard art" data-go="create" data-type="screen"><img src="/art/screen.webp" alt=""><b>Screen Share</b><small>Any app or site</small></button>
     <button class="qcard art" data-go="create" data-type="games"><img src="/art/games.webp" alt=""><b>Games</b><small>Ludo, Chess…</small></button>
   </div>
 
@@ -121,11 +121,11 @@
 
   <div class="sect"><h3>Long Distance Toolkit</h3></div>
   <div class="feat">
-    <div><img src="/art/sleep.webp" alt=""><b>Sleep Together</b><small>Call chalti rahe, baarish ki awaaz ke saath</small></div>
-    <div><img src="/art/nudge.webp" alt=""><b>Yaad Kiya 💓</b><small>Ek tap – unka phone vibrate</small></div>
-    <div><img src="/art/memory.webp" alt=""><b>Memories</b><small>Saath ki photo card</small></div>
-    <div><img src="/art/schedule.webp" alt=""><b>Movie Night Plan</b><small>Countdown + Calendar</small></div>
-    <div><img src="/art/voice.webp" alt=""><b>Voice Notes</b><small>Bolo, type mat karo</small></div>
+    <div><img src="/art/sleep.webp" alt=""><b>Sleep Together</b><small>Stay on call with calming sounds</small></div>
+    <div><img src="/art/nudge.webp" alt=""><b>Miss You 💓</b><small>One tap – their phone buzzes</small></div>
+    <div><img src="/art/memory.webp" alt=""><b>Memories</b><small>Photo cards of your time together</small></div>
+    <div><img src="/art/schedule.webp" alt=""><b>Movie Night Plan</b><small>Countdown + calendar</small></div>
+    <div><img src="/art/voice.webp" alt=""><b>Voice Notes</b><small>Talk instead of typing</small></div>
   </div>
 
   <div class="sect"><h3>Continue Watching</h3></div>
@@ -133,7 +133,7 @@
 
   <a class="appcta" href="/app" id="appCta">
     <img src="/icons/icon-192.png" alt="">
-    <div><b>Hoomie Android app</b><small>Phone ki screen + kisi bhi app ki awaaz share karo</small></div>
+    <div><b>Hoomie for Android</b><small>Share your phone screen and any app’s sound</small></div>
     <span><svg class="ic "><use href="/icons.svg#i-download"/></svg></span>
   </a>
 </section>
@@ -142,32 +142,32 @@
 <section class="screen create hidden" id="sCreate">
   <header class="navhead"><button class="back" data-back><svg class="ic "><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Create Room</h2><span></span></header>
   <div class="pad">
-    <label class="lbl">Room ka naam</label>
+    <label class="lbl">Room name</label>
     <input id="roomName" maxlength="40" value="Movie Night">
     <div class="types" id="types">
-      <button class="type" data-type="file"><svg class="ic lg"><use href="/icons.svg#i-clapperboard"/></svg>Movie / Show</button>
+      <button class="type" data-type="file"><i class="ic img i-movie lg"></i>Movie / Show</button>
       <button class="type on" data-type="youtube"><svg class="ic lg"><use href="/icons.svg#i-play"/></svg>YouTube</button>
-      <button class="type" data-type="link"><svg class="ic lg"><use href="/icons.svg#i-link"/></svg>Other Link</button>
+      <button class="type" data-type="link"><i class="ic img i-link lg"></i>Other Link</button>
     </div>
     <div id="linkWrap">
-      <label class="lbl" id="linkLbl">Video ya share link paste karo</label>
+      <label class="lbl" id="linkLbl">Paste a video or share link</label>
       <div class="pastebox">
-        <input id="linkIn" placeholder="YouTube / YT Music link…" autocomplete="off">
+        <input id="linkIn" placeholder="YouTube link…" autocomplete="off">
         <button class="icon-btn" id="pasteBtn" title="Paste"><svg class="ic "><use href="/icons.svg#i-clipboard-paste"/></svg></button>
       </div>
-      <p class="hint" id="linkHint">Optional – room mein jaakar bhi chala sakte ho.</p>
+      <p class="hint" id="linkHint">Optional – you can also add it inside the room.</p>
     </div>
-    <p class="hint hidden" id="fileHint">Room mein jaakar <b>📁 File sync</b> (sabke paas same movie ho) ya <b>📡 File stream</b> (sirf aapke paas ho) chuno.</p>
-    <p class="hint hidden" id="screenHint">Room mein jaakar <b>📲 Share</b> dabao. Phone se share ke liye Hoomie Android app chahiye.</p>
+    <p class="hint hidden" id="fileHint">Inside the room choose <b>File sync</b> (everyone has the same movie) or <b>File stream</b> (only you have it).</p>
+    <p class="hint hidden" id="screenHint">Inside the room tap <b>Share</b>. To share from a phone you need the Hoomie Android app.</p>
 
-    <p class="hint hidden" id="gamesHint">Room banao – andar <b>Games</b> khul jayega: Ludo, Chess, Draw &amp; Guess, Couple Quiz…</p>
-    <label class="lbl">Movie Night schedule <small class="muted">(optional)</small></label>
+    <p class="hint hidden" id="gamesHint">Create the room – <b>Games</b> opens inside: Ludo, Chess, Draw &amp; Guess, Couple Quiz…</p>
+    <label class="lbl">Schedule movie night <small class="muted">(optional)</small></label>
     <input type="datetime-local" id="schedIn">
     <label class="lbl">Room Settings</label>
     <div class="settings">
-      <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-lock"/></svg></span><span class="tt"><b>Private Room</b><small>Sirf invite link wale join kar sakein</small></span><input type="checkbox" id="optPrivate"><i></i></label>
-      <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-message-circle"/></svg></span><span class="tt"><b>Chat</b><small>Dekhte hue baat karo</small></span><input type="checkbox" id="optChat" checked><i></i></label>
-      <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-smile"/></svg></span><span class="tt"><b>Reactions</b><small>Dekhte hue emoji bhejo</small></span><input type="checkbox" id="optReact" checked><i></i></label>
+      <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-lock"/></svg></span><span class="tt"><b>Private Room</b><small>Only people with the invite link can join</small></span><input type="checkbox" id="optPrivate"><i></i></label>
+      <label class="toggle"><span class="ti"><i class="ic img i-chat"></i></span><span class="tt"><b>Chat</b><small>Talk while watching</small></span><input type="checkbox" id="optChat" checked><i></i></label>
+      <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-smile"/></svg></span><span class="tt"><b>Reactions</b><small>Send emojis while watching</small></span><input type="checkbox" id="optReact" checked><i></i></label>
     </div>
     <button class="primary big block" id="createBtn">Create Room</button>
   </div>
@@ -183,14 +183,14 @@
       <small id="cMeta">👤 0/12 joined</small>
     </div>
     <div class="linkbox"><span id="cLink"></span><button class="icon-btn" id="cCopy" title="Copy"><svg class="ic "><use href="/icons.svg#i-copy"/></svg></button></div>
-    <button class="primary big block" id="cShare"><svg class="ic "><use href="/icons.svg#i-share-2"/></svg> Share Invite</button>
+    <button class="primary big block" id="cShare"><i class="ic img i-invite"></i> Share Invite</button>
     <div class="sharerow">
       <a id="cWa" target="_blank" rel="noopener"><span class="sc wa"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg></span>WhatsApp</a>
       <a id="cTg" target="_blank" rel="noopener"><span class="sc tg"><svg class="ic "><use href="/icons.svg#i-send"/></svg></span>Telegram</a>
-      <button id="cCopy2"><span class="sc"><svg class="ic "><use href="/icons.svg#i-link"/></svg></span>Copy Link</button>
+      <button id="cCopy2"><span class="sc"><i class="ic img i-link"></i></span>Copy Link</button>
       <button id="cMore"><span class="sc"><svg class="ic "><use href="/icons.svg#i-ellipsis"/></svg></span>More</button>
     </div>
-    <a class="btn ghost-btn big block" id="cEnter">Room mein jao →</a>
+    <a class="btn ghost-btn big block" id="cEnter">Enter room →</a>
   </div>
 </section>
 
@@ -198,8 +198,8 @@
 <div class="sheet-wrap hidden" id="joinSheet">
   <form class="sheet" id="joinForm">
     <div class="grab"></div>
-    <h3>Room join karo</h3>
-    <input id="codeIn" placeholder="Room code ya invite link" autocomplete="off">
+    <h3>Join a room</h3>
+    <input id="codeIn" placeholder="Room code or invite link" autocomplete="off">
     <button class="primary big block">Join</button>
   </form>
 </div>
@@ -279,7 +279,7 @@
     const box = $('#recent');
     box.replaceChildren();
     if (!list.length) {
-      box.innerHTML = '<div class="empty-card">Abhi koi room nahi. <b>Watch Together</b> dabao aur pehla room banao 🍿</div>';
+      box.innerHTML = '<div class="empty-card">No rooms yet. Tap <b>Watch Together</b> to create your first room 🍿</div>';
       return;
     }
     for (const r of list.slice(0, 8)) {
@@ -298,9 +298,9 @@
   function renderMeet() {
     const d = L('meet', '');
     $('#meetDate').value = d;
-    if (!d) { $('#meetCount').textContent = 'Kab miloge?'; $('#meetSub').textContent = 'Agli mulaqat ki date set karo – countdown yahan dikhega'; return; }
+    if (!d) { $('#meetCount').textContent = 'When do you meet next?'; $('#meetSub').textContent = 'Set the date of your next meeting – the countdown shows here'; return; }
     const days = Math.ceil((new Date(d + 'T00:00') - new Date(new Date().toDateString())) / 86400000);
-    $('#meetCount').textContent = days > 0 ? `${days} din baaki ❤️` : days === 0 ? 'Aaj milna hai! 🥳' : 'Mil liye? Nayi date set karo';
+    $('#meetCount').textContent = days > 0 ? `${days} day${days > 1 ? 's' : ''} to go ❤️` : days === 0 ? 'You meet today! 🥳' : 'Met already? Set a new date';
     $('#meetSub').textContent = new Date(d + 'T00:00').toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   }
   $('#meetDate').onchange = (e) => { S('meet', e.target.value); renderMeet(); };
@@ -339,11 +339,11 @@
     if (type === 'games' && $('#roomName').value === 'Movie Night') $('#roomName').value = 'Game Night';
     $('#fileHint').classList.toggle('hidden', type !== 'file');
     $('#screenHint').classList.toggle('hidden', type !== 'screen');
-    $('#linkIn').placeholder = type === 'link' ? 'Direct video link (.mp4 / .m3u8)…' : 'YouTube / YT Music link…';
+    $('#linkIn').placeholder = type === 'link' ? 'Direct video link (.mp4 / .m3u8)…' : 'YouTube link…';
   }
   $$('.type').forEach((b) => (b.onclick = () => setType(b.dataset.type)));
   $('#pasteBtn').onclick = async () => {
-    try { $('#linkIn').value = await navigator.clipboard.readText(); } catch { toast('Paste ki permission nahi mili – long press karke paste karo'); }
+    try { $('#linkIn').value = await navigator.clipboard.readText(); } catch { toast('Paste permission denied – long-press the box to paste'); }
   };
 
   function parseLink(raw) {
@@ -362,8 +362,8 @@
   $('#createBtn').onclick = async () => {
     const btn = $('#createBtn');
     const item = (type === 'youtube' || type === 'link') ? parseLink($('#linkIn').value) : null;
-    if (item?.bad) return toast('Ye link play nahi hoga. YouTube / YT Music ka link ya direct video link daalo – ya khaali chhod do.');
-    btn.disabled = true; btn.textContent = 'Bana rahe hain…';
+    if (item?.bad) return toast('This link can’t be played. Paste a YouTube link or a direct video link – or leave it empty.');
+    btn.disabled = true; btn.textContent = 'Creating…';
     try {
       const r = await fetch('/api/rooms', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -373,7 +373,7 @@
       const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲' }[type];
       remember({ id: j.id, key: j.key, name: j.name, icon });
       openCreated(j.id, j.key, j.name, type === 'games');
-    } catch { toast('Server se connect nahi hua, dobara try karo'); }
+    } catch { toast('Could not reach the server, please try again'); }
     btn.disabled = false; btn.textContent = 'Create Room';
   };
 
@@ -384,18 +384,18 @@
     $('#cName').textContent = name;
     $('#cMeta').textContent = '👤 0/12 joined' + (key ? ' · 🔒 Private' : '');
     $('#cLink').textContent = shareUrl.replace(/^https?:\/\//, '');
-    const msg = `Mere saath dekho 🍿 "${name}" – Hoomie par join karo: ${shareUrl}`;
+    const msg = `Watch with me 🍿 "${name}" – join on Hoomie: ${shareUrl}`;
     $('#cWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
-    $('#cTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(shareUrl) + '&text=' + encodeURIComponent(`Mere saath dekho 🍿 "${name}" – Hoomie par`);
+    $('#cTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(shareUrl) + '&text=' + encodeURIComponent(`Watch with me 🍿 "${name}" on Hoomie`);
     $('#cEnter').href = roomUrl(id, key) + (games ? (key ? '&' : '?') + 'games=1' : '');
     show('sCreated');
   }
   async function copy() {
-    try { await navigator.clipboard.writeText(shareUrl); toast('Link copy ho gaya ✓'); } catch { prompt('Link copy karo:', shareUrl); }
+    try { await navigator.clipboard.writeText(shareUrl); toast('Link copied ✓'); } catch { prompt('Copy this link:', shareUrl); }
   }
   $('#cCopy').onclick = copy; $('#cCopy2').onclick = copy;
   const nativeShare = async () => {
-    if (navigator.share) { try { await navigator.share({ title: 'Hoomie', text: 'Mere saath dekho 🍿', url: shareUrl }); } catch {} }
+    if (navigator.share) { try { await navigator.share({ title: 'Hoomie', text: 'Watch with me 🍿', url: shareUrl }); } catch {} }
     else window.open($('#cWa').href, '_blank');
   };
   $('#cShare').onclick = nativeShare; $('#cMore').onclick = nativeShare;

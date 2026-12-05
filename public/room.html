@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
@@ -16,15 +16,15 @@
   <a href="/" class="back" aria-label="Home"><svg class="ic"><use href="/icons.svg#i-chevron-left"/></svg></a>
   <div class="rtitle">
     <b id="roomName">Hoomie Room</b>
-    <span class="rsub"><span id="netDot" class="dot"></span><svg class="ic xs"><use href="/icons.svg#i-users"/></svg><span id="userCount">0</span><span id="streak" class="streak hidden"><svg class="ic xs"><use href="/icons.svg#i-flame"/></svg><b></b></span></span>
+    <span class="rsub"><span id="netDot" class="dot"></span><i class="ic img i-people xs"></i><span id="userCount">0</span><span id="streak" class="streak hidden"><svg class="ic xs"><use href="/icons.svg#i-flame"/></svg><b></b></span></span>
   </div>
-  <button id="btnInvite" class="icon-btn" title="Invite"><svg class="ic"><use href="/icons.svg#i-user-plus"/></svg></button>
-  <button id="btnMore" class="icon-btn" title="Settings"><svg class="ic"><use href="/icons.svg#i-settings"/></svg></button>
+  <button id="btnInvite" class="icon-btn" title="Invite"><i class="ic img i-invite"></i></button>
+  <button id="btnMore" class="icon-btn" title="Settings"><i class="ic img i-settings"></i></button>
 </header>
 
 <div id="appBanner" class="appbanner hidden">
   <img src="/icons/icon-192.png" alt="">
-  <span><b>Hoomie app</b> – phone ki screen + awaaz share karo</span>
+  <span><b>Hoomie app</b> – share your phone screen with sound</span>
   <a class="btn primary small" href="/app">Install</a>
   <button class="icon-btn sm" id="closeBanner"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button>
 </div>
@@ -39,10 +39,22 @@
     <div class="stage" id="stage">
       <div id="stageEmpty" class="stage-empty">
         <img src="/icons/mark.png" alt="" class="mark-md">
-        <p class="t">Kuch chalao!</p>
-        <p class="muted">Neeche <b>＋</b> dabao – YouTube, YT Music, movie ya screen share · ya <b>Games</b> khelo</p>
+        <p class="t">Play something!</p>
+        <p class="muted">Tap <b>＋</b> below for YouTube, movies or screen share – or play <b>Games</b></p>
       </div>
       <div id="ytWrap" class="hidden"><div id="ytHost"></div><div class="shield" id="ytShield"></div></div>
+      <div id="ottStage" class="ottstage hidden">
+        <span class="ottsvc" id="ottSvc">Netflix</span>
+        <b class="otttitle" id="ottTitle">Movie</b>
+        <div class="ottclock" id="ottClock">0:00:00</div>
+        <span class="ottstatus" id="ottStatus">Paused</span>
+        <div class="ottbtns">
+          <a class="btn ghost-btn" id="ottOpen" target="_blank" rel="noopener">Open app</a>
+          <button class="primary" id="ottGo">3-2-1 Play together</button>
+        </div>
+        <small class="muted">Everyone opens this title in their own app. Press play when the countdown hits zero. If you drift, match your app to this clock.</small>
+      </div>
+      <div id="ottCount" class="ottcount hidden"></div>
       <video id="fileVideo" class="hidden" playsinline></video>
       <video id="liveVideo" class="hidden" playsinline autoplay></video>
       <video id="streamVideo" class="hidden" playsinline controls></video>
@@ -74,9 +86,9 @@
 
       <div id="needFile" class="overlay hidden">
         <p id="needFileText"></p>
-        <button id="pickNeedFile" class="primary">File choose karo</button>
+        <button id="pickNeedFile" class="primary">Choose file</button>
       </div>
-      <div id="tapPlay" class="overlay hidden"><button class="primary big">▶ Tap karke shuru karo</button></div>
+      <div id="tapPlay" class="overlay hidden"><button class="primary big">▶ Tap to start</button></div>
       <div id="liveBanner" class="livebanner hidden"><span class="rec">●</span> <span id="liveText"></span><button id="stopLive" class="danger small hidden">Stop</button></div>
       <div id="doodleBar" class="doodlebar hidden">
         <button class="swatch on" data-c="#ff2d3d" style="background:#ff2d3d"></button>
@@ -87,7 +99,7 @@
       </div>
       <div id="stageChat" class="stagechat"></div>
       <div id="reactLayer" class="reactlayer"></div>
-      <button id="exitFs" class="icon-btn exitfs" title="Band karo"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button>
+      <button id="exitFs" class="icon-btn exitfs" title="Close"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button>
     </div>
 
     <div class="nowplaying" id="nowPlaying"></div>
@@ -95,8 +107,8 @@
     <div class="reactbar" id="reactBar">
       <div class="emojis" id="reactPicker"></div>
       <div class="rb-icons">
-        <button class="tool" id="btnDoodle" title="Video par draw karo"><svg class="ic"><use href="/icons.svg#i-pencil"/></svg></button>
-        <button class="tool" id="btnNudge" title="Yaad kiya 💓"><svg class="ic"><use href="/icons.svg#i-heart"/></svg></button>
+        <button class="tool" id="btnDoodle" title="Draw on the video"><svg class="ic"><use href="/icons.svg#i-pencil"/></svg></button>
+        <button class="tool" id="btnNudge" title="Miss you 💓"><svg class="ic"><use href="/icons.svg#i-heart"/></svg></button>
         <button class="tool" id="btnMemory" title="Memory photo"><svg class="ic"><use href="/icons.svg#i-camera"/></svg></button>
         <button class="tool" id="btnSleep" title="Sleep together"><svg class="ic"><use href="/icons.svg#i-moon"/></svg></button>
       </div>
@@ -110,12 +122,12 @@
       <button data-tab="watchlist">Watchlist</button>
       <button data-tab="queue">Queue <span id="qCount" class="badge soft hidden"></span></button>
       <button data-tab="people">Log</button>
-      <button data-tab="settings" title="Settings"><svg class="ic xs"><use href="/icons.svg#i-settings"/></svg></button>
+      <button data-tab="settings" title="Settings"><i class="ic img i-settings xs"></i></button>
     </nav>
     <div class="tab" id="tab-chat">
       <div id="chatList" class="chatlist"></div>
       <form id="chatForm" class="chatform">
-        <button type="button" class="icon-btn" id="btnVoice" title="Voice note"><svg class="ic"><use href="/icons.svg#i-mic"/></svg></button>
+        <button type="button" class="icon-btn" id="btnVoice" title="Voice note"><i class="ic img i-mic"></i></button>
         <input id="chatInput" maxlength="500" placeholder="Type a message…" autocomplete="off" enterkeyhint="send">
         <div id="recBar" class="recbar hidden"><span class="rec">●</span> <span id="recTime">0:00</span> recording… <button type="button" class="ghost-btn small" id="recCancel">Cancel</button></div>
         <button class="send" aria-label="Send"><svg class="ic"><use href="/icons.svg#i-send"/></svg></button>
@@ -124,28 +136,28 @@
     <div class="tab hidden" id="tab-reactions"><div id="reactList" class="list"></div></div>
     <div class="tab hidden" id="tab-watchlist">
       <form id="watchForm" class="pastebox">
-        <input id="watchInput" placeholder="Movie ka naam ya YouTube link…" autocomplete="off">
+        <input id="watchInput" placeholder="Movie name or YouTube link…" autocomplete="off">
         <button class="icon-btn" title="Add"><svg class="ic"><use href="/icons.svg#i-plus"/></svg></button>
       </form>
-      <p class="hint">Jo saath dekhna hai yahan likh do – dono ke paas dikhega.</p>
+      <p class="hint">Add what you want to watch together – everyone sees the list.</p>
       <div id="watchList" class="list"></div>
     </div>
     <div class="tab hidden" id="tab-queue"><div id="queueList" class="list"></div></div>
     <div class="tab hidden" id="tab-people">
       <div class="phead"><b>Participants (<span id="pCount">0</span>/12)</b></div>
       <div id="peopleList" class="list"></div>
-      <button class="ghost-btn block" id="inviteBtn2"><svg class="ic"><use href="/icons.svg#i-user-plus"/></svg> Invite People</button>
+      <button class="ghost-btn block" id="inviteBtn2"><i class="ic img i-invite"></i> Invite People</button>
     </div>
     <div class="tab hidden" id="tab-settings">
       <div id="hostSettings" class="hidden">
-        <label class="lbl">Room Settings <small class="muted">(sirf host)</small></label>
+        <label class="lbl">Room Settings <small class="muted">(host only)</small></label>
         <div class="settings">
-          <label class="toggle"><span class="ti"><svg class="ic"><use href="/icons.svg#i-hourglass"/></svg></span><span class="tt"><b>Sabke liye ruko</b><small>Kisi ka net slow ho to video sabke liye ruk jaye</small></span><input type="checkbox" id="setWait" checked><i></i></label>
-          <label class="toggle"><span class="ti"><svg class="ic"><use href="/icons.svg#i-crown"/></svg></span><span class="tt"><b>Sirf host control kare</b><small>Play / pause / seek sirf host</small></span><input type="checkbox" id="hostOnly"><i></i></label>
-          <label class="toggle"><span class="ti"><svg class="ic"><use href="/icons.svg#i-message-circle"/></svg></span><span class="tt"><b>Chat</b><small>Dekhte hue baat karo</small></span><input type="checkbox" id="setChat"><i></i></label>
-          <label class="toggle"><span class="ti"><svg class="ic"><use href="/icons.svg#i-smile"/></svg></span><span class="tt"><b>Reactions</b><small>Emoji bhejna</small></span><input type="checkbox" id="setReact"><i></i></label>
+          <label class="toggle"><span class="ti"><svg class="ic"><use href="/icons.svg#i-hourglass"/></svg></span><span class="tt"><b>Wait for everyone</b><small>Pause for all when someone’s internet is slow</small></span><input type="checkbox" id="setWait" checked><i></i></label>
+          <label class="toggle"><span class="ti"><svg class="ic"><use href="/icons.svg#i-crown"/></svg></span><span class="tt"><b>Host-only controls</b><small>Only the host can play, pause or seek</small></span><input type="checkbox" id="hostOnly"><i></i></label>
+          <label class="toggle"><span class="ti"><i class="ic img i-chat"></i></span><span class="tt"><b>Chat</b><small>Talk while watching</small></span><input type="checkbox" id="setChat"><i></i></label>
+          <label class="toggle"><span class="ti"><svg class="ic"><use href="/icons.svg#i-smile"/></svg></span><span class="tt"><b>Reactions</b><small>Send emojis</small></span><input type="checkbox" id="setReact"><i></i></label>
         </div>
-        <label class="lbl">Movie Night schedule</label>
+        <label class="lbl">Schedule movie night</label>
         <div class="pastebox"><input type="datetime-local" id="setSched"><button class="ghost-btn" id="setSchedBtn" type="button">Set</button></div>
       </div>
       <label class="lbl">Video quality</label>
@@ -158,22 +170,22 @@
         </select>
       </div>
       <div class="setting">
-        <label for="contentMode" class="muted small">Screen par kya dikha rahe ho?</label>
+        <label for="contentMode" class="muted small">What are you sharing?</label>
         <select id="contentMode">
           <option value="motion">Movie / video / game (smooth)</option>
           <option value="detail">Website / slides / text (sharp)</option>
         </select>
       </div>
       <div class="settings">
-        <label class="toggle"><span class="ti"><svg class="ic"><use href="/icons.svg#i-waves"/></svg></span><span class="tt"><b>Low data mode</b><small>Mera internet slow hai – halki quality bhejo</small></span><input type="checkbox" id="lowData"><i></i></label>
+        <label class="toggle"><span class="ti"><svg class="ic"><use href="/icons.svg#i-waves"/></svg></span><span class="tt"><b>Low data mode</b><small>My internet is slow – send me lighter video</small></span><input type="checkbox" id="lowData"><i></i></label>
       </div>
       <div class="tips">
         <b>Tips</b>
         <ul>
-          <li>YouTube sabse smooth chalta hai – har kisi ka video seedha YouTube se aata hai.</li>
-          <li>Computer se website: Share → <b>Chrome Tab</b> → "Also share tab audio" ON.</li>
-          <li>Phone ki screen: <b>Hoomie Android app</b> se share karo – app ki awaaz bhi jaati hai.</li>
-          <li>Netflix / Prime / Hotstar / banking apps share mein kaale dikhte hain (unki apni rok).</li>
+          <li>YouTube is the smoothest – everyone streams directly from YouTube.</li>
+          <li>Sharing a website from a computer: Share → <b>Chrome Tab</b> → turn on "Also share tab audio".</li>
+          <li>Phone screen: share from the <b>Hoomie Android app</b> – app sound is included.</li>
+          <li>Netflix, Prime Video, Hotstar and banking apps appear black when shared (their own protection). Use <b>OTT Sync</b> for them.</li>
         </ul>
       </div>
     </div>
@@ -183,15 +195,15 @@
 <nav class="dock">
   <button id="btnMic" class="dk"><span class="ic-wrap"></span><span class="lb">Mic</span></button>
   <button id="btnCam" class="dk"><span class="ic-wrap"></span><span class="lb">Camera</span></button>
-  <button id="btnAdd" class="dk add" aria-label="Kuch chalao"><svg class="ic"><use href="/icons.svg#i-plus"/></svg></button>
-  <button id="btnGames" class="dk"><span class="ic-wrap"><svg class="ic"><use href="/icons.svg#i-gamepad-2"/></svg></span><span class="lb">Games</span></button>
+  <button id="btnAdd" class="dk add" aria-label="Play something"><svg class="ic"><use href="/icons.svg#i-plus"/></svg></button>
+  <button id="btnGames" class="dk"><span class="ic-wrap"><i class="ic img i-games"></i></span><span class="lb">Games</span></button>
   <button id="btnScreen" class="dk"><span class="ic-wrap"></span><span class="lb">Share</span></button>
 </nav>
 
 <!-- Games -->
-<button id="gamePill" class="gamepill hidden"><svg class="ic"><use href="/icons.svg#i-gamepad-2"/></svg><span></span></button>
+<button id="gamePill" class="gamepill hidden"><i class="ic img i-games"></i><span></span></button>
 <div id="gamePanel" class="gamepanel hidden">
-  <div class="gp-head"><b id="gameTitle">Games</b><button class="icon-btn" id="gameClose" title="Chhota karo"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button></div>
+  <div class="gp-head"><b id="gameTitle">Games</b><button class="icon-btn" id="gameClose" title="Minimise"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button></div>
   <div class="gp-body" id="gameBody"></div>
 </div>
 
@@ -200,15 +212,15 @@
   <div class="sleep-in">
     <svg class="ic xl"><use href="/icons.svg#i-moon"/></svg>
     <div class="clock" id="sleepClock">--:--</div>
-    <p>Sleep together mode – call chalti rahegi, screen shaant rahegi.</p>
+    <p>Sleep together – the call stays on, the screen stays calm.</p>
     <div class="sounds" id="sounds">
       <button class="chip on" data-s="off">Silent</button>
-      <button class="chip" data-s="rain">Baarish</button>
-      <button class="chip" data-s="ocean">Samundar</button>
-      <button class="chip" data-s="fan">Pankha</button>
+      <button class="chip" data-s="rain">Rain</button>
+      <button class="chip" data-s="ocean">Ocean</button>
+      <button class="chip" data-s="fan">Fan</button>
     </div>
     <div class="sleepusers" id="sleepUsers"></div>
-    <button class="ghost-btn" id="sleepExit">Wapas aao</button>
+    <button class="ghost-btn" id="sleepExit">Wake up</button>
   </div>
 </div>
 
@@ -220,7 +232,7 @@
     <img id="memoryImg" class="memimg" alt="Memory">
     <div class="row2">
       <a id="memoryDl" class="btn primary big" download="hoomie-memory.png"><svg class="ic"><use href="/icons.svg#i-download"/></svg> Save</a>
-      <button id="memoryShare" class="ghost-btn big"><svg class="ic"><use href="/icons.svg#i-share-2"/></svg> Share</button>
+      <button id="memoryShare" class="ghost-btn big"><i class="ic img i-invite"></i> Share</button>
     </div>
   </div>
 </div>
@@ -229,15 +241,26 @@
 <div id="addSheet" class="sheet-wrap hidden">
   <div class="sheet">
     <div class="grab"></div>
-    <h3>Kya chalana hai?</h3>
+    <h3>What do you want to play?</h3>
     <div class="types">
-      <label class="type"><svg class="ic lg"><use href="/icons.svg#i-clapperboard"/></svg>Movie / Show<small>File sync</small><input type="file" id="pickSyncFile" accept="video/*,audio/*,.mkv" hidden></label>
-      <button class="type on" id="typeYt"><svg class="ic lg"><use href="/icons.svg#i-play"/></svg>YouTube<small>Video / gaana</small></button>
-      <button class="type" id="optScreen"><svg class="ic lg"><use href="/icons.svg#i-cast"/></svg><b id="optScreenTitle">Screen</b><small id="optScreenSub">Koi bhi site / tab</small></button>
+      <label class="type"><i class="ic img i-movie lg"></i>Movie / Show<small>File sync</small><input type="file" id="pickSyncFile" accept="video/*,audio/*,.mkv" hidden></label>
+      <button class="type on" id="typeYt"><svg class="ic lg"><use href="/icons.svg#i-play"/></svg>YouTube<small>Video / song</small></button>
+      <button class="type" id="optScreen"><i class="ic img i-screen lg"></i><b id="optScreenTitle">Screen</b><small id="optScreenSub">Any site / tab</small></button>
     </div>
-    <label class="lbl">Video ya share link paste karo</label>
+    <details class="ottform" id="ottForm">
+      <summary><svg class="ic"><use href="/icons.svg#i-tv"/></svg><span><b>OTT Sync</b><small>Netflix, Prime Video, Hotstar… each on their own account</small></span><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg></summary>
+      <div class="ottfields">
+        <select id="ottService">
+          <option>Netflix</option><option>Prime Video</option><option>JioHotstar</option><option>SonyLIV</option><option>ZEE5</option><option>Disney+</option><option>Apple TV+</option><option>YouTube</option><option>Other</option>
+        </select>
+        <input id="ottTitleIn" placeholder="Movie / show name" maxlength="120">
+        <input id="ottUrlIn" placeholder="Share link from the app (optional)" autocomplete="off">
+        <button class="primary big" id="ottStart" type="button">Start OTT Sync</button>
+      </div>
+    </details>
+    <label class="lbl">Paste a video or share link</label>
     <div class="pastebox">
-      <input id="urlInput" placeholder="YouTube / YT Music link ya gaane ka naam" autocomplete="off" enterkeyhint="go">
+      <input id="urlInput" placeholder="YouTube link or song name" autocomplete="off" enterkeyhint="go">
       <button class="icon-btn" id="pasteUrl" title="Paste"><svg class="ic"><use href="/icons.svg#i-clipboard-paste"/></svg></button>
     </div>
     <div class="row2">
@@ -245,7 +268,7 @@
       <button id="addQueue" class="ghost-btn big"><svg class="ic"><use href="/icons.svg#i-list-plus"/></svg> Queue</button>
     </div>
     <div id="searchResults" class="search hidden"></div>
-    <label class="opt-line"><svg class="ic lg"><use href="/icons.svg#i-radio"/></svg><span><b>File stream</b><small>Movie sirf aapke paas hai? Sabko live dikhao</small></span><input type="file" id="pickStreamFile" accept="video/*,audio/*,.mkv" hidden><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg></label>
+    <label class="opt-line"><i class="ic img i-live lg"></i><span><b>File stream</b><small>Only you have the movie? Stream it live to everyone</small></span><input type="file" id="pickStreamFile" accept="video/*,audio/*,.mkv" hidden><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg></label>
   </div>
 </div>
 
@@ -259,11 +282,11 @@
       <small id="iMeta"></small>
     </div>
     <div class="linkbox"><span id="iLink"></span><button class="icon-btn" id="iCopy" title="Copy"><svg class="ic"><use href="/icons.svg#i-copy"/></svg></button></div>
-    <button class="primary big block" id="iShare"><svg class="ic"><use href="/icons.svg#i-share-2"/></svg> Share Invite</button>
+    <button class="primary big block" id="iShare"><i class="ic img i-invite"></i> Share Invite</button>
     <div class="sharerow">
       <a id="iWa" target="_blank" rel="noopener"><span class="sc wa"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg></span>WhatsApp</a>
       <a id="iTg" target="_blank" rel="noopener"><span class="sc tg"><svg class="ic"><use href="/icons.svg#i-send"/></svg></span>Telegram</a>
-      <button id="iCopy2"><span class="sc"><svg class="ic"><use href="/icons.svg#i-link"/></svg></span>Copy Link</button>
+      <button id="iCopy2"><span class="sc"><i class="ic img i-link"></i></span>Copy Link</button>
       <button id="iMore"><span class="sc"><svg class="ic"><use href="/icons.svg#i-ellipsis"/></svg></span>More</button>
     </div>
   </div>
@@ -272,11 +295,11 @@
 <div id="joinModal" class="modal">
   <form class="card" id="joinForm">
     <img src="/icons/mark.png" alt="" class="logo">
-    <h2 id="joinTitle">Room join karo</h2>
+    <h2 id="joinTitle">Join room</h2>
     <p class="muted" id="joinRoomName"></p>
-    <input id="nameInput" maxlength="24" placeholder="Aapka naam" autocomplete="nickname">
-    <button class="primary big" id="joinBtn">Join karo</button>
-    <p class="muted small">Signup ki zarurat nahi</p>
+    <input id="nameInput" maxlength="24" placeholder="Your name" autocomplete="nickname">
+    <button class="primary big" id="joinBtn">Join</button>
+    <p class="muted small">No signup needed</p>
   </form>
 </div>
 <div id="nudgeFx" class="nudgefx"></div>

@@ -7,11 +7,11 @@
   const ic = HM.ic;
 
   const CATALOG = [
-    { type: 'ludo', title: 'Ludo', sub: '2–4 khiladi', art: 'ludo' },
-    { type: 'chess', title: 'Chess', sub: '2 khiladi', art: 'chess' },
-    { type: 'draw', title: 'Draw & Guess', sub: 'Banao aur pehchano', art: 'draw' },
-    { type: 'tictactoe', title: 'Tic-Tac-Toe', sub: 'Jaldi wala game', art: 'ttt' },
-    { type: 'connect4', title: 'Connect 4', sub: '4 line me lagao', art: 'c4' },
+    { type: 'ludo', title: 'Ludo', sub: '2–4 players', art: 'ludo' },
+    { type: 'chess', title: 'Chess', sub: '2 players', art: 'chess' },
+    { type: 'draw', title: 'Draw & Guess', sub: 'Draw and guess', art: 'draw' },
+    { type: 'tictactoe', title: 'Tic-Tac-Toe', sub: 'Quick classic', art: 'ttt' },
+    { type: 'connect4', title: 'Connect 4', sub: 'Get four in a row', art: 'c4' },
     { type: 'talk', title: 'Couple Corner', sub: 'Quiz · Would You Rather · Truth/Dare', art: 'couple' },
   ];
   const TALK_MODES = { wyr: 'Would You Rather', daily: 'Daily Question', quiz: 'Couple Quiz', truth: 'Truth or Dare' };
@@ -31,7 +31,7 @@
   function renderPill() {
     const active = G && G.phase !== 'over';
     pill.classList.toggle('hidden', open || !G);
-    if (G) pill.querySelector('span').textContent = active ? `${G.title} ${G.phase === 'lobby' ? '– join karo' : 'chal raha hai'}` : `${G.title} – result dekho`;
+    if (G) pill.querySelector('span').textContent = active ? `${G.title} ${G.phase === 'lobby' ? '– tap to join' : 'in progress'}` : `${G.title} – see result`;
   }
   $('#gameClose').onclick = () => show(false);
   pill.onclick = () => show(true);
@@ -46,13 +46,13 @@
   function hub() {
     $('#gameTitle').textContent = 'Games';
     body.replaceChildren(
-      h('p', { class: 'muted small' }, 'Game chuno – room ke sab log join kar sakte hain, baaki dekh sakte hain.'),
+      h('p', { class: 'muted small' }, 'Pick a game – everyone in the room can join or watch.'),
       h('div', { class: 'ghub' }, ...CATALOG.map((c) =>
         h('button', { class: 'gcard', onclick: () => HM.socket().emit('game:new', { type: c.type }) },
           h('img', { src: `/art/${c.art}.webp`, alt: '' }),
           h('b', {}, c.title), h('small', {}, c.sub)))),
       h('a', { class: 'extlink', href: 'https://www.chess.com/play/online', target: '_blank', rel: 'noopener' },
-        h('span', { html: ic('link') }), h('span', {}, h('b', {}, 'Chess.com par khelo'), h('small', {}, 'Apne chess.com account se – naye tab mein khulega')), h('span', { html: ic('chevron-right') })),
+        h('span', { html: ic('link') }), h('span', {}, h('b', {}, 'Play on Chess.com'), h('small', {}, 'With your own chess.com account – opens in a new tab')), h('span', { html: ic('chevron-right') })),
     );
   }
 
@@ -63,28 +63,28 @@
     return h('div', { class: 'globby' },
       h('img', { class: 'lart', src: `/art/${(CATALOG.find((c) => c.type === G.type) || {}).art}.webp`, alt: '' }),
       h('h3', {}, G.title),
-      h('p', { class: 'muted' }, G.min === G.max ? `${G.min} khiladi chahiye` : `${G.min}–${G.max} khiladi`),
+      h('p', { class: 'muted' }, G.min === G.max ? `${G.min} players needed` : `${G.min}–${G.max} players`),
       h('div', { class: 'gplayers' }, ...G.players.map((p) => h('span', { class: 'gp' }, h('i', { style: `background:${HM.avatarBg(p.name)}` }, p.name[0]?.toUpperCase()), p.id === me() ? 'You' : p.name))),
-      G.players.length ? null : h('p', { class: 'muted small' }, 'Abhi koi nahi'),
+      G.players.length ? null : h('p', { class: 'muted small' }, 'No one yet'),
       h('div', { class: 'row2' },
-        joined ? h('button', { class: 'ghost-btn big', onclick: () => HM.socket().emit('game:leave') }, 'Chhodo') : h('button', { class: 'ghost-btn big', disabled: G.players.length >= G.max, onclick: () => HM.socket().emit('game:join') }, 'Join karo'),
-        canStart ? h('button', { class: 'primary big', disabled: G.players.length < G.min, onclick: () => HM.socket().emit('game:start') }, 'Start') : h('button', { class: 'primary big', disabled: true }, 'Host start karega')),
+        joined ? h('button', { class: 'ghost-btn big', onclick: () => HM.socket().emit('game:leave') }, 'Leave') : h('button', { class: 'ghost-btn big', disabled: G.players.length >= G.max, onclick: () => HM.socket().emit('game:join') }, 'Join'),
+        canStart ? h('button', { class: 'primary big', disabled: G.players.length < G.min, onclick: () => HM.socket().emit('game:start') }, 'Start') : h('button', { class: 'primary big', disabled: true }, 'Host will start')),
       G.type === 'talk' ? modePicker() : null,
     );
   }
   function overBanner() {
     if (G.phase !== 'over') return null;
     const w = G.winner;
-    const txt = w === 'draw' ? 'Barabari! 🤝' : w ? `${name(w)} jeete! 🏆` : 'Game khatam';
+    const txt = w === 'draw' ? 'It’s a draw! 🤝' : w ? `${name(w)} ${name(w) === 'You' ? 'win' : 'wins'}! 🏆` : 'Game over';
     return h('div', { class: 'gover' }, h('b', {}, txt), G.msg ? h('small', {}, G.msg) : null,
       h('div', { class: 'row2' },
-        h('button', { class: 'primary', onclick: () => act({ type: 'rematch' }) }, 'Phir se khelo'),
-        h('button', { class: 'ghost-btn', onclick: () => HM.socket().emit('game:close') }, 'Naya game')));
+        h('button', { class: 'primary', onclick: () => act({ type: 'rematch' }) }, 'Play again'),
+        h('button', { class: 'ghost-btn', onclick: () => HM.socket().emit('game:close') }, 'New game')));
   }
   function turnLine(idx) {
     if (G.phase !== 'play') return null;
     const id = G.players[idx]?.id;
-    return h('div', { class: 'gturn' + (id === me() ? ' mine' : '') }, id === me() ? 'Aapki baari!' : `${name(id)} ki baari`);
+    return h('div', { class: 'gturn' + (id === me() ? ' mine' : '') }, id === me() ? 'Your turn!' : `${name(id)}’s turn`);
   }
 
   /* ---------------------------------------------------------------- tic-tac-toe */
@@ -152,7 +152,7 @@
       turnLine(G.turn), G.check && G.phase === 'play' ? h('div', { class: 'gtag' }, 'Check!') : null,
       el,
       h('div', { class: 'ghist muted small' }, (G.history || []).join('  ')),
-      G.phase === 'play' && myIdx >= 0 ? h('button', { class: 'ghost-btn small', onclick: () => confirm('Haar maan loge?') && act({ type: 'resign' }) }, 'Resign') : null,
+      G.phase === 'play' && myIdx >= 0 ? h('button', { class: 'ghost-btn small', onclick: () => confirm('Resign this game?') && act({ type: 'resign' }) }, 'Resign') : null,
       overBanner());
   }
 
@@ -237,7 +237,7 @@
       board,
       h('div', { class: 'ludobar' },
         h('div', { class: 'dice', style: `--tc:${LCOL[turnColor] || '#fff'}` }, G.dice ? DICE[G.dice] : '🎲'),
-        h('div', { class: 'grow' }, h('b', {}, myTurn ? (G.rolled ? 'Goti chuno' : 'Aapki baari – dice daalo') : `${name(turnId)} ki baari`), h('small', { class: 'muted' }, G.log || '')),
+        h('div', { class: 'grow' }, h('b', {}, myTurn ? (G.rolled ? 'Pick a token' : 'Your turn – roll the dice') : `${name(turnId)}’s turn`), h('small', { class: 'muted' }, G.log || '')),
         myTurn && !G.rolled ? h('button', { class: 'primary', onclick: () => act({ type: 'roll' }) }, 'Roll') : null),
       overBanner());
   }
@@ -280,17 +280,17 @@
     const word = G.word ? G.word.toUpperCase() : (G.mask || '').split('').join(' ');
     const head = h('div', { class: 'dhead' },
       h('span', { class: 'dtimer' }, h('span', { html: ic('timer') }), G.phase === 'draw' || G.phase === 'choose' ? left + 's' : '–'),
-      h('b', { class: 'dword' }, G.phase === 'choose' ? (amDrawer ? 'Word chuno' : `${name(G.drawer)} word chun rahe hain…`) : word),
+      h('b', { class: 'dword' }, G.phase === 'choose' ? (amDrawer ? 'Pick a word' : `${name(G.drawer)} is picking a word…`) : word),
       h('span', { class: 'muted small' }, `Round ${Math.min(G.round, G.totalRounds)}/${G.totalRounds}`));
     const tools = amDrawer && G.phase === 'draw' ? h('div', { class: 'dtools' },
       ...COLORS.map((c) => h('button', { class: 'swatch' + (pen.c === c ? ' on' : ''), style: `background:${c}`, onclick: () => { pen.c = c; render(); } })),
       ...[3, 8, 18].map((w) => h('button', { class: 'size' + (pen.w === w ? ' on' : ''), onclick: () => { pen.w = w; render(); } }, h('i', { style: `width:${w}px;height:${w}px` }))),
-      h('button', { class: 'icon-btn sm', title: 'Saaf karo', html: ic('trash-2'), onclick: () => act({ type: 'clear' }) })) : null;
+      h('button', { class: 'icon-btn sm', title: 'Clear', html: ic('trash-2'), onclick: () => act({ type: 'clear' }) })) : null;
     const choose = amDrawer && G.phase === 'choose' && G.choices ? h('div', { class: 'dchoose' }, ...G.choices.map((w) => h('button', { class: 'primary', onclick: () => act({ type: 'choose', word: w }) }, w))) : null;
-    const feed = h('div', { class: 'dfeed' }, ...(G.feed || []).map((f) => h('div', { class: f.sys ? 'fsys' + (f.ok ? ' ok' : '') : 'fmsg' }, f.sys ? f.text : [h('b', {}, f.name + ': '), f.text, f.close ? h('em', {}, ' (kareeb!)') : null])));
+    const feed = h('div', { class: 'dfeed' }, ...(G.feed || []).map((f) => h('div', { class: f.sys ? 'fsys' + (f.ok ? ' ok' : '') : 'fmsg' }, f.sys ? f.text : [h('b', {}, f.name + ': '), f.text, f.close ? h('em', {}, ' (close!)') : null])));
     const canGuess = G.phase === 'draw' && !amDrawer && isPlayer() && !G.guessed.includes(me());
     const form = h('form', { class: 'dguess', onsubmit: (e) => { e.preventDefault(); const i = e.target.querySelector('input'); if (i.value.trim()) act({ type: 'guess', text: i.value }); i.value = ''; } },
-      h('input', { placeholder: canGuess ? 'Guess likho…' : amDrawer ? 'Aap draw kar rahe ho' : 'Chat…', autocomplete: 'off', disabled: amDrawer && G.phase === 'draw' }),
+      h('input', { placeholder: canGuess ? 'Type your guess…' : amDrawer ? 'You are drawing' : 'Chat…', autocomplete: 'off', disabled: amDrawer && G.phase === 'draw' }),
       h('button', { class: 'send', html: ic('send') }));
     const scores = h('div', { class: 'dscores' }, ...G.players.slice().sort((a, b) => (G.scores[b.id] || 0) - (G.scores[a.id] || 0)).map((p) =>
       h('span', { class: 'gp' + (p.id === G.drawer ? ' drawer' : '') + (G.guessed.includes(p.id) ? ' ok' : '') }, p.id === G.drawer ? h('span', { html: ic('pencil') }) : null, (p.id === me() ? 'You' : p.name) + ' · ' + (G.scores[p.id] || 0))));
@@ -312,7 +312,7 @@
     if (G.mode === 'truth') {
       inner = h('div', { class: 'tcard big' }, card.q);
     } else if (card.options) {
-      const q = G.mode === 'quiz' ? (subj === me() ? `Apne baare mein: ${card.q}` : `${name(subj)} ka jawab guess karo: ${card.q}`) : card.q;
+      const q = G.mode === 'quiz' ? (subj === me() ? `About you: ${card.q}` : `Guess ${name(subj)}’s answer: ${card.q}`) : card.q;
       inner = h('div', { class: 'tcard' }, h('b', {}, q),
         h('div', { class: 'topts' }, ...card.options.map((o) => {
           const who = G.revealed ? Object.entries(G.answers).filter(([, v]) => v === o).map(([k]) => name(k)) : [];
@@ -322,20 +322,20 @@
       inner = h('div', { class: 'tcard' }, h('b', {}, card.q),
         G.revealed
           ? h('div', { class: 'tans' }, ...Object.entries(G.answers).map(([k, v]) => h('div', {}, h('b', {}, name(k) + ': '), v)))
-          : mine != null ? h('p', { class: 'muted' }, 'Aapka jawab save ✓ – doosron ka intezaar…')
+          : mine != null ? h('p', { class: 'muted' }, 'Your answer is saved ✓ – waiting for the others…')
           : h('form', { class: 'tform', onsubmit: (e) => { e.preventDefault(); const t = e.target.querySelector('textarea'); if (t.value.trim()) act({ type: 'answer', value: t.value.trim() }); } },
-              h('textarea', { rows: 3, placeholder: 'Dil se likho… (jawab tab dikhega jab sab likh denge)', maxlength: 300 }), h('button', { class: 'primary' }, 'Save')));
+              h('textarea', { rows: 3, placeholder: 'Write from the heart… (answers show when everyone has replied)', maxlength: 300 }), h('button', { class: 'primary' }, 'Save')));
     }
     let match = null;
     if (G.revealed && card.options && G.mode === 'wyr') {
       const vals = Object.values(G.answers);
-      match = h('div', { class: 'gtag' + (vals.every((v) => v === vals[0]) ? ' ok' : '') }, vals.every((v) => v === vals[0]) ? 'Same choice! 💞' : 'Alag-alag soch 😄');
+      match = h('div', { class: 'gtag' + (vals.every((v) => v === vals[0]) ? ' ok' : '') }, vals.every((v) => v === vals[0]) ? 'Same choice! 💞' : 'Different picks 😄');
     }
     return h('div', { class: 'gwrap' }, modePicker(),
       G.mode === 'quiz' && Object.keys(G.scores || {}).length ? h('div', { class: 'dscores' }, ...Object.entries(G.scores).map(([k, v]) => h('span', { class: 'gp' }, `${name(k)} · ${v}`))) : null,
       inner, match,
-      G.mode !== 'truth' && !G.revealed ? h('p', { class: 'muted small' }, `${answeredN}/${G.players.length} ne jawab diya`) : null,
-      h('button', { class: G.revealed || G.mode === 'truth' ? 'primary big block' : 'ghost-btn block', onclick: () => act({ type: 'next' }) }, G.mode === 'truth' ? 'Agla card' : 'Agla sawaal'));
+      G.mode !== 'truth' && !G.revealed ? h('p', { class: 'muted small' }, `${answeredN}/${G.players.length} answered`) : null,
+      h('button', { class: G.revealed || G.mode === 'truth' ? 'primary big block' : 'ghost-btn block', onclick: () => act({ type: 'next' }) }, G.mode === 'truth' ? 'Next card' : 'Next question'));
   }
 
   /* ---------------------------------------------------------------- render */
@@ -348,7 +348,7 @@
     if (!G) return hub();
     $('#gameTitle').textContent = G.title;
     const top = h('div', { class: 'gtop' },
-      h('button', { class: 'ghost-btn small', onclick: () => HM.socket().emit('game:close'), disabled: !(G.host === me() || HM.isHost()) }, 'Game band karo'));
+      h('button', { class: 'ghost-btn small', onclick: () => HM.socket().emit('game:close'), disabled: !(G.host === me() || HM.isHost()) }, 'End game'));
     if (G.phase === 'lobby') { body.replaceChildren(lobby(), top); return; }
     if (G.type === 'draw' && drawing) return; // don't interrupt a stroke
     body.replaceChildren(VIEWS[G.type](), top);
