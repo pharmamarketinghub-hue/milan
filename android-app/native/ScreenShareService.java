@@ -26,8 +26,8 @@ public class ScreenShareService extends Service {
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new NotificationCompat.Builder(this, CHANNEL)
-            .setContentTitle("Hoomie: screen share chal raha hai")
-            .setContentText("Rokne ke liye Hoomie kholo aur Stop dabao")
+            .setContentTitle("Hoomie: screen sharing is on")
+            .setContentText("Open Hoomie and tap Stop to end")
             .setSmallIcon(getApplicationInfo().icon)
             .setContentIntent(pi)
             .setOngoing(true)

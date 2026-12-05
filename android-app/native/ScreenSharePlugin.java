@@ -98,7 +98,7 @@ public class ScreenSharePlugin extends Plugin {
         if (running) { call.reject("already running"); return; }
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.CREATE_WEB_MESSAGE_CHANNEL)
             || !WebViewFeature.isFeatureSupported(WebViewFeature.POST_WEB_MESSAGE)) {
-            call.reject("Is phone ka Android System WebView purana hai. Play Store se 'Android System WebView' update karein.");
+            call.reject("Android System WebView is too old on this phone. Please update it from the Play Store.");
             return;
         }
         maxSide = clamp(call.getInt("maxWidth", 1280), 480, 1920);
