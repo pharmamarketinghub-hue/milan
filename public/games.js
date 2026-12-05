@@ -49,7 +49,7 @@
       h('p', { class: 'muted small' }, 'Pick a game – everyone in the room can join or watch.'),
       h('div', { class: 'ghub' }, ...CATALOG.map((c) =>
         h('button', { class: 'gcard', onclick: () => HM.socket().emit('game:new', { type: c.type }) },
-          h('img', { src: `/art/${c.art}.webp`, alt: '' }),
+          h('img', { 'data-art': c.art, alt: '' }),
           h('b', {}, c.title), h('small', {}, c.sub)))),
       h('a', { class: 'extlink', href: 'https://www.chess.com/play/online', target: '_blank', rel: 'noopener' },
         h('span', { html: ic('link') }), h('span', {}, h('b', {}, 'Play on Chess.com'), h('small', {}, 'With your own chess.com account – opens in a new tab')), h('span', { html: ic('chevron-right') })),
@@ -61,7 +61,7 @@
     const joined = isPlayer();
     const canStart = G.host === me() || HM.isHost();
     return h('div', { class: 'globby' },
-      h('img', { class: 'lart', src: `/art/${(CATALOG.find((c) => c.type === G.type) || {}).art}.webp`, alt: '' }),
+      h('img', { class: 'lart', 'data-art': (CATALOG.find((c) => c.type === G.type) || {}).art, alt: '' }),
       h('h3', {}, G.title),
       h('p', { class: 'muted' }, G.min === G.max ? `${G.min} players needed` : `${G.min}–${G.max} players`),
       h('div', { class: 'gplayers' }, ...G.players.map((p) => h('span', { class: 'gp' }, h('i', { style: `background:${HM.avatarBg(p.name)}` }, p.name[0]?.toUpperCase()), p.id === me() ? 'You' : p.name))),

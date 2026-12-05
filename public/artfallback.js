@@ -2,7 +2,7 @@
 (() => {
   const MAP = { watch: 'tv', movie: 'clapperboard', screen: 'cast', games: 'gamepad-2', ludo: 'dices', chess: 'crown', draw: 'pencil', ttt: 'x', c4: 'grid', couple: 'heart-handshake', sleep: 'moon', nudge: 'heart', memory: 'camera', schedule: 'calendar-clock', voice: 'mic' };
   function swap(img) {
-    const m = (img.getAttribute('src') || '').match(/\/art\/([\w-]+)\./);
+    const m = img.dataset.art ? [0, img.dataset.art] : (img.getAttribute('src') || '').match(/\/art\/([\w-]+)\./);
     if (!m || img.dataset.fb) return;
     img.dataset.fb = 1;
     const d = document.createElement('div');
@@ -13,7 +13,8 @@
   }
   const check = (img) => { if (img.complete && !img.naturalWidth && img.getAttribute('src')?.includes('/art/')) swap(img); };
   document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') swap(e.target); }, true);
-  const scan = () => document.querySelectorAll('img[src*="/art/"]').forEach(check);
+  const scan = () => { document.querySelectorAll('img[data-art]').forEach(swap); document.querySelectorAll('img[src*="/art/"]').forEach(check); };
+  scan(); document.addEventListener('DOMContentLoaded', scan);
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
   window.addEventListener('load', scan);
 })();

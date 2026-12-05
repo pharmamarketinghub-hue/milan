@@ -706,3 +706,7 @@ input[type=range] { accent-color: var(--red); }
 .feat > button:hover { border-color: #ff2d3a55; }
 .flash { animation: flashring 0.8s ease 3; }
 @keyframes flashring { 50% { box-shadow: 0 0 0 6px #ff2d3a88; transform: scale(1.12); } }
+/* quick start: compact icon tiles */
+.qcard.art { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; padding: 14px; min-height: 0; height: auto; text-align: left; }
+.qcard.art .artfb { width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; margin-bottom: 8px; }
+.qcard.art .artfb .ic, .qcard.art .artfb .ic.img { width: 30%; height: auto; aspect-ratio: 1; }
