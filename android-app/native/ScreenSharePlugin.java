@@ -1,0 +1,394 @@
+package com.pharmamarketinghub.milan;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioPlaybackCaptureConfiguration;
+import android.media.AudioRecord;
+import android.media.Image;
+import android.media.ImageReader;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.DisplayMetrics;
+import android.util.Log;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.WebView;
+
+import androidx.activity.result.ActivityResult;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebMessagePortCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+
+/**
+ * Captures the phone screen (MediaProjection) and, on Android 10+, the audio of other apps
+ * (AudioPlaybackCapture). Frames (JPEG, type byte 1) and PCM 16-bit 48 kHz stereo (type byte 2)
+ * are posted to the page over a WebMessagePort; the page turns them into a MediaStream and
+ * shares it with the room over WebRTC.
+ */
+@CapacitorPlugin(
+    name = "ScreenShare",
+    permissions = { @Permission(alias = "audio", strings = { Manifest.permission.RECORD_AUDIO }) }
+)
+public class ScreenSharePlugin extends Plugin {
+    private static final String TAG = "MilanShare";
+    private static final int SAMPLE_RATE = 48000;
+    private static final int AUDIO_CHUNK = 3840; // 20 ms, 16-bit stereo
+
+    private MediaProjection projection;
+    private VirtualDisplay display;
+    private ImageReader reader;
+    private HandlerThread capThread;
+    private Handler capHandler;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private AudioRecord audioRec;
+    private Thread audioThread;
+    private volatile boolean running = false;
+    private WebMessagePortCompat port;
+    private boolean binary = false;
+    private DisplayManager.DisplayListener displayListener;
+
+    private int maxSide = 1280;
+    private int fps = 20;
+    private int quality = 72;
+    private int width, height, dpi;
+    private long lastFrameAt = 0;
+    private volatile int inFlight = 0;
+    private Bitmap padBmp;
+    private final ByteArrayOutputStream jpeg = new ByteArrayOutputStream(256 * 1024);
+
+    // ---------------------------------------------------------------- JS API
+
+    @PluginMethod
+    public void start(PluginCall call) {
+        if (running) { call.reject("already running"); return; }
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.CREATE_WEB_MESSAGE_CHANNEL)
+            || !WebViewFeature.isFeatureSupported(WebViewFeature.POST_WEB_MESSAGE)) {
+            call.reject("Is phone ka Android System WebView purana hai. Play Store se 'Android System WebView' update karein.");
+            return;
+        }
+        maxSide = clamp(call.getInt("maxWidth", 1280), 480, 1920);
+        fps = clamp(call.getInt("fps", 20), 5, 30);
+        quality = clamp(call.getInt("quality", 72), 40, 92);
+        if (Build.VERSION.SDK_INT >= 29 && getPermissionState("audio") != PermissionState.GRANTED) {
+            requestPermissionForAlias("audio", call, "audioPermCallback");
+            return;
+        }
+        askProjection(call);
+    }
+
+    @PermissionCallback
+    private void audioPermCallback(PluginCall call) {
+        askProjection(call); // continue even if denied: video only
+    }
+
+    @PluginMethod
+    public void stop(PluginCall call) {
+        stopInternal();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void immersive(PluginCall call) {
+        final boolean on = call.getBoolean("on", false);
+        final boolean landscape = call.getBoolean("landscape", false);
+        main.post(() -> {
+            Activity a = getActivity();
+            if (a == null) return;
+            Window w = a.getWindow();
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+            if (on) {
+                c.hide(WindowInsetsCompat.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                if (landscape) a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            } else {
+                c.show(WindowInsetsCompat.Type.systemBars());
+                a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            }
+        });
+        call.resolve();
+    }
+
+    // ---------------------------------------------------------------- permission + projection
+
+    private void askProjection(PluginCall call) {
+        MediaProjectionManager m = (MediaProjectionManager) getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        startActivityForResult(call, m.createScreenCaptureIntent(), "projectionResult");
+    }
+
+    @ActivityCallback
+    private void projectionResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            call.reject("denied");
+            return;
+        }
+        final int code = result.getResultCode();
+        final Intent data = result.getData();
+        final boolean withMic = Build.VERSION.SDK_INT >= 29 && getPermissionState("audio") == PermissionState.GRANTED;
+        // Android 14+: the mediaProjection foreground service must be running before getMediaProjection()
+        ScreenShareService.onReady = () -> main.post(() -> {
+            try {
+                begin(call, code, data);
+            } catch (Exception e) {
+                Log.e(TAG, "begin failed", e);
+                stopInternal();
+                call.reject("start failed: " + e.getMessage());
+            }
+        });
+        Intent svc = new Intent(getContext(), ScreenShareService.class);
+        svc.putExtra("audio", withMic);
+        ContextCompat.startForegroundService(getContext(), svc);
+    }
+
+    private void begin(PluginCall call, int code, Intent data) {
+        MediaProjectionManager m = (MediaProjectionManager) getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        projection = m.getMediaProjection(code, data);
+        if (projection == null) throw new IllegalStateException("no projection");
+        projection.registerCallback(new MediaProjection.Callback() {
+            @Override public void onStop() {
+                main.post(() -> {
+                    boolean was = running;
+                    stopInternal();
+                    if (was) notifyListeners("stopped", new JSObject());
+                });
+            }
+        }, main);
+
+        running = true;
+        capThread = new HandlerThread("milan-capture");
+        capThread.start();
+        capHandler = new Handler(capThread.getLooper());
+
+        computeSize();
+        reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3);
+        reader.setOnImageAvailableListener(this::onImage, capHandler);
+        display = projection.createVirtualDisplay("milan-screen", width, height, dpi,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, capHandler);
+
+        // follow rotation (e.g. a video app going landscape)
+        DisplayManager dm = (DisplayManager) getContext().getSystemService(Context.DISPLAY_SERVICE);
+        displayListener = new DisplayManager.DisplayListener() {
+            @Override public void onDisplayAdded(int id) {}
+            @Override public void onDisplayRemoved(int id) {}
+            @Override public void onDisplayChanged(int id) { if (running) capHandler.post(() -> resizeIfNeeded()); }
+        };
+        dm.registerDisplayListener(displayListener, capHandler);
+
+        boolean audio = startAudio();
+        openPort();
+
+        JSObject ret = new JSObject();
+        ret.put("width", width);
+        ret.put("height", height);
+        ret.put("audio", audio);
+        call.resolve(ret);
+    }
+
+    // ---------------------------------------------------------------- page channel
+
+    private void openPort() {
+        WebView wv = getBridge().getWebView();
+        WebMessagePortCompat[] ports = WebViewCompat.createWebMessageChannel(wv);
+        port = ports[0];
+        binary = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER);
+        WebViewCompat.postWebMessage(wv, new WebMessageCompat("milan-screen", new WebMessagePortCompat[] { ports[1] }), Uri.parse("*"));
+    }
+
+    private void send(final byte[] bytes) {
+        final WebMessagePortCompat p = port;
+        if (p == null) return;
+        main.post(() -> {
+            try {
+                if (!running || port == null) return;
+                if (binary) p.postMessage(new WebMessageCompat(bytes));
+                else p.postMessage(new WebMessageCompat(android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)));
+            } catch (Exception e) {
+                Log.w(TAG, "post failed", e);
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- video
+
+    private void computeSize() {
+        DisplayMetrics metrics = new DisplayMetrics();
+        WindowManager wm = (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
+        wm.getDefaultDisplay().getRealMetrics(metrics);
+        int w = metrics.widthPixels, h = metrics.heightPixels;
+        float scale = Math.min(1f, (float) maxSide / Math.max(w, h));
+        width = Math.max(2, Math.round(w * scale) & ~1);
+        height = Math.max(2, Math.round(h * scale) & ~1);
+        dpi = Math.max(120, Math.round(metrics.densityDpi * scale));
+    }
+
+    private void resizeIfNeeded() {
+        if (!running || display == null) return;
+        int ow = width, oh = height;
+        computeSize();
+        if (ow == width && oh == height) return;
+        ImageReader old = reader;
+        reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3);
+        reader.setOnImageAvailableListener(this::onImage, capHandler);
+        display.resize(width, height, dpi);
+        display.setSurface(reader.getSurface());
+        padBmp = null;
+        if (old != null) old.close();
+    }
+
+    private void onImage(ImageReader r) {
+        Image img = null;
+        try {
+            img = r.acquireLatestImage();
+            if (img == null || !running) return;
+            long now = SystemClock.uptimeMillis();
+            if (now - lastFrameAt < 1000 / fps || inFlight > 2) return;
+            lastFrameAt = now;
+            Image.Plane plane = img.getPlanes()[0];
+            ByteBuffer buf = plane.getBuffer();
+            int pixelStride = plane.getPixelStride();
+            int rowStride = plane.getRowStride();
+            int w = img.getWidth(), h = img.getHeight();
+            int padW = rowStride / pixelStride;
+            if (padBmp == null || padBmp.getWidth() != padW || padBmp.getHeight() != h) {
+                padBmp = Bitmap.createBitmap(padW, h, Bitmap.Config.ARGB_8888);
+            }
+            buf.rewind();
+            padBmp.copyPixelsFromBuffer(buf);
+            Bitmap frame = padW == w ? padBmp : Bitmap.createBitmap(padBmp, 0, 0, w, h);
+            jpeg.reset();
+            jpeg.write(1);
+            frame.compress(Bitmap.CompressFormat.JPEG, quality, jpeg);
+            if (frame != padBmp) frame.recycle();
+            final byte[] out = jpeg.toByteArray();
+            inFlight++;
+            main.post(() -> inFlight = Math.max(0, inFlight - 1));
+            send(out);
+        } catch (Exception e) {
+            Log.w(TAG, "frame failed", e);
+        } finally {
+            if (img != null) img.close();
+        }
+    }
+
+    // ---------------------------------------------------------------- audio (Android 10+)
+
+    private boolean startAudio() {
+        if (Build.VERSION.SDK_INT < 29) return false;
+        if (getPermissionState("audio") != PermissionState.GRANTED) return false;
+        try {
+            AudioPlaybackCaptureConfiguration cfg = new AudioPlaybackCaptureConfiguration.Builder(projection)
+                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                .build();
+            AudioFormat fmt = new AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(SAMPLE_RATE)
+                .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
+                .build();
+            int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT);
+            audioRec = new AudioRecord.Builder()
+                .setAudioFormat(fmt)
+                .setBufferSizeInBytes(Math.max(min * 2, AUDIO_CHUNK * 8))
+                .setAudioPlaybackCaptureConfig(cfg)
+                .build();
+            if (audioRec.getState() != AudioRecord.STATE_INITIALIZED) { audioRec.release(); audioRec = null; return false; }
+            audioRec.startRecording();
+            audioThread = new Thread(() -> {
+                byte[] b = new byte[AUDIO_CHUNK + 1];
+                b[0] = 2;
+                while (running && audioRec != null) {
+                    int n = audioRec.read(b, 1, AUDIO_CHUNK);
+                    if (n > 0) send(Arrays.copyOf(b, n + 1));
+                    else if (n < 0) break;
+                }
+            }, "milan-audio");
+            audioThread.start();
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "audio capture unavailable", e);
+            if (audioRec != null) { try { audioRec.release(); } catch (Exception ignored) {} audioRec = null; }
+            return false;
+        }
+    }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    private void stopInternal() {
+        running = false;
+        if (audioRec != null) {
+            try { audioRec.stop(); } catch (Exception ignored) {}
+            try { audioRec.release(); } catch (Exception ignored) {}
+            audioRec = null;
+        }
+        if (displayListener != null) {
+            try { ((DisplayManager) getContext().getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(displayListener); } catch (Exception ignored) {}
+            displayListener = null;
+        }
+        if (display != null) { try { display.release(); } catch (Exception ignored) {} display = null; }
+        if (reader != null) { try { reader.close(); } catch (Exception ignored) {} reader = null; }
+        if (projection != null) { try { projection.stop(); } catch (Exception ignored) {} projection = null; }
+        if (port != null) { try { port.close(); } catch (Exception ignored) {} port = null; }
+        if (capThread != null) { capThread.quitSafely(); capThread = null; }
+        padBmp = null;
+        try { getContext().stopService(new Intent(getContext(), ScreenShareService.class)); } catch (Exception ignored) {}
+    }
+
+    /** While sharing, keep the WebView "visible" so the page keeps sending when another app is in front. */
+    @Override
+    protected void handleOnStop() {
+        super.handleOnStop();
+        if (!running) return;
+        main.postDelayed(() -> {
+            try {
+                if (running) getBridge().getWebView().dispatchWindowVisibilityChanged(View.VISIBLE);
+            } catch (Exception ignored) {}
+        }, 600);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        stopInternal();
+        super.handleOnDestroy();
+    }
+
+    private static int clamp(Integer v, int lo, int hi) {
+        int x = v == null ? lo : v;
+        return Math.max(lo, Math.min(hi, x));
+    }
+}
