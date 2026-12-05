@@ -28,6 +28,10 @@ const perms = [
 const permXml = perms.filter((p) => !m.includes(`"${p}"`)).map((p) => `    <uses-permission android:name="${p}" />`).join('\n');
 m = m.replace(/(\s*)<application/, `\n${permXml}\n$1<application`);
 m = m.replace('</application>', `    <service android:name=".ScreenShareService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />\n    </application>`);
+// AdMob app id (Google's public TEST id until admob-app-id.txt holds the real one)
+const admobId = fs.readFileSync(path.join(root, 'admob-app-id.txt'), 'utf8').trim();
+if (!m.includes('com.google.android.gms.ads.APPLICATION_ID')) m = m.replace('</application>', `    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobId}" />\n    </application>`);
+if (!m.includes('android.permission.INTERNET')) m = m.replace(/(\s*)<application/, `\n    <uses-permission android:name="android.permission.INTERNET" />$1<application`);
 if (!m.includes('hardwareAccelerated')) m = m.replace('<application', '<application android:hardwareAccelerated="true"');
 fs.writeFileSync(mf, m);
 
