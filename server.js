@@ -59,12 +59,15 @@ app.use((req, res, next) => {
     return res.type('text/plain').send(c ? `google.com, ${c}, DIRECT, f08c47fec0942fa0\n` : '');
   }
   if (req.path === '/robots.txt') return res.type('text/plain').send('User-agent: *\nAllow: /\nSitemap: https://hoomie.in/sitemap.xml\n');
-  if (req.path === '/sitemap.xml') return res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['', 'download', 'privacy', 'terms', 'contact'].map((p) => `<url><loc>https://hoomie.in/${p}</loc></url>`).join('')}</urlset>`);
+  if (req.path === '/sitemap.xml') return res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['', 'download', 'blog', ...(fsP.existsSync(path.join(SITE_DIR, 'blog')) ? fsP.readdirSync(path.join(SITE_DIR, 'blog')).filter((f) => f.endsWith('.html') && f !== 'index.html').map((f) => 'blog/' + f.slice(0, -5)) : []), 'privacy', 'terms', 'contact'].map((p) => `<url><loc>https://hoomie.in/${p}</loc></url>`).join('')}</urlset>`);
   if (req.path === '/apk') return res.redirect(302, APK_URL);
   if (req.path === '/app') return res.redirect(302, '/download');
   if (req.path === '/open') return res.redirect(302, appOrigin(req) + '/');
   // old shared room links on the main domain keep working
   if (req.path.startsWith('/r/')) return res.redirect(301, appOrigin(req) + req.originalUrl);
+  if (req.path === '/blog' || req.path === '/blog/') return res.type('html').send(renderSite('blog/index.html', req));
+  const bm = req.path.match(/^\/blog\/([a-z0-9-]+)\/?$/);
+  if (bm && fsP.existsSync(path.join(SITE_DIR, 'blog', bm[1] + '.html'))) return res.type('html').send(renderSite('blog/' + bm[1] + '.html', req));
   const page = sitePages[req.path.replace(/\/$/, '') || '/'];
   if (page) return res.type('html').send(renderSite(page, req));
   if (req.path.startsWith('/site/')) return res.sendFile(path.join(SITE_DIR, req.path.slice(6)), (e) => e && next());
