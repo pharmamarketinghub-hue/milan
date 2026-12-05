@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const app = path.join(root, 'android', 'app');
-const pkgDir = path.join(app, 'src', 'main', 'java', 'com', 'pharmamarketinghub', 'milan');
+const pkgDir = path.join(app, 'src', 'main', 'java', 'com', 'hoomie', 'app');
 fs.mkdirSync(pkgDir, { recursive: true });
 for (const f of ['MainActivity.java', 'ScreenSharePlugin.java', 'ScreenShareService.java']) {
   fs.copyFileSync(path.join(root, 'native', f), path.join(pkgDir, f));
