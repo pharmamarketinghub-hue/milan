@@ -1,4 +1,4 @@
-package com.pharmamarketinghub.milan;
+package com.hoomie.app;
 
 import android.Manifest;
 import android.app.Activity;

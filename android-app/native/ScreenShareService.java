@@ -1,4 +1,4 @@
-package com.pharmamarketinghub.milan;
+package com.hoomie.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -15,7 +15,7 @@ import androidx.core.app.NotificationCompat;
 /** Foreground service required by Android for screen capture (type mediaProjection). */
 public class ScreenShareService extends Service {
     public static volatile Runnable onReady;
-    private static final String CHANNEL = "milan_share";
+    private static final String CHANNEL = "hoomie_share";
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -26,8 +26,8 @@ public class ScreenShareService extends Service {
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new NotificationCompat.Builder(this, CHANNEL)
-            .setContentTitle("Milan: screen share chal raha hai")
-            .setContentText("Rokne ke liye Milan kholo aur Stop dabao")
+            .setContentTitle("Hoomie: screen share chal raha hai")
+            .setContentText("Rokne ke liye Hoomie kholo aur Stop dabao")
             .setSmallIcon(getApplicationInfo().icon)
             .setContentIntent(pi)
             .setOngoing(true)
