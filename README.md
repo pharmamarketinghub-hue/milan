@@ -1,4 +1,4 @@
-# 🎬 Milan – Saath dekho, saath suno
+# Hoomie – Watch Together. Feel Closer.
 
 Dosto ke saath YouTube, YT Music, apni files aur screen share – sab ek room mein, sync mein.
 
@@ -52,7 +52,7 @@ npm start
 phir `http://localhost:3000` kholo.
 
 ## 📱 Android app
-- Download: `/app` (website par) ya GitHub Releases → **Milan.apk**.
+- Download: `/app` (website par) ya GitHub Releases → **Hoomie.apk**.
 - App website hi kholta hai, saath mein **phone ki screen + doosre apps ki awaaz** share karne ka native feature.
 - Har baar `android-app/` badalne par GitHub Actions naya APK bana deta hai.
 - Server ka address `android-app/server-url.txt` mein hai.

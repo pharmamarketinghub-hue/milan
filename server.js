@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Milan - watch-together server
+ * Hoomie - watch-together server
  * - Rooms (in memory), synced media state, queue, chat, reactions
  * - WebRTC signaling relay (voice / video / screen share / file stream)
  * - Optional: YouTube search (YT_API_KEY), TURN (Cloudflare or static)
@@ -20,6 +20,7 @@ const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, maxHttpBufferSize: 2e5 });
 
 app.disable('x-powered-by');
+app.use(express.json({ limit: '20kb' }));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 /* ---------------- ICE / TURN ---------------- */
@@ -81,6 +82,31 @@ app.get('/api/config', async (req, res) => {
 
 app.get('/api/new', (req, res) => res.json({ id: newRoomId() }));
 
+// Create a named room with settings (from the "Create Room" screen)
+app.post('/api/rooms', async (req, res) => {
+  const b = req.body || {};
+  const id = newRoomId();
+  const room = makeRoom(id);
+  room.name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Watch Party';
+  room.private = !!b.private;
+  room.key = room.private ? crypto.randomBytes(6).toString('hex') : null;
+  room.chatOn = b.chat !== false;
+  room.reactionsOn = b.reactions !== false;
+  if (b.item) {
+    const it = await normalizeItem(b.item);
+    if (it && it.kind !== 'file') { setMedia(room, it); room.media.playing = false; }
+  }
+  rooms.set(id, room);
+  room.cleanup = setTimeout(() => { if (room.users.size === 0) rooms.delete(id); }, 60 * 60 * 1000);
+  res.json({ id, key: room.key, name: room.name });
+});
+
+app.get('/api/rooms/:id', (req, res) => {
+  const r = rooms.get(String(req.params.id).toLowerCase());
+  if (!r) return res.json({ exists: false });
+  res.json({ exists: true, name: r.name, private: r.private, users: r.users.size });
+});
+
 const decode = (s) =>
   String(s || '')
     .replace(/&quot;/g, '"')
@@ -115,7 +141,7 @@ app.get('/api/search', async (req, res) => {
   }
 });
 
-const APK_URL = process.env.APK_URL || 'https://github.com/pharmamarketinghub-hue/milan/releases/latest/download/Milan.apk';
+const APK_URL = process.env.APK_URL || 'https://github.com/pharmamarketinghub-hue/milan/releases/latest/download/Hoomie.apk';
 app.get('/app', (req, res) => res.redirect(302, APK_URL));
 
 app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'room.html')));
@@ -143,6 +169,12 @@ function makeRoom(id) {
     chat: [],
     live: null,
     cleanup: null,
+    name: 'Watch Party',
+    private: false,
+    key: null,
+    chatOn: true,
+    reactionsOn: true,
+    reacts: [],
   };
 }
 
@@ -230,6 +262,8 @@ async function normalizeItem(item) {
   return null;
 }
 
+const roomMeta = (r) => ({ name: r.name, private: r.private, chat: r.chatOn, reactions: r.reactionsOn });
+
 function publicUser(u) {
   return { id: u.id, name: u.name, mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData };
 }
@@ -249,12 +283,13 @@ io.on('connection', (socket) => {
 
   socket.on('time', (cb) => typeof cb === 'function' && cb(Date.now()));
 
-  socket.on('join', ({ roomId, name } = {}, cb) => {
+  socket.on('join', ({ roomId, name, key } = {}, cb) => {
     if (typeof cb !== 'function') cb = () => {};
     if (room) return cb({ error: 'Already joined' });
     roomId = String(roomId || '').toLowerCase();
     if (!ROOM_RE.test(roomId)) return cb({ error: 'Room ka link galat hai' });
     const r = rooms.get(roomId) || makeRoom(roomId);
+    if (r.private && key !== r.key) return cb({ error: 'Ye private room hai – sirf invite link se join ho sakta hai.' });
     if (r.users.size >= MAX_USERS) return cb({ error: `Room full hai (max ${MAX_USERS} log)` });
     rooms.set(roomId, r);
     if (r.cleanup) {
@@ -275,10 +310,13 @@ io.on('connection', (socket) => {
       queue: room.queue,
       chat: room.chat.slice(-60),
       live: room.live,
+      meta: roomMeta(room),
+      key: room.key,
+      reacts: room.reacts.slice(-40),
       serverNow: Date.now(),
     });
     socket.to(roomId).emit('user-joined', publicUser(user));
-    sys(room, `${user.name} aa gaye`);
+    sys(room, `${user.name} joined`);
   });
 
   socket.on('user:update', (u = {}) => {
@@ -395,23 +433,34 @@ io.on('connection', (socket) => {
 
   socket.on('chat', (text) => {
     const self = me();
-    if (!self || limited(6)) return;
+    if (!self || limited(6) || !room.chatOn) return;
     text = String(text || '').trim().slice(0, 500);
     if (!text) return;
     pushChat(room, { id: crypto.randomUUID(), from: socket.id, name: self.name, text, ts: Date.now() });
   });
 
-  const REACTS = new Set(['😂', '❤️', '🔥', '👏', '😮', '🎉', '😢', '👍']);
+  const REACTS = new Set(['❤️', '😂', '😮', '😢', '🔥', '👏', '🎉', '😍', '👍', '💯']);
   socket.on('react', (emoji) => {
     const self = me();
-    if (!self || !REACTS.has(emoji) || limited(12)) return;
-    io.to(room.id).emit('react', { emoji, name: self.name });
+    if (!self || !REACTS.has(emoji) || limited(12) || !room.reactionsOn) return;
+    const r = { emoji, name: self.name, from: socket.id, ts: Date.now() };
+    room.reacts.push(r);
+    if (room.reacts.length > 60) room.reacts.shift();
+    io.to(room.id).emit('react', r);
   });
 
   socket.on('host:set', ({ hostOnly } = {}) => {
     if (!room || socket.id !== room.hostId) return;
     room.hostOnly = !!hostOnly;
     io.to(room.id).emit('host', { hostId: room.hostId, hostOnly: room.hostOnly });
+  });
+
+  socket.on('room:settings', (s = {}) => {
+    if (!room || socket.id !== room.hostId) return;
+    if (typeof s.name === 'string' && s.name.trim()) room.name = s.name.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (typeof s.chat === 'boolean') room.chatOn = s.chat;
+    if (typeof s.reactions === 'boolean') room.reactionsOn = s.reactions;
+    io.to(room.id).emit('meta', roomMeta(room));
   });
 
   socket.on('host:transfer', (id) => {
@@ -436,7 +485,7 @@ io.on('connection', (socket) => {
       r.hostId = r.users.keys().next().value || null;
       io.to(r.id).emit('host', { hostId: r.hostId, hostOnly: r.hostOnly });
     }
-    if (self) sys(r, `${self.name} chale gaye`);
+    if (self) sys(r, `${self.name} left`);
     if (r.users.size === 0) {
       // keep the room 10 minutes so a refresh / short drop doesn't lose the queue
       r.cleanup = setTimeout(() => {
@@ -446,4 +495,4 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => console.log(`Milan running on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Hoomie running on http://localhost:${PORT}`));
