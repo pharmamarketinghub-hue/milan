@@ -1,8 +1,8 @@
 {
-  "name": "milan-android",
+  "name": "hoomie-android",
   "version": "1.0.0",
   "private": true,
-  "description": "Milan Android app (Capacitor shell + native screen share)",
+  "description": "Hoomie Android app (Capacitor shell + native screen share)",
   "dependencies": {
     "@capacitor/android": "^9.1.0",
     "@capacitor/cli": "^9.1.0",
