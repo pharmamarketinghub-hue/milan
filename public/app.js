@@ -1,4 +1,4 @@
-/* Milan room client */
+/* Hoomie room client */
 (() => {
   'use strict';
 
@@ -6,6 +6,7 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
   const roomId = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '').toLowerCase();
+  const roomKey = new URLSearchParams(location.search).get('k') || '';
 
   function h(tag, props, ...kids) {
     const el = document.createElement(tag);
@@ -28,8 +29,8 @@
     return hh ? `${hh}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
   };
   const fmtSize = (b) => (!b ? '' : b > 1e9 ? (b / 1e9).toFixed(2) + ' GB' : (b / 1e6).toFixed(0) + ' MB');
-  const load = (k, d) => { try { const v = localStorage.getItem('milan.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
-  const save = (k, v) => { try { localStorage.setItem('milan.' + k, JSON.stringify(v)); } catch {} };
+  const load = (k, d) => { try { const v = localStorage.getItem('hoomie.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem('hoomie.' + k, JSON.stringify(v)); } catch {} };
   function toast(msg, type) {
     const el = h('div', { class: 'toast ' + (type || '') }, msg);
     $('#toasts').append(el);
@@ -48,7 +49,7 @@
     saver: { w: 1280, h: 720, fps: 15, bitrate: 1200000, low: 450000 },
   };
   const CAM = { bitrate: 700000, low: 150000 };
-  const REACTS = ['😂', '❤️', '🔥', '👏', '😮', '🎉', '😢', '👍'];
+  const REACTS = ['❤️', '😂', '😮', '😢', '🔥', '👏', '😍', '💯'];
 
   const S = {
     me: null, name: '', users: new Map(), hostId: null, hostOnly: false,
@@ -84,13 +85,21 @@
     socket.on('queue', (q) => { S.queue = q; renderQueue(); });
     socket.on('live', onLive);
     socket.on('chat', (m) => addChat(m));
-    socket.on('react', (r) => floatReact(r.emoji, r.name));
+    socket.on('react', (r) => { floatReact(r.emoji, r.name); addReact(r); });
+    socket.on('meta', applyMeta);
     socket.on('signal', onSignal);
   }
 
   function doJoin() {
-    socket.emit('join', { roomId, name: S.name }, async (res) => {
-      if (res?.error) { toast(res.error, 'err'); return; }
+    socket.emit('join', { roomId, name: S.name, key: roomKey }, async (res) => {
+      if (res?.error) {
+        toast(res.error, 'err');
+        $('#joinModal').classList.remove('hidden');
+        $('#joinTitle').textContent = 'Join nahi ho paaya';
+        $('#joinRoomName').textContent = res.error;
+        socket.disconnect();
+        return;
+      }
       S.me = res.you;
       S.users = new Map(res.users.map((u) => [u.id, u]));
       S.hostId = res.hostId; S.hostOnly = res.hostOnly; S.queue = res.queue;
@@ -98,6 +107,9 @@
       S.joined = true;
       $('#chatList').replaceChildren();
       res.chat.forEach((m) => addChat(m, true));
+      applyMeta(res.meta);
+      $('#reactList').replaceChildren();
+      (res.reacts || []).forEach((r) => addReact(r, true));
       syncClock();
       updateMe();
       if (hasLocalTracks()) for (const id of S.users.keys()) if (id !== S.me) getPeer(id);
@@ -541,7 +553,7 @@
     if (S.live && S.live.from !== S.me && !canControl()) return toast('Koi aur abhi share kar raha hai.');
     if (isNativeApp() && nativePlugin('ScreenShare')) return startNativeScreen();
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      if (/Android/i.test(navigator.userAgent)) return toast(h('span', {}, 'Phone ke browser se screen share nahi hota. ', h('a', { href: '/app' }, 'Milan Android app download karo'), ' – usse phone ki screen aur awaaz dono jaati hai.'), 'err');
+      if (/Android/i.test(navigator.userAgent)) return toast(h('span', {}, 'Phone ke browser se screen share nahi hota. ', h('a', { href: '/app' }, 'Hoomie Android app download karo'), ' – usse phone ki screen aur awaaz dono jaati hai.'), 'err');
       return toast('Is device/browser me screen share nahi hota. Computer par Chrome ya Edge use karein.', 'err');
     }
     const q = QUALITY[S.quality] || QUALITY.hd;
@@ -629,7 +641,7 @@
     canvas.width = info.width || 720; canvas.height = info.height || 1280;
     const ctx = canvas.getContext('2d', { alpha: false });
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    // Prefer a track generator (keeps working while Milan is in the background); canvas as fallback
+    // Prefer a track generator (keeps working while the app is in the background); canvas as fallback
     let writer = null, stream;
     if (window.MediaStreamTrackGenerator && window.VideoFrame) {
       try {
@@ -703,7 +715,7 @@
       },
     };
     goLive(stream);
-    toast('Phone ki screen share ho rahi hai. Ab koi bhi app kholo – sab dekh rahe hain. Rokne ke liye Milan me "Stop" dabao.');
+    toast('Phone ki screen share ho rahi hai. Ab koi bhi app kholo – sab dekh rahe hain. Rokne ke liye Hoomie me "Stop" dabao.');
   }
 
   /* ---------------- file stream (only you have the file) ---------------- */
@@ -794,20 +806,71 @@
     $('#userCount').textContent = S.users.size;
   }
 
+  function applyMeta(meta) {
+    if (!meta) return;
+    S.meta = meta;
+    $('#roomName').textContent = meta.name;
+    document.title = meta.name + ' · Hoomie';
+    $('#joinRoomName').textContent = meta.name;
+    const chatOff = !meta.chat;
+    $('#chatInput').disabled = chatOff;
+    $('#chatInput').placeholder = chatOff ? 'Host ne chat band kiya hai' : 'Type a message…';
+    $('#reactBar').classList.toggle('noreact', !meta.reactions);
+    $('#setChat').checked = !!meta.chat;
+    $('#setReact').checked = !!meta.reactions;
+    renderInvite();
+  }
+
+  function addReact(r, initial) {
+    const list = $('#reactList');
+    if (list.firstChild?.classList?.contains('empty')) list.replaceChildren();
+    const time = new Date(r.ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    list.prepend(h('div', { class: 'row react-row' },
+      h('div', { class: 'av', style: `background:${avatarBg(r.name || '?')}` }, ((r.name || '?').trim()[0] || '?').toUpperCase()),
+      h('div', { class: 'grow' }, h('div', { class: 't' }, r.from === S.me ? 'You' : r.name), h('div', { class: 'c' }, time)),
+      h('span', { class: 'remoji' }, r.emoji)));
+    while (list.children.length > 60) list.lastChild.remove();
+  }
+
   function renderPeople() {
     const list = $('#peopleList');
     const iAmHost = S.me === S.hostId;
-    $('#hostOnlyWrap').classList.toggle('hidden', !iAmHost);
+    $('#hostSettings').classList.toggle('hidden', !iAmHost);
     $('#hostOnly').checked = S.hostOnly;
-    list.replaceChildren(...[...S.users.values()].map((u) =>
+    $('#pCount').textContent = S.users.size;
+    const users = [...S.users.values()].sort((a, b) => (a.id === S.hostId ? -1 : b.id === S.hostId ? 1 : 0));
+    list.replaceChildren(...users.map((u) =>
       h('div', { class: 'row' },
         h('div', { class: 'av', style: `background:${avatarBg(u.name || '?')}` }, ((u.name || '?').trim()[0] || '?').toUpperCase()),
         h('div', { class: 'grow' },
-          h('div', { class: 't' }, (u.id === S.hostId ? '👑 ' : '') + u.name + (u.id === S.me ? ' (Aap)' : '')),
-          h('div', { class: 'c' }, [u.mic ? '🎤 mic on' : '🔇 mic off', u.cam ? '📷 camera' : null, u.lowData ? '🐢 low data' : null].filter(Boolean).join(' · '))),
+          h('div', { class: 't' }, u.id === S.me ? 'You' : u.name),
+          h('div', { class: 'c' }, [u.id === S.hostId ? 'Host' : 'Joined', u.mic ? '🎤' : null, u.cam ? '📷' : null, u.lowData ? '🐢' : null].filter(Boolean).join(' · '))),
+        u.id === S.hostId ? h('span', { class: 'crown' }, '👑') : null,
         iAmHost && u.id !== S.me ? h('button', { class: 'small', onclick: () => socket.emit('host:transfer', u.id) }, 'Host banao') : null)));
     $('#userCount').textContent = S.users.size;
+    renderInvite();
   }
+
+  /* ---------------- invite ---------------- */
+  const inviteUrl = () => location.origin + '/r/' + roomId + (roomKey ? '?k=' + roomKey : '');
+  function renderInvite() {
+    const url = inviteUrl();
+    const name = S.meta?.name || 'Hoomie Room';
+    $('#iName').textContent = name;
+    $('#iMeta').textContent = `👤 ${S.users.size}/12 joined` + (S.meta?.private ? ' · 🔒 Private' : '');
+    $('#iLink').textContent = url.replace(/^https?:\/\//, '');
+    const msg = `Mere saath dekho 🍿 "${name}" – Hoomie par join karo: ${url}`;
+    $('#iWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+    $('#iTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(`Mere saath dekho 🍿 "${name}" – Hoomie par`);
+  }
+  async function copyInvite() {
+    try { await navigator.clipboard.writeText(inviteUrl()); toast('Link copy ho gaya ✓'); } catch { prompt('Link copy karo:', inviteUrl()); }
+  }
+  async function shareInvite() {
+    if (navigator.share) { try { await navigator.share({ title: 'Hoomie', text: `Mere saath dekho 🍿 "${S.meta?.name || 'Hoomie'}"`, url: inviteUrl() }); } catch {} }
+    else window.open($('#iWa').href, '_blank');
+  }
+  function openInvite() { renderInvite(); $('#inviteSheet').classList.remove('hidden'); }
 
   function renderQueue() {
     const list = $('#queueList');
@@ -832,7 +895,7 @@
 
   function renderControls() {
     const ok = canControl();
-    for (const id of ['btnPlay', 'btnNext', 'seek', 'rate', 'playNow', 'addQueue']) $('#' + id).disabled = !ok;
+    for (const id of ['btnPlay', 'btnNext', 'btnBack10', 'btnFwd10', 'seek', 'rate', 'playNow', 'addQueue']) $('#' + id).disabled = !ok;
     if (S.media) $('#rate').value = String(S.media.rate || 1);
   }
 
@@ -865,8 +928,10 @@
     list.append(m.system
       ? h('div', { class: 'sys' }, m.text)
       : h('div', { class: 'msg' + (mine ? ' mine' : '') },
-          h('span', { class: 'n', style: `color:${colorFor(m.name)}` }, m.name),
-          h('div', { class: 'bubble' }, m.text, h('span', { class: 'ts' }, time))));
+          h('div', { class: 'av', style: `background:${avatarBg(m.name || '?')}` }, ((m.name || '?').trim()[0] || '?').toUpperCase()),
+          h('div', { class: 'mb' },
+            h('div', { class: 'mh' }, h('b', {}, mine ? 'You' : m.name), h('span', { class: 'ts' }, time)),
+            h('div', { class: 'bubble' }, m.text))));
     if (!initial && !m.system) stageChat(m.name + ': ' + m.text);
     while (list.children.length > 200) list.firstChild.remove();
     if (near || m.from === S.me || initial) list.scrollTop = list.scrollHeight;
@@ -874,10 +939,10 @@
     if (!initial && !m.system && m.from !== S.me && (chatHidden || document.hidden)) {
       unread++;
       $('#unread').textContent = unread; $('#unread').classList.remove('hidden');
-      document.title = `(${unread}) Milan Room`;
+      document.title = `(${unread}) ${S.meta?.name || 'Hoomie'}`;
     }
   }
-  function clearUnread() { unread = 0; $('#unread').classList.add('hidden'); document.title = 'Milan Room'; }
+  function clearUnread() { unread = 0; $('#unread').classList.add('hidden'); document.title = (S.meta?.name || 'Hoomie') + ' · Hoomie'; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#tab-chat').classList.contains('hidden')) clearUnread(); });
 
   function floatReact(emoji, name) {
@@ -947,6 +1012,19 @@
   }
 
   function closeSheet() { $('#addSheet').classList.add('hidden'); }
+  let seekingNow = () => false;
+  function skip(sec) {
+    const m = S.media;
+    if (!m || m.kind === 'none' || !P.ready()) return;
+    if (!canControl()) return lockedToast();
+    const d = P.dur();
+    const t = Math.max(0, Math.min(d ? d - 1 : Infinity, P.cur() + sec));
+    socket.emit('media:ctl', { action: 'seek', position: t });
+  }
+  function jumpTab(tab) {
+    $(`.tabs button[data-tab="${tab}"]`)?.click();
+    if (window.matchMedia('(max-width: 899px)').matches) $('#side').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   let pseudoFs = false;
   function toggleFullscreen() {
@@ -969,12 +1047,34 @@
 
   /* ---------------- wiring ---------------- */
   function wire() {
-    $('#roomCode').textContent = roomId;
-    $('#waShare').href = 'https://wa.me/?text=' + encodeURIComponent('Mere saath dekho 🍿 Milan room join karo: ' + location.href);
-    $('#copyLink').onclick = async () => {
-      try { await navigator.clipboard.writeText(location.href); toast('Link copy ho gaya – dosto ko bhejo!'); }
-      catch { prompt('Ye link copy karein:', location.href); }
+    $('#btnInvite').onclick = openInvite;
+    $('#inviteBtn2').onclick = openInvite;
+    $('#inviteSheet').addEventListener('click', (e) => { if (e.target.id === 'inviteSheet') e.currentTarget.classList.add('hidden'); });
+    $('#iCopy').onclick = copyInvite; $('#iCopy2').onclick = copyInvite;
+    $('#iShare').onclick = shareInvite; $('#iMore').onclick = shareInvite;
+    $('#btnMore').onclick = () => jumpTab('settings');
+    $$('[data-jump]').forEach((b) => (b.onclick = () => jumpTab(b.dataset.jump)));
+    $('#pasteUrl').onclick = async () => { try { $('#urlInput').value = await navigator.clipboard.readText(); } catch { toast('Long press karke paste karo'); } };
+    $('#typeYt').onclick = () => $('#urlInput').focus();
+    $('#setChat').onchange = (e) => socket.emit('room:settings', { chat: e.target.checked });
+    $('#setReact').onchange = (e) => socket.emit('room:settings', { reactions: e.target.checked });
+    $('#btnBack10').onclick = () => skip(-10);
+    $('#btnFwd10').onclick = () => skip(10);
+    // overlay controls: show on tap, hide after a while when playing
+    const stage = $('#stage');
+    let hideT = null;
+    const showCtl = () => {
+      stage.classList.add('ctl-on');
+      clearTimeout(hideT);
+      hideT = setTimeout(() => { if (S.media?.playing && !seekingNow()) stage.classList.remove('ctl-on'); }, 3500);
     };
+    stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showCtl(); });
+    stage.addEventListener('click', (e) => {
+      if (e.target.closest('.ovl button, .ovl input, .ovl select, .tiles, .overlay, .livebanner, #exitFs')) { showCtl(); return; }
+      if (stage.classList.contains('ctl-on') && e.target.closest('#ytShield, #fileVideo, .ovl')) { stage.classList.remove('ctl-on'); return; }
+      showCtl();
+    });
+    showCtl();
 
     $('#playNow').onclick = () => submitInput(false);
     $('#addQueue').onclick = () => submitInput(true);
@@ -989,6 +1089,7 @@
     $('#btnNext').onclick = () => (canControl() ? socket.emit('media:next') : lockedToast());
     const seek = $('#seek');
     let seeking = false;
+    seekingNow = () => seeking;
     seek.addEventListener('input', () => { seeking = true; const d = P.ready() ? P.dur() : 0; $('#tCur').textContent = fmt((seek.value / 1000) * d); });
     seek.addEventListener('change', () => {
       seeking = false;
@@ -1017,7 +1118,8 @@
       const c = ready ? P.cur() : expected();
       if (!seeking) { $('#tCur').textContent = fmt(c); seek.value = d ? Math.round((c / d) * 1000) : 0; }
       $('#tDur').textContent = fmt(d);
-      $('#btnPlay').textContent = m?.playing ? '⏸' : '▶';
+      $('#btnPlay').textContent = m?.playing ? '❚❚' : '▶';
+      if (!m?.playing) $('#stage').classList.add('ctl-on');
     }, 250);
 
     $('#btnMic').onclick = toggleMic;
@@ -1025,13 +1127,11 @@
     $('#btnScreen').onclick = () => startScreen();
     $('#optScreen').onclick = () => { closeSheet(); startScreen(); };
     $('#stopLive').onclick = () => { if (local.screen) stopScreen(); else if (local.file) stopFileStream(); };
-    $('#btnAdd').onclick = () => { $('#addSheet').classList.remove('hidden'); $('#reactPicker').classList.add('hidden'); setTimeout(() => !isMobileWeb() && !isNativeApp() && $('#urlInput').focus(), 50); };
+    $('#btnAdd').onclick = () => { $('#addSheet').classList.remove('hidden'); setTimeout(() => !isMobileWeb() && !isNativeApp() && $('#urlInput').focus(), 50); };
     $('#addSheet').addEventListener('click', (e) => { if (e.target.id === 'addSheet') closeSheet(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); $('#reactPicker').classList.add('hidden'); } });
-    $('#btnReact').onclick = (e) => { e.stopPropagation(); $('#reactPicker').classList.toggle('hidden'); };
-    document.addEventListener('click', (e) => { if (!e.target.closest('#reactPicker, #btnReact')) $('#reactPicker').classList.add('hidden'); });
-    if (isNativeApp()) { $('#optScreenTitle').textContent = 'Phone screen share'; $('#optScreenSub').textContent = 'Koi bhi app – screen + awaaz'; }
-    else if (isMobileWeb()) { $('#optScreenTitle').textContent = 'Phone screen share'; $('#optScreenSub').textContent = 'Android app se hota hai'; }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); $('#inviteSheet').classList.add('hidden'); } });
+    if (isNativeApp()) { $('#optScreenTitle').textContent = 'Phone Screen'; $('#optScreenSub').textContent = 'Koi bhi app + awaaz'; }
+    else if (isMobileWeb()) { $('#optScreenTitle').textContent = 'Phone Screen'; $('#optScreenSub').textContent = 'Android app se'; }
     if (isMobileWeb() && /Android/i.test(navigator.userAgent) && !load('bannerClosed', false)) $('#appBanner').classList.remove('hidden');
     $('#closeBanner').onclick = () => { $('#appBanner').classList.add('hidden'); save('bannerClosed', true); };
 
@@ -1060,13 +1160,15 @@
     };
     $('#pickStreamFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; closeSheet(); if (f) startFileStream(f); };
 
-    $('#reactPicker').replaceChildren(...REACTS.map((em) => h('button', { title: 'React', onclick: () => { socket.emit('react', em); } }, em)));
+    $('#reactPicker').replaceChildren(...REACTS.map((em) => h('button', { title: 'React', onclick: () => { if (S.meta && !S.meta.reactions) return toast('Host ne reactions band kiye hain'); socket.emit('react', em); } }, em)));
+    $('#reactList').replaceChildren(h('div', { class: 'empty' }, 'Abhi koi reaction nahi – upar emoji dabao ❤️'));
 
     $$('.tabs button').forEach((b) => (b.onclick = () => {
       $$('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
       $$('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 'tab-' + b.dataset.tab));
       if (b.dataset.tab === 'chat') { clearUnread(); const l = $('#chatList'); l.scrollTop = l.scrollHeight; }
     }));
+    $$('[data-tab]').forEach((b) => b.addEventListener('click', () => $('#btnReact').classList.toggle('on', b.dataset.tab === 'reactions')));
     $('#chatForm').onsubmit = (e) => {
       e.preventDefault();
       const i = $('#chatInput');
@@ -1108,6 +1210,9 @@
   wire();
   renderActions();
   $('#joinRoomName').textContent = 'Room: ' + roomId;
+  fetch('/api/rooms/' + roomId).then((r) => r.json()).then((j) => {
+    if (j.exists) { $('#joinTitle').textContent = j.name; $('#joinRoomName').textContent = `👤 ${j.users} joined` + (j.private ? ' · 🔒 Private' : ''); $('#roomName').textContent = j.name; }
+  }).catch(() => {});
   if ('serviceWorker' in navigator && !isNativeApp()) navigator.serviceWorker.register('/sw.js').catch(() => {});
   $('#nameInput').value = load('name', '');
   $('#nameInput').focus();

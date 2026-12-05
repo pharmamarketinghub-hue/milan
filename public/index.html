@@ -2,53 +2,360 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Milan – Saath dekho, saath suno</title>
-<meta name="description" content="Dosto ke saath YouTube, YT Music, apni files aur screen share – sab sync mein. Free, bina signup.">
-<meta name="theme-color" content="#0b0a12">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Hoomie – Watch Together. Feel Closer.</title>
+<meta name="description" content="Hoomie: apne logon ke saath YouTube, YT Music, movies aur screen share – sab sync mein. Free, bina signup.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="home">
-<main class="hero">
-  <div class="brand"><img src="/icons/icon-192.png" alt=""> Milan</div>
-  <h1>Saath dekho. Saath suno.<br><span>Kahin se bhi.</span></h1>
-  <p class="lead">YouTube, YT Music, apni downloaded movies aur screen share – sab ek room mein, sabke saath ek hi second par. Signup nahi, download nahi.</p>
-  <div class="cta">
-    <button id="create" class="primary big">+ Naya room banao</button>
-    <form id="joinForm" class="joinform">
-      <input id="code" placeholder="Room code ya link" autocomplete="off">
-      <button class="big">Join</button>
+
+<!-- 1. Splash -->
+<section class="screen splash" id="sSplash">
+  <div class="splash-in">
+    <img src="/icons/mark.png" alt="" class="mark-xl">
+    <h1 class="wordmark">Hoomie</h1>
+    <p>Watch Together.<br>Feel Closer.</p>
+  </div>
+  <div class="wave"></div>
+</section>
+
+<!-- 2. Onboarding -->
+<section class="screen onboard hidden" id="sOnboard">
+  <div class="slides" id="slides">
+    <div class="slide">
+      <div class="art art-people">
+        <div class="pcard p1"><div class="face" style="--h:350">A</div><span class="playdot">▶</span></div>
+        <div class="pcard p2"><div class="face" style="--h:20">R</div></div>
+        <span class="heart h1">❤</span><span class="heart h2">❤</span>
+      </div>
+      <h2>Watch Movies<br>Together</h2>
+      <p>Room banao, apne insaan ko invite karo aur sync mein dekho – doori koi baat nahi.</p>
+    </div>
+    <div class="slide">
+      <div class="art art-grid">
+        <div class="tile t1"><span>▶</span></div>
+        <div class="tile t2"><span>♫</span></div>
+        <div class="tile t3"><span>🎬</span></div>
+        <div class="tile t4"><span>📲</span></div>
+      </div>
+      <h2>Your Favorite Content,<br>Together</h2>
+      <p>YouTube, YT Music, apni movies aur phone/computer ki screen – sab ek room mein, sabke liye ek saath.</p>
+    </div>
+  </div>
+  <div class="onfoot">
+    <div class="dots" id="dots"><i class="on"></i><i></i></div>
+    <button class="fab" id="nextSlide" aria-label="Aage">→</button>
+  </div>
+</section>
+
+<!-- 3. Get started -->
+<section class="screen started hidden" id="sStart">
+  <div class="started-in">
+    <img src="/icons/mark.png" alt="" class="mark-md">
+    <div class="wordmark sm">Hoomie</div>
+    <h2>Get Started</h2>
+    <p class="muted">Bas apna naam daalo – koi account ya password nahi</p>
+    <form id="nameForm" class="stack">
+      <input id="nameIn" maxlength="24" placeholder="Aapka naam" autocomplete="nickname" enterkeyhint="go">
+      <button class="primary big block">Continue</button>
     </form>
   </div>
-  <a class="btn applink" href="/app">📱 Android app download karo <span class="muted">&nbsp;– phone ki screen + awaaz share</span></a>
-  <div class="features">
-    <div><b>▶ YouTube &amp; YT Music</b><span>Sabka video seedha YouTube se HD mein – kam internet par bhi smooth</span></div>
-    <div><b>📁 File sync</b><span>Sabke paas same movie ho to bina data kharch kiye original quality</span></div>
-    <div><b>📡 File stream</b><span>Sirf aapke paas file ho to sabko live dikhao</span></div>
-    <div><b>📲 Screen share</b><span>Computer: koi bhi website / tab. Phone (app): koi bhi app – screen + awaaz</span></div>
-    <div><b>🎤 Voice + video</b><span>Mic aur camera on karke saath baat karo</span></div>
-    <div><b>💬 Chat, queue, reactions</b><span>Agla gaana queue karo, emoji udao</span></div>
+</section>
+
+<!-- 4. Home -->
+<section class="screen homeapp hidden" id="sHome">
+  <header class="apphead">
+    <div class="brandrow"><img src="/icons/mark.png" alt=""><b>Hoomie</b></div>
+    <button class="avatar-btn" id="meBtn" title="Naam badlo"></button>
+  </header>
+  <div class="chips">
+    <button class="chip on" data-go="create" data-type="youtube">For You</button>
+    <button class="chip" data-go="create" data-type="file">Movies</button>
+    <button class="chip" data-go="create" data-type="youtube">Music</button>
+    <button class="chip" data-go="create" data-type="screen">Screen</button>
   </div>
-</main>
+  <div class="hero">
+    <div class="hero-art"><img src="/icons/mark.png" alt=""></div>
+    <div class="hero-txt">
+      <div class="kicker">TONIGHT</div>
+      <h2>Movie Night?</h2>
+      <p>Room banao, link bhejo – sab ek saath, ek hi second par.</p>
+      <div class="row">
+        <button class="primary" data-go="create" data-type="youtube">👥 Watch Together</button>
+        <button class="ghost-btn" id="joinBtnHome">Join</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sect"><h3>Quick Start</h3></div>
+  <div class="quick">
+    <button class="qcard" data-go="create" data-type="youtube"><span class="qi red">▶</span><b>YouTube</b><small>Video ya gaana</small></button>
+    <button class="qcard" data-go="create" data-type="youtube"><span class="qi">♫</span><b>YT Music</b><small>Saath suno</small></button>
+    <button class="qcard" data-go="create" data-type="file"><span class="qi">🎬</span><b>Movie / Show</b><small>Apni file</small></button>
+    <button class="qcard" data-go="create" data-type="screen"><span class="qi">📲</span><b>Screen</b><small>Koi bhi app/site</small></button>
+  </div>
+
+  <div class="sect"><h3>Continue Watching</h3></div>
+  <div class="recent" id="recent"></div>
+
+  <a class="appcta" href="/app" id="appCta">
+    <img src="/icons/icon-192.png" alt="">
+    <div><b>Hoomie Android app</b><small>Phone ki screen + kisi bhi app ki awaaz share karo</small></div>
+    <span>↓</span>
+  </a>
+</section>
+
+<!-- 5. Create room -->
+<section class="screen create hidden" id="sCreate">
+  <header class="navhead"><button class="back" data-back>‹</button><h2>Create Room</h2><span></span></header>
+  <div class="pad">
+    <label class="lbl">Room ka naam</label>
+    <input id="roomName" maxlength="40" value="Movie Night">
+    <div class="types" id="types">
+      <button class="type" data-type="file"><span>🎬</span>Movie / Show</button>
+      <button class="type on" data-type="youtube"><span>▶</span>YouTube</button>
+      <button class="type" data-type="link"><span>🔗</span>Other Link</button>
+    </div>
+    <div id="linkWrap">
+      <label class="lbl" id="linkLbl">Video ya share link paste karo</label>
+      <div class="pastebox">
+        <input id="linkIn" placeholder="YouTube / YT Music link…" autocomplete="off">
+        <button class="icon-btn" id="pasteBtn" title="Paste">📋</button>
+      </div>
+      <p class="hint" id="linkHint">Optional – room mein jaakar bhi chala sakte ho.</p>
+    </div>
+    <p class="hint hidden" id="fileHint">Room mein jaakar <b>📁 File sync</b> (sabke paas same movie ho) ya <b>📡 File stream</b> (sirf aapke paas ho) chuno.</p>
+    <p class="hint hidden" id="screenHint">Room mein jaakar <b>📲 Share</b> dabao. Phone se share ke liye Hoomie Android app chahiye.</p>
+
+    <label class="lbl">Room Settings</label>
+    <div class="settings">
+      <label class="toggle"><span class="ti">🔒</span><span class="tt"><b>Private Room</b><small>Sirf invite link wale join kar sakein</small></span><input type="checkbox" id="optPrivate"><i></i></label>
+      <label class="toggle"><span class="ti">💬</span><span class="tt"><b>Chat</b><small>Dekhte hue baat karo</small></span><input type="checkbox" id="optChat" checked><i></i></label>
+      <label class="toggle"><span class="ti">♡</span><span class="tt"><b>Reactions</b><small>Dekhte hue emoji bhejo</small></span><input type="checkbox" id="optReact" checked><i></i></label>
+    </div>
+    <button class="primary big block" id="createBtn">Create Room</button>
+  </div>
+</section>
+
+<!-- 6. Room created -->
+<section class="screen created hidden" id="sCreated">
+  <header class="navhead"><button class="back" data-home>‹</button><h2>Room Created! 🎉</h2><span></span></header>
+  <div class="pad">
+    <div class="roomcard">
+      <img src="/icons/mark.png" alt="">
+      <b id="cName">Movie Night</b>
+      <small id="cMeta">👤 0/12 joined</small>
+    </div>
+    <div class="linkbox"><span id="cLink"></span><button class="icon-btn" id="cCopy" title="Copy">⧉</button></div>
+    <button class="primary big block" id="cShare">⤴ Share Invite</button>
+    <div class="sharerow">
+      <a id="cWa" target="_blank" rel="noopener"><span class="sc wa">✆</span>WhatsApp</a>
+      <a id="cTg" target="_blank" rel="noopener"><span class="sc tg">➤</span>Telegram</a>
+      <button id="cCopy2"><span class="sc">🔗</span>Copy Link</button>
+      <button id="cMore"><span class="sc">⋯</span>More</button>
+    </div>
+    <a class="btn ghost-btn big block" id="cEnter">Room mein jao →</a>
+  </div>
+</section>
+
+<!-- Join sheet -->
+<div class="sheet-wrap hidden" id="joinSheet">
+  <form class="sheet" id="joinForm">
+    <div class="grab"></div>
+    <h3>Room join karo</h3>
+    <input id="codeIn" placeholder="Room code ya invite link" autocomplete="off">
+    <button class="primary big block">Join</button>
+  </form>
+</div>
+<div id="toasts" class="toasts"></div>
+
 <script>
-  document.getElementById('create').onclick = async () => {
-    try {
-      const r = await fetch('/api/new');
-      const { id } = await r.json();
-      location.href = '/r/' + id;
-    } catch { alert('Server se connect nahi hua'); }
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+  const L = (k, d) => { try { const v = localStorage.getItem('hoomie.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const S = (k, v) => { try { localStorage.setItem('hoomie.' + k, JSON.stringify(v)); } catch {} };
+  const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 3500); };
+  const isApp = !!window.Capacitor?.isNativePlatform?.();
+  const hist = [];
+
+  function show(id, push = true) {
+    const cur = $$('.screen').find((s) => !s.classList.contains('hidden'));
+    if (push && cur && cur.id !== id && !['sSplash', 'sOnboard', 'sStart'].includes(cur.id)) hist.push(cur.id);
+    $$('.screen').forEach((s) => s.classList.toggle('hidden', s.id !== id));
+    window.scrollTo(0, 0);
+  }
+  function back() { show(hist.pop() || 'sHome', false); }
+  $$('[data-back]').forEach((b) => (b.onclick = back));
+  $$('[data-home]').forEach((b) => (b.onclick = () => { hist.length = 0; renderHome(); show('sHome', false); }));
+
+  // ---------- flow ----------
+  function afterSplash() {
+    if (!L('onboarded', false)) return show('sOnboard', false);
+    if (!L('name', '')) return show('sStart', false);
+    renderHome(); show('sHome', false);
+  }
+  const firstVisit = !L('onboarded', false);
+  setTimeout(afterSplash, firstVisit || isApp ? 1500 : 600);
+
+  // onboarding slides
+  let slide = 0;
+  const slidesEl = $('#slides');
+  function goSlide(i) {
+    slide = i;
+    slidesEl.style.transform = `translateX(-${i * 100}%)`;
+    $$('#dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+  }
+  $('#nextSlide').onclick = () => {
+    if (slide < 1) return goSlide(slide + 1);
+    S('onboarded', true);
+    show(L('name', '') ? 'sHome' : 'sStart', false);
+    if (L('name', '')) renderHome();
   };
-  document.getElementById('joinForm').onsubmit = (e) => {
+  let sx = null;
+  slidesEl.addEventListener('touchstart', (e) => (sx = e.touches[0].clientX), { passive: true });
+  slidesEl.addEventListener('touchend', (e) => {
+    if (sx == null) return;
+    const dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (dx < -40 && slide < 1) goSlide(slide + 1);
+    if (dx > 40 && slide > 0) goSlide(slide - 1);
+  });
+
+  // name
+  $('#nameIn').value = L('name', '');
+  $('#nameForm').onsubmit = (e) => {
     e.preventDefault();
-    let v = document.getElementById('code').value.trim();
+    const n = $('#nameIn').value.trim();
+    if (!n) return $('#nameIn').focus();
+    S('name', n.slice(0, 24));
+    renderHome(); show('sHome', false);
+  };
+  $('#meBtn').onclick = () => { $('#nameIn').value = L('name', ''); show('sStart'); };
+
+  // ---------- home ----------
+  function initials(n) { return ((n || '?').trim()[0] || '?').toUpperCase(); }
+  function renderHome() {
+    $('#meBtn').textContent = initials(L('name', ''));
+    if (isApp || !/Android/i.test(navigator.userAgent)) $('#appCta').classList.add('hidden');
+    if (!isApp && !/Android/i.test(navigator.userAgent)) $('#appCta').classList.remove('hidden');
+    const list = L('recent', []);
+    const box = $('#recent');
+    box.replaceChildren();
+    if (!list.length) {
+      box.innerHTML = '<div class="empty-card">Abhi koi room nahi. <b>Watch Together</b> dabao aur pehla room banao 🍿</div>';
+      return;
+    }
+    for (const r of list.slice(0, 8)) {
+      const a = document.createElement('a');
+      a.className = 'rcard';
+      a.href = roomUrl(r.id, r.key);
+      const hue = [...r.id].reduce((x, c) => x + c.charCodeAt(0), 0) % 360;
+      a.innerHTML = `<div class="rthumb" style="--h:${hue}"><span>${r.icon || '▶'}</span></div><b></b><small></small>`;
+      a.querySelector('b').textContent = r.name;
+      a.querySelector('small').textContent = new Date(r.ts).toLocaleDateString([], { day: 'numeric', month: 'short' }) + (r.key ? ' · 🔒' : '');
+      box.append(a);
+    }
+  }
+  function roomUrl(id, key) { return '/r/' + id + (key ? '?k=' + key : ''); }
+  function remember(r) {
+    const list = L('recent', []).filter((x) => x.id !== r.id);
+    list.unshift({ ...r, ts: Date.now() });
+    S('recent', list.slice(0, 12));
+  }
+
+  $$('[data-go="create"]').forEach((b) => (b.onclick = () => { setType(b.dataset.type); show('sCreate'); }));
+  $$('.chip').forEach((c) => c.addEventListener('click', () => $$('.chip').forEach((x) => x.classList.toggle('on', x === c))));
+
+  // join
+  $('#joinBtnHome').onclick = () => { $('#joinSheet').classList.remove('hidden'); setTimeout(() => $('#codeIn').focus(), 50); };
+  $('#joinSheet').onclick = (e) => { if (e.target.id === 'joinSheet') e.currentTarget.classList.add('hidden'); };
+  $('#joinForm').onsubmit = (e) => {
+    e.preventDefault();
+    let v = $('#codeIn').value.trim();
     if (!v) return;
+    let key = '';
+    try { const u = new URL(v); key = u.searchParams.get('k') || ''; v = u.pathname; } catch {}
     const m = v.match(/\/r\/([a-z0-9-]+)/i);
     if (m) v = m[1];
-    location.href = '/r/' + encodeURIComponent(v.toLowerCase());
+    location.href = roomUrl(v.toLowerCase().replace(/[^a-z0-9-]/g, ''), key);
   };
+
+  // ---------- create ----------
+  let type = 'youtube';
+  function setType(t) {
+    if (t === 'screen') { type = 'screen'; } else type = t || 'youtube';
+    $$('.type').forEach((b) => b.classList.toggle('on', b.dataset.type === type));
+    $('#linkWrap').classList.toggle('hidden', type === 'file' || type === 'screen');
+    $('#fileHint').classList.toggle('hidden', type !== 'file');
+    $('#screenHint').classList.toggle('hidden', type !== 'screen');
+    $('#linkIn').placeholder = type === 'link' ? 'Direct video link (.mp4 / .m3u8)…' : 'YouTube / YT Music link…';
+  }
+  $$('.type').forEach((b) => (b.onclick = () => setType(b.dataset.type)));
+  $('#pasteBtn').onclick = async () => {
+    try { $('#linkIn').value = await navigator.clipboard.readText(); } catch { toast('Paste ki permission nahi mili – long press karke paste karo'); }
+  };
+
+  function parseLink(raw) {
+    const s = raw.trim();
+    if (!s) return null;
+    let u; try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch { return { bad: true }; }
+    const host = u.hostname.replace(/^(www|m|music)\./, '');
+    let id = null;
+    if (host === 'youtu.be') id = u.pathname.split('/')[1];
+    else if (host === 'youtube.com') id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live|v)\/([\w-]{11})/) || [])[1];
+    if (id && /^[\w-]{11}$/.test(id)) return { kind: 'youtube', videoId: id };
+    if (/\.(mp4|webm|m4v|mov|ogv|ogg|mp3|m4a|aac|wav|m3u8)$/i.test(u.pathname)) return { kind: 'url', url: u.href };
+    return { bad: true };
+  }
+
+  $('#createBtn').onclick = async () => {
+    const btn = $('#createBtn');
+    const item = (type === 'youtube' || type === 'link') ? parseLink($('#linkIn').value) : null;
+    if (item?.bad) return toast('Ye link play nahi hoga. YouTube / YT Music ka link ya direct video link daalo – ya khaali chhod do.');
+    btn.disabled = true; btn.textContent = 'Bana rahe hain…';
+    try {
+      const r = await fetch('/api/rooms', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: $('#roomName').value, private: $('#optPrivate').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item }),
+      });
+      const j = await r.json();
+      const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲' }[type];
+      remember({ id: j.id, key: j.key, name: j.name, icon });
+      openCreated(j.id, j.key, j.name);
+    } catch { toast('Server se connect nahi hua, dobara try karo'); }
+    btn.disabled = false; btn.textContent = 'Create Room';
+  };
+
+  // ---------- created / share ----------
+  let shareUrl = '';
+  function openCreated(id, key, name) {
+    shareUrl = location.origin + roomUrl(id, key);
+    $('#cName').textContent = name;
+    $('#cMeta').textContent = '👤 0/12 joined' + (key ? ' · 🔒 Private' : '');
+    $('#cLink').textContent = shareUrl.replace(/^https?:\/\//, '');
+    const msg = `Mere saath dekho 🍿 "${name}" – Hoomie par join karo: ${shareUrl}`;
+    $('#cWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+    $('#cTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(shareUrl) + '&text=' + encodeURIComponent(`Mere saath dekho 🍿 "${name}" – Hoomie par`);
+    $('#cEnter').href = roomUrl(id, key);
+    show('sCreated');
+  }
+  async function copy() {
+    try { await navigator.clipboard.writeText(shareUrl); toast('Link copy ho gaya ✓'); } catch { prompt('Link copy karo:', shareUrl); }
+  }
+  $('#cCopy').onclick = copy; $('#cCopy2').onclick = copy;
+  const nativeShare = async () => {
+    if (navigator.share) { try { await navigator.share({ title: 'Hoomie', text: 'Mere saath dekho 🍿', url: shareUrl }); } catch {} }
+    else window.open($('#cWa').href, '_blank');
+  };
+  $('#cShare').onclick = nativeShare; $('#cMore').onclick = nativeShare;
+
+  if ('serviceWorker' in navigator && !isApp) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  setType('youtube');
+})();
 </script>
 </body>
 </html>
