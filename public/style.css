@@ -767,3 +767,10 @@ body.pip > *:not(#pipView):not(#sounds) { display: none !important; }
 .updbar small { color: var(--muted); font-size: 12px; }
 .updbar .upgo { background: var(--grad, #e50914); color: #fff; border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
 .updbar .upx { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; padding: 4px; }
+
+/* movable face boxes */
+.tile { touch-action: none; cursor: grab; }
+.tile.free { position: absolute; z-index: 6; }
+.tile.dragging { cursor: grabbing; opacity: .9; transition: none; box-shadow: 0 14px 34px rgba(0,0,0,.8); }
+.tile.big:not(.novideo) { width: 200px; height: 200px; }
+@media (max-width: 899px) { .tile.big:not(.novideo) { width: 150px; height: 150px; } }

@@ -884,14 +884,51 @@
   }, 150);
 
   /* ---------------- render ---------------- */
+  // Face boxes: drag anywhere on the video, double-tap to make bigger/smaller
+  function makeTileMovable(el) {
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return;
+      const stage = $('#stage');
+      const r = el.getBoundingClientRect();
+      const ox = e.clientX - r.left, oy = e.clientY - r.top, sx = e.clientX, sy = e.clientY;
+      let moved = false;
+      const move = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+        if (!moved) { moved = true; if (el.parentElement !== stage) { stage.append(el); el.classList.add('free'); } el.classList.add('dragging'); }
+        const b = stage.getBoundingClientRect();
+        const x = Math.max(0, Math.min(b.width - el.offsetWidth, ev.clientX - b.left - ox));
+        const y = Math.max(0, Math.min(b.height - el.offsetHeight, ev.clientY - b.top - oy));
+        el.style.left = x + 'px'; el.style.top = y + 'px';
+        ev.preventDefault();
+      };
+      const up = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        el.classList.remove('dragging');
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      };
+      window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('dblclick', () => {
+      el.classList.toggle('big');
+      if (el.classList.contains('free')) { // keep it inside the stage after resizing
+        const b = $('#stage').getBoundingClientRect();
+        el.style.left = Math.min(parseFloat(el.style.left) || 0, b.width - el.offsetWidth) + 'px';
+        el.style.top = Math.min(parseFloat(el.style.top) || 0, b.height - el.offsetHeight) + 'px';
+      }
+    });
+  }
+
   function renderTiles() {
     const wrap = $('#tiles');
-    for (const el of [...wrap.children]) if (!S.users.has(el.dataset.id)) { dropMeter(el.dataset.id); el.remove(); }
+    const all = () => [...$('#stage').querySelectorAll('.tile[data-id]')];
+    for (const el of all()) if (!S.users.has(el.dataset.id)) { dropMeter(el.dataset.id); el.remove(); }
     for (const [id, u] of S.users) {
-      let el = [...wrap.children].find((x) => x.dataset.id === id);
+      let el = all().find((x) => x.dataset.id === id);
       if (!el) {
         el = h('div', { class: 'tile', 'data-id': id }, h('video', { autoplay: true, playsinline: true }), h('div', { class: 'avatar' }, h('span')), h('div', { class: 'tname' }));
         wrap.append(el);
+        makeTileMovable(el);
       }
       const me = id === S.me;
       const v = el.querySelector('video');
