@@ -356,7 +356,7 @@
   }
 
   /* ---------------- shared virtual browser (Hyperbeam) ---------------- */
-  let vbClient = null, vbUrl = null, vbLoading = null;
+  let vbClient = null, vbUrl = null, vbLoading = null, brFallback = null;
   async function setVb(d) {
     const url = d?.embedUrl || null;
     if (url === vbUrl) return;
@@ -384,7 +384,11 @@
   function vbStart(u) {
     $('#browserSheet').classList.add('hidden');
     toast('Opening shared browser…');
-    socket.emit('vb:start', { url: u }, (r) => { if (r?.error) toast(r.error); });
+    socket.emit('vb:start', { url: u }, (r) => {
+      if (!r?.error) return;
+      if (r.busy) { toast('Shared browser is busy right now – opening your own browser to share instead'); brFallback?.(u || 'google.com'); return; }
+      toast(r.error);
+    });
   }
 
   function renderStage() {
@@ -1604,6 +1608,7 @@
       if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(q) && !/\s/.test(q)) return 'https://' + q;
       return 'https://www.google.com/search?q=' + encodeURIComponent(q);
     };
+    brFallback = (u) => brOpen(brToUrl(u));
     const brOpen = async (url) => {
       if (S.live && S.live.from !== S.me && !canControl()) return toast('Someone else is sharing right now.');
       if (isNativeApp() && nativePlugin('ScreenShare')) {
