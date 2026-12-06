@@ -331,7 +331,7 @@ app.get('/app', (req, res) => res.redirect(302, (process.env.SITE_ORIGIN || (hos
 app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'room.html')));
 
 /* ---------------- Shared virtual browser (Hyperbeam) ---------------- */
-const HB = 'https://engine.hyperbeam.com/v0/vm';
+const HB = (process.env.HB_BASE || (/^sk_test/.test(process.env.HB_API_KEY || '') ? 'https://enginetest.hyperbeam.com/v0' : 'https://engine.hyperbeam.com/v0')) + '/vm';
 async function vbCreate(room, url) {
   const r = await fetch(HB, {
     method: 'POST',
