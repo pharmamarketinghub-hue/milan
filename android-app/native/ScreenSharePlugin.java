@@ -152,6 +152,28 @@ public class ScreenSharePlugin extends Plugin {
         call.resolve();
     }
 
+    // Opens an app (or a link) next to Hoomie in split screen: shared app on one side, faces + chat on the other
+    @PluginMethod
+    public void openSplit(PluginCall call) {
+        String pkg = call.getString("pkg", null);
+        String url = call.getString("url", null);
+        Activity act = getActivity();
+        Intent i = null;
+        if (pkg != null && !pkg.isEmpty()) i = act.getPackageManager().getLaunchIntentForPackage(pkg);
+        if (i == null && url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
+            i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            if (pkg != null && !pkg.isEmpty()) i.setPackage(pkg);
+        }
+        if (i == null) { call.reject("App not installed"); return; }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        try { act.startActivity(i); } catch (Exception e) {
+            try { i.setPackage(null); act.startActivity(i); } catch (Exception e2) { call.reject("Could not open"); return; }
+        }
+        JSObject r = new JSObject();
+        r.put("multiWindow", Build.VERSION.SDK_INT >= 24 && act.isInMultiWindowMode());
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void immersive(PluginCall call) {
         final boolean on = call.getBoolean("on", false);

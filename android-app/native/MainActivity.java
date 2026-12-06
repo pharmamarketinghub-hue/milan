@@ -34,6 +34,14 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onMultiWindowModeChanged(boolean inMw, Configuration cfg) {
+        super.onMultiWindowModeChanged(inMw, cfg);
+        if (getBridge() == null) return;
+        final String js = "window.dispatchEvent(new CustomEvent('hoomie-mw',{detail:" + inMw + "}))";
+        getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
+    }
+
+    @Override
     public void onPictureInPictureModeChanged(boolean inPip, Configuration cfg) {
         super.onPictureInPictureModeChanged(inPip, cfg);
         if (getBridge() == null) return;
