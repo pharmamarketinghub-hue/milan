@@ -334,7 +334,27 @@ app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'roo
 const HB_BASES = process.env.HB_BASE ? [process.env.HB_BASE] : ['https://engine.hyperbeam.com/v0', 'https://enginetest.hyperbeam.com/v0'];
 let hbBase = HB_BASES[0];
 const hbKey = () => String(process.env.HB_API_KEY || '').trim();
-async function vbCreate(room, url) {
+// Free plan allows only one running browser: close ones no room is using (e.g. left over after a restart)
+async function vbReapOrphans() {
+  const inUse = new Set([...rooms.values()].filter((r) => r.users.size).map((r) => r.vb?.session_id).filter(Boolean));
+  for (const r of rooms.values()) if (r.vb && !r.users.size) r.vb = null;
+  let n = 0;
+  try {
+    const r = await fetch(hbBase + '/vm', { headers: { Authorization: `Bearer ${hbKey()}` }, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return 0;
+    const j = await r.json();
+    const list = Array.isArray(j) ? j : j.results || j.sessions || [];
+    for (const vm of list) {
+      const id = vm.id || vm.session_id;
+      if (!id || inUse.has(id) || vm.termination_date) continue;
+      await fetch(`${hbBase}/vm/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${hbKey()}` } }).catch(() => {});
+      n++;
+    }
+  } catch {}
+  if (n) console.log('hyperbeam: closed', n, 'unused browser(s)');
+  return n;
+}
+async function vbCreate(room, url, retried) {
   const body = JSON.stringify({
     start_url: url || 'https://www.google.com', region: process.env.HB_REGION || 'AS', search_engine: 'google', adblock: true,
     width: 1024, height: 576, fps: 24, quality: { mode: 'smooth' },
@@ -352,7 +372,10 @@ async function vbCreate(room, url) {
     last = r.status;
     const txt = (await r.text().catch(() => '')).slice(0, 200);
     console.warn('hyperbeam', base, r.status, txt);
-    if (/exceeded_vm_limit/.test(txt)) { const e = new Error('busy'); e.busy = true; throw e; }
+    if (/exceeded_vm_limit/.test(txt)) {
+      if (!retried && (await vbReapOrphans())) return vbCreate(room, url, true);
+      const e = new Error('busy'); e.busy = true; throw e;
+    }
     if (r.status !== 401 && r.status !== 403) break;
   }
   throw new Error('Shared browser could not start (' + last + ')');
@@ -991,4 +1014,5 @@ io.on('connection', (socket) => {
   });
 });
 
+if (process.env.HB_API_KEY) setTimeout(() => vbReapOrphans(), 5000);
 wallet.init().finally(() => server.listen(PORT, () => console.log(`Hoomie running on http://localhost:${PORT}`)));
