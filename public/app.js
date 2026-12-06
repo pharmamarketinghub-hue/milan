@@ -87,6 +87,7 @@
     socket.on('media', ({ media, by, action }) => applyMedia(media, by, action));
     socket.on('queue', (q) => { S.queue = q; renderQueue(); });
     socket.on('live', onLive);
+    socket.on('vb', (d) => setVb(d));
     socket.on('chat', (m) => addChat(m));
     socket.on('react', (r) => { floatReact(r.emoji, r.name); addReact(r); });
     socket.on('meta', applyMeta);
@@ -126,6 +127,7 @@
       const tool = new URLSearchParams(location.search).get('tool');
       if (tool && !doJoin.toolDone) { doJoin.toolDone = true; setTimeout(() => openTool(tool), 600); }
       applyMeta(res.meta);
+      setVb(res.vb || null);
       $('#reactList').replaceChildren();
       (res.reacts || []).forEach((r) => addReact(r, true));
       syncClock();
@@ -353,6 +355,38 @@
     return (sid && p?.remote.get(sid)) || null;
   }
 
+  /* ---------------- shared virtual browser (Hyperbeam) ---------------- */
+  let vbClient = null, vbUrl = null, vbLoading = null;
+  async function setVb(d) {
+    const url = d?.embedUrl || null;
+    if (url === vbUrl) return;
+    vbUrl = url;
+    try { vbClient?.destroy(); } catch {}
+    vbClient = null;
+    $('#vbHost').replaceChildren();
+    $('#vbWrap').classList.toggle('hidden', !url);
+    if (!url) return;
+    $('#vbText').textContent = `🌐 ${d.by ? d.by + '’s' : 'Shared'} browser · everyone can tap & type`;
+    const host = document.createElement('div');
+    $('#vbHost').append(host);
+    try {
+      const mod = await (vbLoading ||= import('/vendor/hyperbeam.js'));
+      if (vbUrl !== url) return;
+      vbClient = await mod.default(host, url, {
+        volume,
+        onDisconnect: (e) => { if (e?.type && e.type !== 'request' && vbUrl === url) { socket.emit('vb:ended', { embedUrl: url }); toast('Shared browser closed (inactive)'); } },
+      });
+    } catch (e) {
+      console.warn('vb', e);
+      if (vbUrl === url) toast('Shared browser could not load – try again');
+    }
+  }
+  function vbStart(u) {
+    $('#browserSheet').classList.add('hidden');
+    toast('Opening shared browser…');
+    socket.emit('vb:start', { url: u }, (r) => { if (r?.error) toast(r.error); });
+  }
+
   function renderStage() {
     const ids = ['stageEmpty', 'ytWrap', 'fileVideo', 'liveVideo', 'streamVideo', 'ottStage'];
     $('#stage')?.classList.toggle('ottmode', !S.live && S.media?.kind === 'ott');
@@ -369,7 +403,9 @@
       $('#controls').classList.add('disabled');
       if (mine && live.kind === 'file') { $('#liveText').textContent = 'You are streaming a file' + (live.label ? ': ' + live.label : ''); show('streamVideo'); return; }
       const stream = mine ? local.screen : remoteStream(live.from, live.kind);
-      $('#liveText').textContent = (mine ? `You are ${what === 'screen share' ? 'sharing your screen' : 'streaming a file'}` : `${u?.name || 'Someone'} is ${what === 'screen share' ? 'sharing their screen' : 'streaming a file'}`) + (stream ? '' : ' · connecting…');
+      $('#liveText').textContent = live.paused && live.kind !== 'file'
+        ? (mine ? '⏸ Paused while you are in Hoomie – open the other app to continue' : `⏸ ${u?.name || 'Someone'} is chatting in Hoomie – screen paused`)
+        : (mine ? `You are ${what === 'screen share' ? 'sharing your screen' : 'streaming a file'}` : `${u?.name || 'Someone'} is ${what === 'screen share' ? 'sharing their screen' : 'streaming a file'}`) + (stream ? '' : ' · connecting…');
       if (lv.srcObject !== stream) lv.srcObject = stream;
       lv.muted = mine;
       lv.volume = volume;
@@ -658,6 +694,28 @@
     }
     registerProcessor('milan-pcm', MilanPcm);`;
 
+  // Android: Hoomie floats as a small window (picture-in-picture) while you share another app
+  let pipOn = false;
+  const inHoomie = () => document.visibilityState === 'visible' && !pipOn;
+  window.addEventListener('hoomie-pip', (e) => { pipOn = !!e.detail; document.body.classList.toggle('pip', pipOn); renderPip(); });
+  function renderPip() {
+    let v = $('#pipView');
+    if (!pipOn) { v?.remove(); return; }
+    if (!v) { v = h('div', { id: 'pipView' }); document.body.append(v); }
+    const others = [...S.users.keys()].filter((id) => id !== S.me);
+    const faces = others.map((id) => {
+      const st = remoteStream(id, 'cam');
+      const u = S.users.get(id);
+      if (!st) return h('div', { class: 'pipface noc' }, h('b', {}, (u?.name || '?').slice(0, 1).toUpperCase()), h('small', {}, u?.name || ''));
+      const vid = h('video', { autoplay: true, playsinline: true });
+      vid.muted = true; vid.srcObject = st; vid.play().catch(() => {});
+      return h('div', { class: 'pipface' }, vid, h('small', {}, u?.name || ''));
+    });
+    const last = [...S.chatLog || []].filter((m) => !m.system).slice(-2);
+    v.replaceChildren(h('div', { class: 'pipfaces' }, ...(faces.length ? faces : [h('div', { class: 'pipface noc' }, h('small', {}, 'Waiting for your person…'))])),
+      h('div', { class: 'pipchat' }, ...last.map((m) => h('p', {}, h('b', {}, (m.name || '') + ': '), m.text || (m.voice ? '🎤 voice note' : '')))));
+  }
+
   async function startNativeScreen() {
     const NS = nativePlugin('ScreenShare');
     const q = NATIVE_Q[S.quality] || NATIVE_Q.hd;
@@ -719,6 +777,7 @@
     let decoding = false, pending = null, lastBmp = null;
     const b64 = (str) => { const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
     const drawFrame = (buf) => {
+      if (inHoomie()) return; // sharer is back in Hoomie: keep the last frame of the other app, don't mirror Hoomie
       if (decoding) { pending = buf; return; }
       decoding = true;
       createImageBitmap(new Blob([buf], { type: 'image/jpeg' }))
@@ -741,9 +800,17 @@
     const keep = setInterval(() => { if (lastBmp && !decoding) pushFrame(lastBmp); }, 1000);
     const stoppedL = await NS.addListener('stopped', () => stopScreen());
 
+    NS.setPip?.({ on: true }).catch(() => {});
+    const onVis = () => socket.emit('live:state', { paused: inHoomie() });
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('hoomie-pip', onVis);
+    setTimeout(onVis, 300);
     local.native = {
       cleanup() {
         clearInterval(keep);
+        document.removeEventListener('visibilitychange', onVis);
+        window.removeEventListener('hoomie-pip', onVis);
+        NS.setPip?.({ on: false }).catch(() => {});
         try { writer?.close(); } catch {}
         try { port.close(); } catch {}
         stoppedL?.remove?.();
@@ -965,6 +1032,7 @@
   /* ---------------- chat & reactions ---------------- */
   let unread = 0;
   function addChat(m, initial) {
+    (S.chatLog ||= []).push(m); if (S.chatLog.length > 20) S.chatLog.shift(); if (pipOn) setTimeout(renderPip, 0);
     const list = $('#chatList');
     const near = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
     const time = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1518,10 +1586,15 @@
       brLast = url;
     };
     let brLast = '';
-    $('#optBrowser').onclick = () => { closeSheet(); $('#brStep2').classList.add('hidden'); $('#brHint').classList.remove('hidden'); $('#browserSheet').classList.remove('hidden'); setTimeout(() => !isMobileWeb() && !isNativeApp() && $('#brUrl').focus(), 50); };
+    $('#optBrowser').onclick = () => { closeSheet(); brOwnMode = false; const v = vbOn(); $('#brStep2').classList.add('hidden'); $('#brHint').classList.toggle('hidden', v); $('#brHintVb').classList.toggle('hidden', !v); $('#brOwn').classList.toggle('hidden', !v || isMobileWeb()); $('#browserSheet').classList.remove('hidden'); setTimeout(() => !isMobileWeb() && !isNativeApp() && $('#brUrl').focus(), 50); };
     $('#browserSheet').addEventListener('click', (e) => { if (e.target.id === 'browserSheet') $('#browserSheet').classList.add('hidden'); });
-    $('#brForm').onsubmit = (e) => { e.preventDefault(); brOpen(brToUrl($('#brUrl').value)); };
-    $$('#browserSheet .brchips button').forEach((b) => (b.onclick = () => brOpen(b.dataset.u)));
+    const vbOn = () => !!S.config?.vbrowser;
+    let brOwnMode = false;
+    $('#brForm').onsubmit = (e) => { e.preventDefault(); const v = $('#brUrl').value; if (vbOn() && !brOwnMode) vbStart(v.trim()); else brOpen(brToUrl(v)); };
+    $$('#browserSheet .brchips button').forEach((b) => (b.onclick = () => (vbOn() && !brOwnMode ? vbStart(b.dataset.u) : brOpen(b.dataset.u))));
+    $('#brOwn').onclick = () => { brOwnMode = true; $('#brOwn').classList.add('hidden'); $('#brHintVb').classList.add('hidden'); $('#brHint').classList.remove('hidden'); };
+    $('#vbClose').onclick = () => { if (confirm('Close the shared browser for everyone?')) socket.emit('vb:stop'); };
+    $('#vbFull').onclick = () => { const w = $('#vbWrap'); if (document.fullscreenElement) document.exitFullscreen(); else (w.requestFullscreen || w.webkitRequestFullscreen)?.call(w); };
     $('#brShare').onclick = async () => {
       $('#browserSheet').classList.add('hidden');
       await startScreen({ browser: true });

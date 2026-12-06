@@ -739,3 +739,25 @@ input[type=range] { accent-color: var(--red); }
 .brchips button:hover { border-color: #ff2d3a88; }
 .brstep { margin-top: 14px; background: #ff2d3a14; border: 1px solid #ff2d3a44; border-radius: 14px; padding: 12px; }
 .brstep p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
+
+/* shared virtual browser */
+#vbWrap { position: absolute; inset: 0; z-index: 4; background: #000; display: flex; flex-direction: column; }
+#vbWrap.hidden { display: none; }
+#vbHost { flex: 1; min-height: 0; position: relative; }
+#vbHost > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.vbbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: #111; border-top: 1px solid #ffffff14; font-size: 12px; color: var(--muted); }
+.vbbar span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vbbar button { background: #ffffff12; border: 1px solid #ffffff1f; color: #fff; border-radius: 10px; padding: 5px 10px; font: 600 12px/1 inherit; cursor: pointer; }
+.vbbar #vbClose { background: var(--red); border-color: var(--red); }
+.linkbtn { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: 13px; cursor: pointer; }
+
+/* Android picture-in-picture while sharing: only faces + last chat */
+body.pip > *:not(#pipView):not(#sounds) { display: none !important; }
+#pipView { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; gap: 4px; padding: 4px; z-index: 9999; }
+.pipfaces { flex: 1; min-height: 0; display: grid; grid-auto-flow: row; gap: 4px; }
+.pipface { position: relative; border-radius: 10px; overflow: hidden; background: #1a1a1a; display: flex; align-items: center; justify-content: center; }
+.pipface video { width: 100%; height: 100%; object-fit: cover; }
+.pipface small { position: absolute; left: 6px; bottom: 4px; font-size: 10px; color: #fff; text-shadow: 0 1px 2px #000; }
+.pipface.noc b { font-size: 28px; color: #fff; }
+.pipchat { flex: none; font-size: 10px; line-height: 1.25; color: #eee; }
+.pipchat p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

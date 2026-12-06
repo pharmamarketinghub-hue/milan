@@ -44,6 +44,7 @@
         <p class="muted">Tap <b>＋</b> below for YouTube, movies or screen share – or play <b>Games</b></p>
       </div>
       <div id="ytWrap" class="hidden"><div id="ytHost"></div><div class="shield" id="ytShield"></div></div>
+      <div id="vbWrap" class="hidden"><div id="vbHost"></div><div class="vbbar"><span id="vbText">🌐 Shared browser · everyone can tap &amp; type</span><button type="button" id="vbFull" title="Full screen">⛶</button><button type="button" id="vbClose">Close</button></div></div>
       <div id="ottStage" class="ottstage hidden">
         <span class="ottsvc" id="ottSvc">Netflix</span>
         <b class="otttitle" id="ottTitle">Movie</b>
@@ -245,6 +246,7 @@
     <div class="grab"></div>
     <h3>🌐 Browse together</h3>
     <p class="muted small" id="brHint">Search or paste a link. It opens in Chrome and everyone in the room sees your browser live, with sound.</p>
+    <p class="muted small hidden" id="brHintVb">Opens a <b>shared browser</b> inside the room – everyone sees it live with sound and anyone can tap, scroll and type. Works on every phone and laptop.</p>
     <form id="brForm" class="brform">
       <input id="brUrl" type="text" inputmode="url" autocomplete="off" placeholder="Search Google or type a link">
       <button class="primary" type="submit">Open</button>
@@ -257,6 +259,7 @@
       <button type="button" data-u="https://www.google.com/maps">Maps</button>
       <button type="button" data-u="https://www.wikipedia.org">Wikipedia</button>
     </div>
+    <button type="button" class="linkbtn hidden" id="brOwn">Or share my own Chrome tab instead</button>
     <div id="brStep2" class="brstep hidden">
       <p><b>Step 2:</b> Your page opened in a new Chrome tab. Tap below, pick <b>that tab</b> in the list and keep <b>“Also share tab audio”</b> on.</p>
       <button class="primary big block" id="brShare" type="button">Share browser tab with the room</button>
