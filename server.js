@@ -143,6 +143,7 @@ app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] })
 let cfIce = null;
 let cfIceExpires = 0;
 
+let meteredIce = null, meteredIceExpires = 0;
 async function iceServers() {
   const list = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 
@@ -177,6 +178,21 @@ async function iceServers() {
     if (cfIce) list.push(...cfIce);
   }
 
+  // Metered / Open Relay free TURN (20 GB a month, no card): fetch iceServers with the app's API key
+  if (process.env.METERED_APP && process.env.METERED_API_KEY) {
+    if (!meteredIce || Date.now() > meteredIceExpires) {
+      try {
+        const r = await fetch(`https://${process.env.METERED_APP}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(process.env.METERED_API_KEY)}`, { signal: AbortSignal.timeout(5000) });
+        if (r.ok) {
+          const arr = await r.json();
+          meteredIce = (Array.isArray(arr) ? arr : []).filter((s) => s && s.urls && s.username);
+          meteredIceExpires = Date.now() + 6 * 3600 * 1000;
+        } else console.warn('Metered TURN error', r.status);
+      } catch (e) { console.warn('Metered TURN fetch failed', e.message); }
+    }
+    if (meteredIce) list.push(...meteredIce);
+  }
+
   // Own coturn with use-auth-secret: short-lived credentials (TURN REST API)
   if (process.env.TURN_URLS && process.env.TURN_SECRET) {
     const username = Math.floor(Date.now() / 1000 + 24 * 3600) + ':hoomie';
@@ -191,6 +207,12 @@ async function iceServers() {
     });
   }
   return list;
+}
+
+// Render free plan sleeps after 15 idle minutes: knock on our own public door every 10 minutes
+if (process.env.RENDER && process.env.KEEPALIVE !== 'off') {
+  const KA_URL = (process.env.KEEPALIVE_URL || process.env.RENDER_EXTERNAL_URL || 'https://app.hoomie.in') + '/health';
+  setInterval(() => { fetch(KA_URL, { signal: AbortSignal.timeout(15000) }).catch(() => {}); }, 10 * 60 * 1000).unref();
 }
 
 /* ---------------- HTTP API ---------------- */
