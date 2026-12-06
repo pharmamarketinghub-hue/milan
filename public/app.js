@@ -1529,7 +1529,19 @@
     $('#stopLive').onclick = () => { if (local.screen) stopScreen(); else if (local.file) stopFileStream(); };
     $('#btnAdd').onclick = () => { $('#addSheet').classList.remove('hidden'); setTimeout(() => !isMobileWeb() && !isNativeApp() && $('#urlInput').focus(), 50); };
     $('#addSheet').addEventListener('click', (e) => { if (e.target.id === 'addSheet') closeSheet(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); $('#inviteSheet').classList.add('hidden'); } });
+    // Overlays (sheets, sleep screen): Escape and the phone's Back button close them instead of leaving the room
+    const OVS = ['#addSheet', '#inviteSheet', '#memorySheet', '#browserSheet', '#sleepScreen'];
+    const openOv = () => OVS.find((s) => !$(s).classList.contains('hidden'));
+    const closeOv = (s) => (s === '#sleepScreen' ? setSleep(false) : $(s).classList.add('hidden'));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const s = openOv(); if (s) closeOv(s); } });
+    let ovPushed = false;
+    const ovObs = new MutationObserver(() => {
+      const s = openOv();
+      if (s && !ovPushed) { ovPushed = true; try { history.pushState({ hoomieOv: 1 }, ''); } catch {} }
+      else if (!s && ovPushed) { ovPushed = false; if (history.state && history.state.hoomieOv) try { history.back(); } catch {} }
+    });
+    OVS.forEach((s) => ovObs.observe($(s), { attributes: true, attributeFilter: ['class'] }));
+    window.addEventListener('popstate', () => { const s = openOv(); if (s) { ovPushed = false; closeOv(s); } });
     if (isNativeApp()) { $('#optScreenTitle').textContent = 'Phone Screen'; $('#optScreenSub').textContent = 'Any app + sound'; }
     else if (isMobileWeb()) { $('#optScreenTitle').textContent = 'Phone Screen'; $('#optScreenSub').textContent = 'Needs Android app'; }
     if (isMobileWeb() && /Android/i.test(navigator.userAgent) && !load('bannerClosed', false)) $('#appBanner').classList.remove('hidden');
