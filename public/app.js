@@ -31,7 +31,7 @@
     const hh = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = String(t % 60).padStart(2, '0');
     return hh ? `${hh}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
   };
-  const fmtSize = (b) => (!b ? '' : b > 1e9 ? (b / 1e9).toFixed(2) + ' GB' : (b / 1e6).toFixed(0) + ' MB');
+  const fmtSize = (b) => (!b ? '' : b > 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(0) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB');
   const load = (k, d) => { try { const v = localStorage.getItem('hoomie.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem('hoomie.' + k, JSON.stringify(v)); } catch {} };
   function toast(msg, type) {
@@ -424,6 +424,7 @@
     $('#controls').classList.remove('disabled');
     if (lv.srcObject) lv.srcObject = null;
     const m = S.media;
+    if (!m || m.kind === 'none' || m.kind === 'ott') $('#controls').classList.add('disabled');
     if (!m || m.kind === 'none') return show('stageEmpty');
     if (m.kind === 'youtube') return show('ytWrap');
     if (m.kind === 'ott') {
@@ -517,7 +518,20 @@
     try {
       const sender = p.pc.addTrack(track, stream);
       p.senders.set(track.id, { sender, kind });
+      if (track.kind === 'video' && kind !== 'cam') preferSharpCodec(p.pc, sender);
     } catch (e) { console.warn('addTrack', e); }
+  }
+  // Screen / file video: VP9 keeps text and motion sharper at the same bitrate (~30-40% less data than VP8).
+  // Phones keep their hardware codec (VP9 software encoding heats them up).
+  function preferSharpCodec(pc, sender) {
+    if (isNativeApp() || isMobileWeb()) return;
+    try {
+      const tr = pc.getTransceivers().find((t) => t.sender === sender);
+      const caps = (RTCRtpReceiver.getCapabilities?.('video') || RTCRtpSender.getCapabilities?.('video'))?.codecs;
+      if (!tr?.setCodecPreferences || !caps) return;
+      const rank = (c) => (/vp9/i.test(c.mimeType) ? (/profile-id=0/.test(c.sdpFmtpLine || '') || !c.sdpFmtpLine ? 0 : 1) : /h264/i.test(c.mimeType) ? 2 : /vp8/i.test(c.mimeType) ? 3 : /av1/i.test(c.mimeType) ? 4 : 5);
+      tr.setCodecPreferences([...caps].sort((a, b) => rank(a) - rank(b)));
+    } catch (e) { console.warn('codec pref', e); }
   }
   function removeTrackFrom(p, track) {
     const e = p.senders.get(track.id);
@@ -529,7 +543,7 @@
   async function applyEnc(p, { sender, kind }) {
     const t = sender.track;
     if (!t) return;
-    const low = !!S.users.get(p.id)?.lowData;
+    const low = !!S.users.get(p.id)?.lowData || !!p.netLow;
     const params = sender.getParameters();
     if (!params.encodings || !params.encodings.length) return;
     const e = params.encodings[0];
@@ -542,7 +556,7 @@
         e.maxBitrate = low ? q.low : q.bitrate;
         e.scaleResolutionDownBy = low && S.quality !== 'saver' ? 1.5 : 1;
         e.maxFramerate = q.fps;
-        params.degradationPreference = S.contentMode === 'detail' ? 'maintain-resolution' : 'maintain-framerate';
+        params.degradationPreference = S.contentMode === 'detail' ? 'maintain-resolution' : low ? 'balanced' : 'maintain-framerate';
       }
     } else {
       e.maxBitrate = kind === 'cam' ? 48000 : low ? 96000 : 192000;
@@ -553,6 +567,26 @@
       try { await sender.setParameters(params); } catch {}
     }
   }
+  // Watch each viewer's real connection while sharing: on a weak link switch to the low-data
+  // profile (smaller picture, steady motion) instead of a blocky full-size one; switch back when it recovers.
+  setInterval(async () => {
+    for (const p of peers.values()) {
+      const scr = [...p.senders.values()].find((e) => e.kind !== 'cam' && e.sender.track?.kind === 'video');
+      if (!scr) { p.netBad = p.netGood = 0; continue; }
+      try {
+        let reason = '', avail = 0;
+        (await scr.sender.getStats()).forEach((r) => {
+          if (r.type === 'outbound-rtp' && r.kind === 'video') reason = r.qualityLimitationReason || reason;
+          if (r.type === 'candidate-pair' && r.nominated && r.availableOutgoingBitrate) avail = r.availableOutgoingBitrate;
+        });
+        const q = QUALITY[S.quality] || QUALITY.hd;
+        const weak = reason === 'bandwidth' || (avail && avail < q.low * 1.2);
+        if (weak) { p.netBad = (p.netBad || 0) + 1; p.netGood = 0; } else { p.netGood = (p.netGood || 0) + 1; p.netBad = 0; }
+        if (!p.netLow && p.netBad >= 2) { p.netLow = true; reapply(p); }
+        else if (p.netLow && p.netGood >= 5 && (!avail || avail > q.low * 2.5)) { p.netLow = false; reapply(p); }
+      } catch {}
+    }
+  }, 3000);
   function reapply(p) { for (const e of p.senders.values()) applyEnc(p, e); }
   function reapplyAll() { for (const p of peers.values()) reapply(p); }
 
@@ -677,7 +711,7 @@
   /* Android app: phone screen + app audio.
      Native side (MediaProjection) sends JPEG frames + PCM audio over a WebMessagePort;
      we paint frames on a canvas and play PCM into a MediaStream, then share it like any screen. */
-  const NATIVE_Q = { hd: { maxWidth: 1280, fps: 20, jpeg: 72 }, ultra: { maxWidth: 1600, fps: 30, jpeg: 80 }, saver: { maxWidth: 854, fps: 12, jpeg: 60 } };
+  const NATIVE_Q = { hd: { maxWidth: 1280, fps: 24, jpeg: 85 }, ultra: { maxWidth: 1600, fps: 30, jpeg: 90 }, saver: { maxWidth: 960, fps: 15, jpeg: 78 } };
   const PCM_WORKLET = `
     class MilanPcm extends AudioWorkletProcessor {
       constructor() {
@@ -1680,9 +1714,9 @@
     $('#btnAdd').onclick = () => { $('#addSheet').classList.remove('hidden'); setTimeout(() => !isMobileWeb() && !isNativeApp() && $('#urlInput').focus(), 50); };
     $('#addSheet').addEventListener('click', (e) => { if (e.target.id === 'addSheet') closeSheet(); });
     // Overlays (sheets, sleep screen): Escape and the phone's Back button close them instead of leaving the room
-    const OVS = ['#addSheet', '#inviteSheet', '#memorySheet', '#browserSheet', '#sleepScreen'];
+    const OVS = ['#addSheet', '#inviteSheet', '#memorySheet', '#browserSheet', '#gamePanel', '#sleepScreen'];
     const openOv = () => OVS.find((s) => !$(s).classList.contains('hidden'));
-    const closeOv = (s) => (s === '#sleepScreen' ? setSleep(false) : $(s).classList.add('hidden'));
+    const closeOv = (s) => (s === '#sleepScreen' ? setSleep(false) : s === '#gamePanel' ? $('#gameClose').click() : $(s).classList.add('hidden'));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const s = openOv(); if (s) closeOv(s); else document.body.classList.remove('chatopen'); } });
     let ovPushed = false;
     const ovObs = new MutationObserver(() => {
