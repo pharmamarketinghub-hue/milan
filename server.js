@@ -220,7 +220,7 @@ app.get('/health', (req, res) => res.json({ ok: true, rooms: rooms.size, store: 
 
 app.get('/api/config', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ iceServers: await iceServers(), search: !!process.env.YT_API_KEY, maxUsers: MAX_USERS });
+  res.json({ iceServers: await iceServers(), search: !!process.env.YT_API_KEY, maxUsers: MAX_USERS, vbrowser: !!process.env.HB_API_KEY });
 });
 
 /* ---------- wallet: accounts, tokens, rewarded ads ---------- */
@@ -330,6 +330,28 @@ app.get('/app', (req, res) => res.redirect(302, (process.env.SITE_ORIGIN || (hos
 
 app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'room.html')));
 
+/* ---------------- Shared virtual browser (Hyperbeam) ---------------- */
+const HB = 'https://engine.hyperbeam.com/v0/vm';
+async function vbCreate(room, url) {
+  const r = await fetch(HB, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.HB_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      start_url: url || 'https://www.google.com', region: process.env.HB_REGION || 'AS', search_engine: 'google', adblock: true,
+      tag: 'hoomie-' + room.id, tenant_id: room.id,
+      timeout: { inactive: 15 * 60, offline: 3 * 60, absolute: 4 * 3600, warning: 60 },
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!r.ok) throw new Error('Shared browser could not start (' + r.status + ')');
+  return r.json();
+}
+function vbKill(room) {
+  const vb = room.vb; room.vb = null;
+  if (vb?.session_id && process.env.HB_API_KEY) fetch(`${HB}/${vb.session_id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${process.env.HB_API_KEY}` } }).catch(() => {});
+}
+const vbPublic = (room) => (room.vb ? { embedUrl: room.vb.embed_url, by: room.vb.by, at: room.vb.at } : null);
+
 /* ---------------- Rooms ---------------- */
 const rooms = new Map();
 const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner });
@@ -354,6 +376,7 @@ setInterval(() => {
     if (r.expiresAt <= now) {
       io.to(r.id).emit('room:ended', { reason: 'Room time is over' });
       io.in(r.id).disconnectSockets(true);
+      vbKill(r);
       rooms.delete(r.id);
       wallet.dropRoom(r.id).catch(() => {});
     } else if (!r.warned && r.expiresAt - now < 10 * 60000) {
@@ -585,6 +608,7 @@ io.on('connection', (socket) => {
       watchlist: room.watchlist,
       key: room.key,
       reacts: room.reacts.slice(-40),
+      vb: vbPublic(room),
       serverNow: Date.now(),
     });
     socket.to(roomId).emit('user-joined', publicUser(user));
@@ -702,6 +726,12 @@ io.on('connection', (socket) => {
     emitQueue(room);
   });
 
+  socket.on('live:state', ({ paused } = {}) => {
+    if (!room || room.live?.from !== socket.id) return;
+    if (!!room.live.paused === !!paused) return;
+    room.live.paused = !!paused;
+    io.to(room.id).emit('live', room.live);
+  });
   socket.on('live:start', ({ kind, label } = {}) => {
     if (!room) return;
     if (room.live && room.live.from !== socket.id && !canControl()) return;
@@ -879,6 +909,41 @@ io.on('connection', (socket) => {
     sys(room, `${room.users.get(id).name} is now the host`);
   });
 
+  socket.on('vb:start', async ({ url } = {}, cb) => {
+    if (typeof cb !== 'function') cb = () => {};
+    if (!room || !canControl() || limited(3)) return cb({ error: 'Not allowed' });
+    if (!process.env.HB_API_KEY) return cb({ error: 'Shared browser is not set up yet' });
+    const r = room;
+    let u = String(url || '').trim().slice(0, 500);
+    if (u && !/^https?:\/\//i.test(u)) u = /\s/.test(u) || !/\./.test(u) ? 'https://www.google.com/search?q=' + encodeURIComponent(u) : 'https://' + u;
+    if (r.vb) return cb({ ok: true, vb: vbPublic(r) });
+    if (r.vbStarting) return cb({ error: 'Starting… please wait' });
+    r.vbStarting = true;
+    try {
+      const vm = await vbCreate(r, u);
+      const who = r.users.get(socket.id)?.name || 'Someone';
+      r.vb = { session_id: vm.session_id, embed_url: vm.embed_url, by: who, at: Date.now() };
+      io.to(r.id).emit('vb', vbPublic(r));
+      sys(r, `🌐 ${who} opened the shared browser – everyone can use it`);
+      cb({ ok: true, vb: vbPublic(r) });
+    } catch (e) {
+      console.warn('vb start', e.message);
+      cb({ error: e.message });
+    } finally { r.vbStarting = false; }
+  });
+  socket.on('vb:stop', () => {
+    if (!room || !room.vb || !canControl()) return;
+    vbKill(room);
+    io.to(room.id).emit('vb', null);
+    sys(room, '🌐 Shared browser closed');
+  });
+  // a client saw the session end (timeout); drop it if it is the current one
+  socket.on('vb:ended', ({ embedUrl } = {}) => {
+    if (!room || !room.vb || room.vb.embed_url !== embedUrl) return;
+    room.vb = null;
+    io.to(room.id).emit('vb', null);
+  });
+
   socket.on('disconnect', () => {
     if (!room) return;
     const r = room;
@@ -909,7 +974,7 @@ io.on('connection', (socket) => {
     if (r.users.size === 0) {
       // paid rooms stay until their time runs out (they come back from the DB after a restart)
       r.cleanup = setTimeout(() => {
-        if (r.users.size === 0) rooms.delete(r.id);
+        if (r.users.size === 0) { vbKill(r); rooms.delete(r.id); }
       }, 10 * 60 * 1000);
     }
   });
