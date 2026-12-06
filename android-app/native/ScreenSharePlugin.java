@@ -122,6 +122,27 @@ public class ScreenSharePlugin extends Plugin {
         call.resolve();
     }
 
+    // Opens a link in Chrome (or the default browser) so the user can browse while the room sees the shared screen
+    @PluginMethod
+    public void openBrowser(PluginCall call) {
+        String url = call.getString("url", "https://www.google.com");
+        if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) { call.reject("bad url"); return; }
+        Activity act = getActivity();
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        i.setPackage("com.android.chrome");
+        try {
+            act.startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent any = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                any.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                act.startActivity(any);
+            } catch (Exception e2) { call.reject("No browser found"); return; }
+        }
+        call.resolve();
+    }
+
     @PluginMethod
     public void immersive(PluginCall call) {
         final boolean on = call.getBoolean("on", false);
