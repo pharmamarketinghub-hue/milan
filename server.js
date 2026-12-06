@@ -337,6 +337,7 @@ const hbKey = () => String(process.env.HB_API_KEY || '').trim();
 async function vbCreate(room, url) {
   const body = JSON.stringify({
     start_url: url || 'https://www.google.com', region: process.env.HB_REGION || 'AS', search_engine: 'google', adblock: true,
+    width: 1024, height: 576, fps: 24, quality: { mode: 'smooth' },
     tag: 'hoomie-' + room.id, tenant_id: room.id,
     timeout: { inactive: 15 * 60, offline: 3 * 60, absolute: 4 * 3600, warning: 60 },
   });
@@ -349,7 +350,9 @@ async function vbCreate(room, url) {
     });
     if (r.ok) { hbBase = base; return r.json(); }
     last = r.status;
-    console.warn('hyperbeam', base, r.status, (await r.text().catch(() => '')).slice(0, 200));
+    const txt = (await r.text().catch(() => '')).slice(0, 200);
+    console.warn('hyperbeam', base, r.status, txt);
+    if (/exceeded_vm_limit/.test(txt)) { const e = new Error('busy'); e.busy = true; throw e; }
     if (r.status !== 401 && r.status !== 403) break;
   }
   throw new Error('Shared browser could not start (' + last + ')');
@@ -936,7 +939,7 @@ io.on('connection', (socket) => {
       cb({ ok: true, vb: vbPublic(r) });
     } catch (e) {
       console.warn('vb start', e.message);
-      cb({ error: e.message });
+      cb(e.busy ? { error: 'The shared browser is busy in another room right now', busy: true } : { error: e.message });
     } finally { r.vbStarting = false; }
   });
   socket.on('vb:stop', () => {
