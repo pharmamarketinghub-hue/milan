@@ -32,6 +32,14 @@ m = m.replace('</application>', `    <service android:name=".ScreenShareService"
 const admobId = fs.readFileSync(path.join(root, 'admob-app-id.txt'), 'utf8').trim();
 if (!m.includes('com.google.android.gms.ads.APPLICATION_ID')) m = m.replace('</application>', `    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobId}" />\n    </application>`);
 if (!m.includes('android.permission.INTERNET')) m = m.replace(/(\s*)<application/, `\n    <uses-permission android:name="android.permission.INTERNET" />$1<application`);
+// Deep link back from Chrome after Google sign-in
+if (!m.includes('android:scheme="hoomie"')) m = m.replace(/(<activity[\s\S]*?MainActivity[\s\S]*?)(<\/activity>)/, `$1    <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hoomie" android:host="auth" />
+            </intent-filter>
+        $2`);
 if (!m.includes('hardwareAccelerated')) m = m.replace('<application', '<application android:hardwareAccelerated="true"');
 fs.writeFileSync(mf, m);
 
