@@ -116,6 +116,15 @@ public class ScreenSharePlugin extends Plugin {
         askProjection(call); // continue even if denied: video only
     }
 
+    // While sharing, leaving Hoomie turns it into a small floating window (faces + chat)
+    @PluginMethod
+    public void setPip(PluginCall call) {
+        final boolean on = call.getBoolean("on", false);
+        Activity a = getActivity();
+        if (a instanceof MainActivity) main.post(() -> ((MainActivity) a).setPipWanted(on));
+        call.resolve();
+    }
+
     @PluginMethod
     public void stop(PluginCall call) {
         stopInternal();

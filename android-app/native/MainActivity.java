@@ -1,6 +1,10 @@
 package com.hoomie.app;
 
+import android.app.PictureInPictureParams;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.os.Build;
+import android.util.Rational;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.WindowManager;
@@ -8,6 +12,35 @@ import android.view.WindowManager;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private boolean pipWanted = false;
+
+    void setPipWanted(boolean on) {
+        pipWanted = on;
+        if (Build.VERSION.SDK_INT >= 31) {
+            try { setPictureInPictureParams(pipParams().setAutoEnterEnabled(on).build()); } catch (Exception ignored) {}
+        }
+    }
+
+    private PictureInPictureParams.Builder pipParams() {
+        return new PictureInPictureParams.Builder().setAspectRatio(new Rational(3, 4));
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (pipWanted && Build.VERSION.SDK_INT >= 26 && Build.VERSION.SDK_INT < 31) {
+            try { enterPictureInPictureMode(pipParams().build()); } catch (Exception ignored) {}
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPip, Configuration cfg) {
+        super.onPictureInPictureModeChanged(inPip, cfg);
+        if (getBridge() == null) return;
+        final String js = "window.dispatchEvent(new CustomEvent('hoomie-pip',{detail:" + inPip + "}))";
+        getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScreenSharePlugin.class);
