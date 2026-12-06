@@ -331,24 +331,32 @@ app.get('/app', (req, res) => res.redirect(302, (process.env.SITE_ORIGIN || (hos
 app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'room.html')));
 
 /* ---------------- Shared virtual browser (Hyperbeam) ---------------- */
-const HB = (process.env.HB_BASE || (/^sk_test/.test(process.env.HB_API_KEY || '') ? 'https://enginetest.hyperbeam.com/v0' : 'https://engine.hyperbeam.com/v0')) + '/vm';
+const HB_BASES = process.env.HB_BASE ? [process.env.HB_BASE] : ['https://engine.hyperbeam.com/v0', 'https://enginetest.hyperbeam.com/v0'];
+let hbBase = HB_BASES[0];
+const hbKey = () => String(process.env.HB_API_KEY || '').trim();
 async function vbCreate(room, url) {
-  const r = await fetch(HB, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.HB_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      start_url: url || 'https://www.google.com', region: process.env.HB_REGION || 'AS', search_engine: 'google', adblock: true,
-      tag: 'hoomie-' + room.id, tenant_id: room.id,
-      timeout: { inactive: 15 * 60, offline: 3 * 60, absolute: 4 * 3600, warning: 60 },
-    }),
-    signal: AbortSignal.timeout(20000),
+  const body = JSON.stringify({
+    start_url: url || 'https://www.google.com', region: process.env.HB_REGION || 'AS', search_engine: 'google', adblock: true,
+    tag: 'hoomie-' + room.id, tenant_id: room.id,
+    timeout: { inactive: 15 * 60, offline: 3 * 60, absolute: 4 * 3600, warning: 60 },
   });
-  if (!r.ok) throw new Error('Shared browser could not start (' + r.status + ')');
-  return r.json();
+  // test keys only work on the testing engine, live keys on production: use whichever accepts the key
+  const order = [hbBase, ...HB_BASES.filter((b) => b !== hbBase)];
+  let last = 0;
+  for (const base of order) {
+    const r = await fetch(base + '/vm', {
+      method: 'POST', headers: { Authorization: `Bearer ${hbKey()}`, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(20000),
+    });
+    if (r.ok) { hbBase = base; return r.json(); }
+    last = r.status;
+    console.warn('hyperbeam', base, r.status, (await r.text().catch(() => '')).slice(0, 200));
+    if (r.status !== 401 && r.status !== 403) break;
+  }
+  throw new Error('Shared browser could not start (' + last + ')');
 }
 function vbKill(room) {
   const vb = room.vb; room.vb = null;
-  if (vb?.session_id && process.env.HB_API_KEY) fetch(`${HB}/${vb.session_id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${process.env.HB_API_KEY}` } }).catch(() => {});
+  if (vb?.session_id && process.env.HB_API_KEY) fetch(`${hbBase}/vm/${vb.session_id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${hbKey()}` } }).catch(() => {});
 }
 const vbPublic = (room) => (room.vb ? { embedUrl: room.vb.embed_url, by: room.vb.by, at: room.vb.at } : null);
 
