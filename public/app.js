@@ -384,7 +384,10 @@
   function vbStart(u) {
     $('#browserSheet').classList.add('hidden');
     toast('Opening shared browser…');
-    socket.emit('vb:start', { url: u }, (r) => {
+    const c = navigator.connection || {};
+    const net = c.saveData || /2g|3g/.test(c.effectiveType || '') || (c.downlink && c.downlink < 2) || S.lowData ? 'low'
+      : c.downlink >= 8 && !isMobileWeb() && !isNativeApp() ? 'hd' : 'mid';
+    socket.emit('vb:start', { url: u, net }, (r) => {
       if (!r?.error) return;
       if (r.busy) { toast('Shared browser is busy right now – opening your own browser to share instead'); brFallback?.(u || 'google.com'); return; }
       toast(r.error);
@@ -1706,6 +1709,13 @@
 
     $('#quality').value = S.quality;
     $('#contentMode').value = S.contentMode;
+    // Slow internet and no choice made yet: switch on Low data automatically (smaller videos sent to you, smoother calls)
+    try {
+      const c = navigator.connection;
+      if (localStorage.getItem('hoomie.lowData') == null && c && (c.saveData || /2g|3g/.test(c.effectiveType || '') || (c.downlink && c.downlink < 1.5))) {
+        S.lowData = true; setTimeout(() => toast('Slow internet – Low data mode is on for smoother calls (Settings to change)'), 2500);
+      }
+    } catch {}
     $('#lowData').checked = S.lowData;
     $('#quality').onchange = (e) => {
       S.quality = e.target.value; save('quality', S.quality);
