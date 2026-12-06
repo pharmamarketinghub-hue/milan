@@ -86,6 +86,8 @@ public class ScreenSharePlugin extends Plugin {
     private int fps = 20;
     private int quality = 72;
     private int width, height, dpi;
+    private int vdSize;                 // square virtual display: fits portrait AND landscape, no resize on rotation
+    private volatile int[] crop = {0, 0, 2, 2}; // x, y, w, h of the real screen inside the square
     private long lastFrameAt = 0;
     private volatile int inFlight = 0;
     private Bitmap padBmp;
@@ -159,7 +161,7 @@ public class ScreenSharePlugin extends Plugin {
     @PluginMethod
     public void info(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("build", 21);
+        r.put("build", 22);
         call.resolve(r);
     }
 
@@ -257,9 +259,9 @@ public class ScreenSharePlugin extends Plugin {
         capHandler = new Handler(capThread.getLooper());
 
         computeSize();
-        reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3);
+        reader = ImageReader.newInstance(vdSize, vdSize, PixelFormat.RGBA_8888, 3);
         reader.setOnImageAvailableListener(this::onImage, capHandler);
-        display = projection.createVirtualDisplay("milan-screen", width, height, dpi,
+        display = projection.createVirtualDisplay("milan-screen", vdSize, vdSize, dpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, capHandler);
 
         // follow rotation (e.g. a video app going landscape)
@@ -312,24 +314,21 @@ public class ScreenSharePlugin extends Plugin {
         WindowManager wm = (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
         wm.getDefaultDisplay().getRealMetrics(metrics);
         int w = metrics.widthPixels, h = metrics.heightPixels;
-        float scale = Math.min(1f, (float) maxSide / Math.max(w, h));
-        width = Math.max(2, Math.round(w * scale) & ~1);
-        height = Math.max(2, Math.round(h * scale) & ~1);
-        dpi = Math.max(120, Math.round(metrics.densityDpi * scale));
+        if (vdSize == 0) {
+            vdSize = Math.max(2, Math.min(maxSide, Math.max(w, h)) & ~1);
+            dpi = Math.max(120, Math.round(metrics.densityDpi * ((float) vdSize / Math.max(w, h))));
+        }
+        // Android mirrors the screen scaled-to-fit and centred inside the square
+        float sc = Math.min((float) vdSize / w, (float) vdSize / h);
+        int cw = Math.max(2, Math.min(vdSize, Math.round(w * sc)) & ~1);
+        int ch = Math.max(2, Math.min(vdSize, Math.round(h * sc)) & ~1);
+        crop = new int[] { (vdSize - cw) / 2, (vdSize - ch) / 2, cw, ch };
+        width = cw; height = ch;
     }
 
     private void resizeIfNeeded() {
         if (!running || display == null) return;
-        int ow = width, oh = height;
-        computeSize();
-        if (ow == width && oh == height) return;
-        ImageReader old = reader;
-        reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3);
-        reader.setOnImageAvailableListener(this::onImage, capHandler);
-        display.resize(width, height, dpi);
-        display.setSurface(reader.getSurface());
-        padBmp = null;
-        if (old != null) old.close();
+        computeSize(); // rotation: only the crop window changes
     }
 
     private void onImage(ImageReader r) {
@@ -351,7 +350,10 @@ public class ScreenSharePlugin extends Plugin {
             }
             buf.rewind();
             padBmp.copyPixelsFromBuffer(buf);
-            Bitmap frame = padW == w ? padBmp : Bitmap.createBitmap(padBmp, 0, 0, w, h);
+            int[] c = crop;
+            int cx = Math.min(c[0], w - 2), cy = Math.min(c[1], h - 2);
+            int cw = Math.min(c[2], w - cx), ch = Math.min(c[3], h - cy);
+            Bitmap frame = (cx == 0 && cy == 0 && cw == padW && ch == h) ? padBmp : Bitmap.createBitmap(padBmp, cx, cy, cw, ch);
             jpeg.reset();
             jpeg.write(1);
             frame.compress(Bitmap.CompressFormat.JPEG, quality, jpeg);
@@ -413,6 +415,7 @@ public class ScreenSharePlugin extends Plugin {
 
     private void stopInternal() {
         running = false;
+        vdSize = 0;
         if (audioRec != null) {
             try { audioRec.stop(); } catch (Exception ignored) {}
             try { audioRec.release(); } catch (Exception ignored) {}
