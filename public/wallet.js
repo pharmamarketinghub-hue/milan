@@ -203,7 +203,7 @@
       const C = window.Capacitor;
       if (!C?.isNativePlatform?.()) return;
       const hdr = (C.PluginHeaders || []).find((p) => p.name === 'ScreenShare');
-      if (!hdr || (hdr.methods || []).some((m) => m.name === 'openSplit')) return;
+      if (!hdr || (hdr.methods || []).some((m) => m.name === 'info')) return;
       if (sessionStorage.getItem('hoomie.updLater')) return;
       const APK = 'https://github.com/pharmamarketinghub-hue/milan/releases/latest/download/Hoomie.apk';
       const el = document.createElement('div');
