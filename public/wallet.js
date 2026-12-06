@@ -203,12 +203,12 @@
       const C = window.Capacitor;
       if (!C?.isNativePlatform?.()) return;
       const hdr = (C.PluginHeaders || []).find((p) => p.name === 'ScreenShare');
-      if (!hdr || (hdr.methods || []).some((m) => m.name === 'setPip')) return;
+      if (!hdr || (hdr.methods || []).some((m) => m.name === 'openSplit')) return;
       if (sessionStorage.getItem('hoomie.updLater')) return;
       const APK = 'https://github.com/pharmamarketinghub-hue/milan/releases/latest/download/Hoomie.apk';
       const el = document.createElement('div');
       el.className = 'updbar';
-      el.innerHTML = '<span><b>New Hoomie update</b><small>See your partner’s face & chat in a floating window while you share your screen</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>';
+      el.innerHTML = '<span><b>New Hoomie update</b><small>Split screen while sharing: the app on one side, faces & chat on the other</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>';
       el.querySelector('.upgo').onclick = () => {
         const NS = C.Plugins?.ScreenShare;
         if (NS?.openBrowser) NS.openBrowser({ url: APK }).catch(() => window.open(APK, '_blank'));

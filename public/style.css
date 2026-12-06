@@ -774,3 +774,37 @@ body.pip > *:not(#pipView):not(#sounds) { display: none !important; }
 .tile.dragging { cursor: grabbing; opacity: .9; transition: none; box-shadow: 0 14px 34px rgba(0,0,0,.8); }
 .tile.big:not(.novideo) { width: 200px; height: 200px; }
 @media (max-width: 899px) { .tile.big:not(.novideo) { width: 150px; height: 150px; } }
+
+/* ===== Split layout (phones, portrait): 75% screen on top, 25% faces + buttons below ===== */
+.chatfab { display: none; }
+#btnLayout { display: none; }
+@media (max-width: 899px) and (orientation: portrait) {
+  #btnLayout { display: inline-flex; }
+  body.split { overflow: hidden; }
+  body.split #btnLayout { color: var(--red2, #ff4d57); }
+  body.split .layout { display: block; overflow: hidden; height: calc(100dvh - var(--hdr, 56px)); }
+  body.split .main { height: 75%; padding: 0; overflow: hidden; }
+  body.split .stage { height: 100%; aspect-ratio: auto; max-height: none; }
+  body.split .stage > video, body.split #ytWrap { object-fit: contain; }
+  body.split .nowplaying, body.split .reactbar { display: none; }
+  body.split .tiles { position: fixed; top: auto; left: 0; right: 0; bottom: calc(76px + var(--safe-b)); height: calc((100dvh - var(--hdr, 56px)) * .25 - 76px - var(--safe-b)); min-height: 64px;
+    flex-direction: row; justify-content: center; align-items: center; gap: 8px; padding: 6px 10px; max-height: none; overflow-x: auto; overflow-y: hidden; background: #0b0b0c; border-top: 1px solid #ffffff10; z-index: 30; }
+  body.split .tiles .tile { height: 100%; width: auto; aspect-ratio: 3 / 4; max-width: 46vw; }
+  body.split .tiles .tile.novideo { height: 56px; width: 56px; aspect-ratio: 1; }
+  body.split .dock { z-index: 41; background: #0b0b0c; }
+  body.split .side { position: fixed; left: 0; right: 0; bottom: 0; height: 64dvh; min-height: 0; z-index: 60; transform: translateY(105%); transition: transform .25s ease; border-radius: 22px 22px 0 0; border-top: 1px solid #ffffff18; padding-bottom: var(--safe-b); box-shadow: 0 -14px 40px #000c; }
+  body.split.chatopen .side { transform: none; }
+  body.split .chatfab { display: flex; position: absolute; left: 10px; top: 10px; z-index: 7; width: 42px; height: 42px; border-radius: 50%; align-items: center; justify-content: center; background: rgba(0,0,0,.55); border: 1px solid #ffffff22; color: #fff; backdrop-filter: blur(8px); cursor: pointer; }
+  body.split.chatopen .chatfab { background: var(--red, #e50914); }
+  body.split .chatfab .badge { position: absolute; top: -4px; right: -4px; }
+  body.split .livebanner { left: 60px; max-width: calc(100% - 70px); }
+  body.split:not(.chatopen) .stagechat { display: flex; bottom: 14px; }
+}
+
+/* Android split screen while sharing: Hoomie side shows faces + chat, not a mirror of the shared app */
+body.mw .stage > *:not(.tiles):not(.chatfab):not(.livebanner):not(.stagechat) { display: none !important; }
+body.mw .tiles, body.split.mw .tiles { position: absolute; inset: 0; height: auto; min-height: 0; flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px; max-height: none; overflow: auto; background: #0b0b0c; padding: 50px 8px 8px; border: 0; }
+body.mw .tiles .tile, body.split.mw .tiles .tile { width: 44%; height: auto; aspect-ratio: 3 / 4; max-width: none; }
+body.mw .tiles .tile.novideo { width: 56px; height: 56px; aspect-ratio: 1; }
+body.mw .stagechat { display: flex !important; }
+body.mw .chatfab { z-index: 35; } body.mw .stagechat { z-index: 36; bottom: 10px !important; }

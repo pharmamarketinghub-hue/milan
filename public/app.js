@@ -702,8 +702,24 @@
     registerProcessor('milan-pcm', MilanPcm);`;
 
   // Android: Hoomie floats as a small window (picture-in-picture) while you share another app
-  let pipOn = false;
-  const inHoomie = () => document.visibilityState === 'visible' && !pipOn;
+  let pipOn = false, mwOn = false;
+  const inHoomie = () => document.visibilityState === 'visible' && !pipOn && !mwOn;
+  window.addEventListener('hoomie-mw', (e) => { mwOn = !!e.detail; document.body.classList.toggle('mw', mwOn); });
+  // Android: open an app next to Hoomie (split screen) while sharing
+  const SPLIT_APPS = [['YouTube', 'com.google.android.youtube', 'https://www.youtube.com'], ['Chrome', 'com.android.chrome', 'https://www.google.com'], ['Instagram', 'com.instagram.android', 'https://www.instagram.com/reels/'], ['Netflix', 'com.netflix.mediaclient', 'https://www.netflix.com'], ['Hotstar', 'in.startv.hotstar', 'https://www.hotstar.com'], ['Prime Video', 'com.amazon.avod.thirdpartyclient', 'https://www.primevideo.com']];
+  function offerSplit() {
+    const NS = nativePlugin('ScreenShare');
+    if (!NS?.openSplit) return;
+    document.querySelector('.splitsheet')?.remove();
+    const close = () => el.remove();
+    const el = h('div', { class: 'sheet-wrap splitsheet', onclick: (e) => { if (e.target === el) close(); } },
+      h('div', { class: 'sheet' }, h('div', { class: 'grab' }),
+        h('h3', {}, '📱 Split screen'),
+        h('p', { class: 'muted small' }, 'Open the app next to Hoomie: the app is shared, and you still see faces & chat. Drag the middle bar to make the app bigger (75%).'),
+        h('div', { class: 'brchips' }, ...SPLIT_APPS.map(([n, pkg, url]) => h('button', { type: 'button', onclick: async () => { close(); try { const r = await NS.openSplit({ pkg, url }); if (!r?.multiWindow) setTimeout(() => !mwOn && toast('If it opened full screen: open Recents, tap the Hoomie icon → Split screen'), 2500); } catch { toast(n + ' is not installed'); } } }, n))),
+        h('button', { type: 'button', class: 'linkbtn', onclick: close }, 'No thanks – I’ll switch apps myself')));
+    document.body.append(el);
+  }
   window.addEventListener('hoomie-pip', (e) => { pipOn = !!e.detail; document.body.classList.toggle('pip', pipOn); renderPip(); });
   function renderPip() {
     let v = $('#pipView');
@@ -828,6 +844,7 @@
     };
     goLive(stream);
     toast('Your phone screen is being shared. Open any app – everyone can see it. Tap "Stop" in Hoomie to end.');
+    setTimeout(offerSplit, 600);
   }
 
   /* ---------------- file stream (only you have the file) ---------------- */
@@ -1091,14 +1108,16 @@
     if (!initial && !m.system) stageChat(m.name + ': ' + (m.voice ? '🎤 voice note' : m.text));
     while (list.children.length > 200) list.firstChild.remove();
     if (near || m.from === S.me || initial) list.scrollTop = list.scrollHeight;
-    const chatHidden = $('#tab-chat').classList.contains('hidden');
+    const chatHidden = $('#tab-chat').classList.contains('hidden') || (document.body.classList.contains('split') && !document.body.classList.contains('chatopen'));
     if (!initial && !m.system && m.from !== S.me && (chatHidden || document.hidden)) {
       unread++;
       $('#unread').textContent = unread; $('#unread').classList.remove('hidden');
+      if (!document.body.classList.contains('chatopen')) fabUnread(unread);
       document.title = `(${unread}) ${S.meta?.name || 'Hoomie'}`;
     }
   }
-  function clearUnread() { unread = 0; $('#unread').classList.add('hidden'); document.title = (S.meta?.name || 'Hoomie') + ' · Hoomie'; }
+  function fabUnread(n) { const b = $('#fabUnread'); if (!b) return; b.textContent = n; b.classList.toggle('hidden', !n); }
+  function clearUnread() { fabUnread(0); unread = 0; $('#unread').classList.add('hidden'); document.title = (S.meta?.name || 'Hoomie') + ' · Hoomie'; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#tab-chat').classList.contains('hidden')) clearUnread(); });
 
   function floatReact(emoji, name) {
@@ -1527,7 +1546,19 @@
     $('#inviteSheet').addEventListener('click', (e) => { if (e.target.id === 'inviteSheet') e.currentTarget.classList.add('hidden'); });
     $('#iCopy').onclick = copyInvite; $('#iCopy2').onclick = copyInvite;
     $('#iShare').onclick = shareInvite; $('#iMore').onclick = shareInvite;
-    $('#btnMore').onclick = () => jumpTab('settings');
+    $('#btnMore').onclick = () => { if (document.body.classList.contains('split')) document.body.classList.add('chatopen'); jumpTab('settings'); };
+    // 75 / 25 split layout on phones (on by default; header button switches it)
+    const setHdr = () => document.documentElement.style.setProperty('--hdr', ($('.rhead')?.offsetHeight || 56) + 'px');
+    setHdr(); window.addEventListener('resize', setHdr);
+    document.body.classList.toggle('split', load('split', true));
+    $('#btnLayout').onclick = () => { const on = !document.body.classList.contains('split'); document.body.classList.toggle('split', on); document.body.classList.remove('chatopen'); save('split', on); toast(on ? 'Big screen layout: 75% screen, 25% faces' : 'Classic layout'); setTimeout(setHdr, 50); };
+    $('#chatFab').onclick = () => {
+      const open = !document.body.classList.contains('chatopen');
+      document.body.classList.toggle('chatopen', open);
+      if (open) { jumpTab('chat'); fabUnread(0); try { history.pushState({ hoomieOv: 1, chat: 1 }, ''); } catch {} }
+      else if (history.state?.chat) try { history.back(); } catch {}
+    };
+    window.addEventListener('popstate', () => document.body.classList.remove('chatopen'));
     $$('[data-jump]').forEach((b) => (b.onclick = () => jumpTab(b.dataset.jump)));
     $('#pasteUrl').onclick = async () => { try { $('#urlInput').value = await navigator.clipboard.readText(); } catch { toast('Long-press the box to paste'); } };
     $('#typeYt').onclick = () => $('#urlInput').focus();
@@ -1652,7 +1683,7 @@
     const OVS = ['#addSheet', '#inviteSheet', '#memorySheet', '#browserSheet', '#sleepScreen'];
     const openOv = () => OVS.find((s) => !$(s).classList.contains('hidden'));
     const closeOv = (s) => (s === '#sleepScreen' ? setSleep(false) : $(s).classList.add('hidden'));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const s = openOv(); if (s) closeOv(s); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const s = openOv(); if (s) closeOv(s); else document.body.classList.remove('chatopen'); } });
     let ovPushed = false;
     const ovObs = new MutationObserver(() => {
       const s = openOv();
