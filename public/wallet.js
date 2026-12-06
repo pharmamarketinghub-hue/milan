@@ -197,5 +197,29 @@
   }
 
   window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; } };
+  // Android app older than the floating-window build: offer a one-tap update
+  function updateBanner() {
+    try {
+      const C = window.Capacitor;
+      if (!C?.isNativePlatform?.()) return;
+      const hdr = (C.PluginHeaders || []).find((p) => p.name === 'ScreenShare');
+      if (!hdr || (hdr.methods || []).some((m) => m.name === 'setPip')) return;
+      if (sessionStorage.getItem('hoomie.updLater')) return;
+      const APK = 'https://github.com/pharmamarketinghub-hue/milan/releases/latest/download/Hoomie.apk';
+      const el = document.createElement('div');
+      el.className = 'updbar';
+      el.innerHTML = '<span><b>New Hoomie update</b><small>See your partner’s face & chat in a floating window while you share your screen</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>';
+      el.querySelector('.upgo').onclick = () => {
+        const NS = C.Plugins?.ScreenShare;
+        if (NS?.openBrowser) NS.openBrowser({ url: APK }).catch(() => window.open(APK, '_blank'));
+        else window.open(APK, '_blank');
+        toast('Downloading… open the file and tap Install. Your account and tokens stay safe.');
+      };
+      el.querySelector('.upx').onclick = () => { sessionStorage.setItem('hoomie.updLater', '1'); el.remove(); };
+      document.body.append(el);
+    } catch {}
+  }
+  setTimeout(updateBanner, 2500);
+
   ensure().then(() => setTimeout(nudge, 3500)).catch((e) => console.warn('wallet', e.message));
 })();

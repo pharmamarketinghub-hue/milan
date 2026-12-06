@@ -761,3 +761,9 @@ body.pip > *:not(#pipView):not(#sounds) { display: none !important; }
 .pipface.noc b { font-size: 28px; color: #fff; }
 .pipchat { flex: none; font-size: 10px; line-height: 1.25; color: #eee; }
 .pipchat p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.updbar { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 9000; display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; background: #1b1b1d; border: 1px solid #e50914; border-radius: 16px; box-shadow: 0 10px 30px #000a; }
+.updbar span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.updbar small { color: var(--muted); font-size: 12px; }
+.updbar .upgo { background: var(--grad, #e50914); color: #fff; border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+.updbar .upx { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; padding: 4px; }
