@@ -726,3 +726,12 @@ input[type=range] { accent-color: var(--red); }
 .gnudge p { margin: 6px 0 0; color: #c8c8d0; font-size: 13px; line-height: 1.4; }
 .gnudge .gx { position: absolute; right: 10px; top: 8px; background: none; border: 0; color: #aaa; font-size: 16px; cursor: pointer; }
 @keyframes gup { from { opacity: 0; transform: translate(-50%, 20px); } }
+
+/* Browse together */
+.brform { display: flex; gap: 8px; margin: 12px 0 10px; }
+.brform input { flex: 1; min-width: 0; background: #0d0d10; border: 1px solid #ffffff22; color: #fff; border-radius: 12px; padding: 12px 14px; font: 15px inherit; }
+.brchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.brchips button { background: #1a1a1f; color: #fff; border: 1px solid #ffffff1c; border-radius: 18px; padding: 8px 12px; font: 600 13px inherit; cursor: pointer; }
+.brchips button:hover { border-color: #ff2d3a88; }
+.brstep { margin-top: 14px; background: #ff2d3a14; border: 1px solid #ff2d3a44; border-radius: 14px; padding: 12px; }
+.brstep p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }

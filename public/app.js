@@ -585,8 +585,8 @@
   }
   const isMobileWeb = () => !isNativeApp() && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-  async function startScreen() {
-    if (local.screen || local.file) { stopScreen(); stopFileStream(); return; }
+  async function startScreen(opts = {}) {
+    if (local.screen || local.file) { stopScreen(); stopFileStream(); if (!opts.browser) return; }
     if (S.live && S.live.from !== S.me && !canControl()) return toast('Someone else is sharing right now.');
     if (isNativeApp() && nativePlugin('ScreenShare')) return startNativeScreen();
     if (!navigator.mediaDevices?.getDisplayMedia) {
@@ -597,9 +597,10 @@
     let s;
     try {
       s = await navigator.mediaDevices.getDisplayMedia({
-        video: { width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: q.fps } },
+        video: { width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: q.fps }, ...(opts.browser ? { displaySurface: 'browser' } : {}) },
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2, sampleRate: 48000 },
         systemAudio: 'include', surfaceSwitching: 'include', selfBrowserSurface: 'exclude',
+        ...(opts.browser ? { preferCurrentTab: false, monitorTypeSurfaces: 'exclude' } : {}),
       });
     } catch (e) {
       if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast('Screen share could not start: ' + e.message, 'err');
@@ -1489,6 +1490,42 @@
     $('#btnCam').onclick = toggleCam;
     $('#btnScreen').onclick = () => startScreen();
     $('#optScreen').onclick = () => { closeSheet(); startScreen(); };
+    /* ---- Browse together: open a site in Chrome and share it live ---- */
+    const brToUrl = (q) => {
+      q = String(q || '').trim();
+      if (!q) return 'https://www.google.com';
+      if (/^https?:\/\//i.test(q)) return q;
+      if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(q) && !/\s/.test(q)) return 'https://' + q;
+      return 'https://www.google.com/search?q=' + encodeURIComponent(q);
+    };
+    const brOpen = async (url) => {
+      if (S.live && S.live.from !== S.me && !canControl()) return toast('Someone else is sharing right now.');
+      if (isNativeApp() && nativePlugin('ScreenShare')) {
+        $('#browserSheet').classList.add('hidden');
+        await startScreen({ browser: true });
+        if (!local.screen) return;
+        try { await nativePlugin('ScreenShare').openBrowser({ url }); } catch { toast('Could not open the browser', 'err'); }
+        socket.emit('chat', '🌐 Browsing together: ' + url.replace(/^https?:\/\//, '').slice(0, 60));
+        return;
+      }
+      if (isMobileWeb() || !navigator.mediaDevices?.getDisplayMedia) {
+        return toast(h('span', {}, 'Browse together needs Chrome on a computer or the ', h('a', { href: '/app' }, 'Hoomie Android app'), '.'), 'err');
+      }
+      window.open(url, '_blank', 'noopener');
+      $('#brStep2').classList.remove('hidden');
+      $('#brHint').classList.add('hidden');
+      brLast = url;
+    };
+    let brLast = '';
+    $('#optBrowser').onclick = () => { closeSheet(); $('#brStep2').classList.add('hidden'); $('#brHint').classList.remove('hidden'); $('#browserSheet').classList.remove('hidden'); setTimeout(() => !isMobileWeb() && !isNativeApp() && $('#brUrl').focus(), 50); };
+    $('#browserSheet').addEventListener('click', (e) => { if (e.target.id === 'browserSheet') $('#browserSheet').classList.add('hidden'); });
+    $('#brForm').onsubmit = (e) => { e.preventDefault(); brOpen(brToUrl($('#brUrl').value)); };
+    $$('#browserSheet .brchips button').forEach((b) => (b.onclick = () => brOpen(b.dataset.u)));
+    $('#brShare').onclick = async () => {
+      $('#browserSheet').classList.add('hidden');
+      await startScreen({ browser: true });
+      if (local.screen && brLast) socket.emit('chat', '🌐 Browsing together: ' + brLast.replace(/^https?:\/\//, '').slice(0, 60));
+    };
     $('#stopLive').onclick = () => { if (local.screen) stopScreen(); else if (local.file) stopFileStream(); };
     $('#btnAdd').onclick = () => { $('#addSheet').classList.remove('hidden'); setTimeout(() => !isMobileWeb() && !isNativeApp() && $('#urlInput').focus(), 50); };
     $('#addSheet').addEventListener('click', (e) => { if (e.target.id === 'addSheet') closeSheet(); });

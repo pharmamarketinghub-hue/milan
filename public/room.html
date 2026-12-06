@@ -238,6 +238,32 @@
   </div>
 </div>
 
+
+<!-- Browse together sheet -->
+<div id="browserSheet" class="sheet-wrap hidden">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>🌐 Browse together</h3>
+    <p class="muted small" id="brHint">Search or paste a link. It opens in Chrome and everyone in the room sees your browser live, with sound.</p>
+    <form id="brForm" class="brform">
+      <input id="brUrl" type="text" inputmode="url" autocomplete="off" placeholder="Search Google or type a link">
+      <button class="primary" type="submit">Open</button>
+    </form>
+    <div class="brchips">
+      <button type="button" data-u="https://www.google.com">Google</button>
+      <button type="button" data-u="https://www.youtube.com">YouTube</button>
+      <button type="button" data-u="https://www.instagram.com/reels/">Instagram Reels</button>
+      <button type="button" data-u="https://www.cricbuzz.com">Cricbuzz</button>
+      <button type="button" data-u="https://www.google.com/maps">Maps</button>
+      <button type="button" data-u="https://www.wikipedia.org">Wikipedia</button>
+    </div>
+    <div id="brStep2" class="brstep hidden">
+      <p><b>Step 2:</b> Your page opened in a new Chrome tab. Tap below, pick <b>that tab</b> in the list and keep <b>“Also share tab audio”</b> on.</p>
+      <button class="primary big block" id="brShare" type="button">Share browser tab with the room</button>
+    </div>
+  </div>
+</div>
+
 <!-- Add / play sheet -->
 <div id="addSheet" class="sheet-wrap hidden">
   <div class="sheet">
@@ -247,6 +273,7 @@
       <label class="type"><i class="ic img i-movie lg"></i>Movie / Show<small>File sync</small><input type="file" id="pickSyncFile" accept="video/*,audio/*,.mkv" hidden></label>
       <button class="type on" id="typeYt"><svg class="ic lg"><use href="/icons.svg#i-play"/></svg>YouTube<small>Video / song</small></button>
       <button class="type" id="optScreen"><i class="ic img i-screen lg"></i><b id="optScreenTitle">Screen</b><small id="optScreenSub">Any site / tab</small></button>
+      <button class="type" id="optBrowser"><svg class="ic lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg><b>Browser</b><small>Browse together</small></button>
     </div>
     <details class="ottform" id="ottForm">
       <summary><svg class="ic"><use href="/icons.svg#i-tv"/></svg><span><b>OTT Sync</b><small>Netflix, Prime Video, Hotstar… each on their own account</small></span><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg></summary>
