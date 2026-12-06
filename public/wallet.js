@@ -198,17 +198,22 @@
 
   window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; } };
   // Android app older than the floating-window build: offer a one-tap update
-  function updateBanner() {
+  const APP_BUILD = 22;
+  async function updateBanner() {
     try {
       const C = window.Capacitor;
       if (!C?.isNativePlatform?.()) return;
       const hdr = (C.PluginHeaders || []).find((p) => p.name === 'ScreenShare');
-      if (!hdr || (hdr.methods || []).some((m) => m.name === 'info')) return;
+      if (!hdr) return;
+      if ((hdr.methods || []).some((m) => m.name === 'info')) {
+        const v = await C.Plugins?.ScreenShare?.info?.().catch(() => null);
+        if ((v?.build || 0) >= APP_BUILD) return;
+      }
       if (sessionStorage.getItem('hoomie.updLater')) return;
       const APK = 'https://github.com/pharmamarketinghub-hue/milan/releases/latest/download/Hoomie.apk';
       const el = document.createElement('div');
       el.className = 'updbar';
-      el.innerHTML = '<span><b>New Hoomie update</b><small>Split screen while sharing: the app on one side, faces & chat on the other</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>';
+      el.innerHTML = '<span><b>New Hoomie update</b><small>Fixes: landscape screen share shows the full screen, faces & chat stay with you</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>';
       el.querySelector('.upgo').onclick = () => {
         const NS = C.Plugins?.ScreenShare;
         if (NS?.openBrowser) NS.openBrowser({ url: APK }).catch(() => window.open(APK, '_blank'));
