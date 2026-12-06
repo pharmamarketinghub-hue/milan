@@ -40,6 +40,8 @@ if (!m.includes('android:scheme="hoomie"')) m = m.replace(/(<activity[\s\S]*?Mai
                 <data android:scheme="hoomie" android:host="auth" />
             </intent-filter>
         $2`);
+// Picture-in-picture: Hoomie floats over other apps while you share your screen
+if (!m.includes('supportsPictureInPicture')) m = m.replace(/<activity([^>]*?)android:name="([^"]*MainActivity)"/, '<activity$1android:name="$2" android:supportsPictureInPicture="true" android:resizeableActivity="true"');
 if (!m.includes('hardwareAccelerated')) m = m.replace('<application', '<application android:hardwareAccelerated="true"');
 fs.writeFileSync(mf, m);
 
