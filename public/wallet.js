@@ -11,7 +11,59 @@
   const emit = () => subs.forEach((f) => { try { f(me); } catch {} });
   const toast = (t) => (window.HM?.toast || window.hoomieToast || alert)(t);
 
+  /* ---------- Google sign-in ---------- */
+  let authCfg = null;
+  const isApp = () => !!window.Capacitor?.isNativePlatform?.() || /HoomieApp/.test(navigator.userAgent);
+  async function claimLogin() {
+    const u = new URL(location.href);
+    const code = u.searchParams.get('login');
+    if (!code) return;
+    u.searchParams.delete('login');
+    history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + u.hash);
+    try {
+      const r = await fetch('/api/auth/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+      const j = await r.json();
+      if (j.error) return setTimeout(() => toast(j.error), 500);
+      acct = { id: j.id, secret: j.secret };
+      try { localStorage.setItem(KEY, JSON.stringify(acct)); } catch {}
+      setTimeout(() => toast('✅ Signed in with Google – your tokens are saved to your account'), 600);
+    } catch {}
+  }
+  async function loginGoogle() {
+    try {
+      const r = await fetch('/api/auth/google/begin', { method: 'POST', headers: headers(), body: JSON.stringify({ app: isApp(), ret: location.pathname + location.search }) });
+      const j = await r.json();
+      if (j.error) return toast(j.error);
+      location.href = j.url;
+    } catch { toast('Could not start Google login, check your internet'); }
+  }
+  function logout() {
+    if (!confirm('Sign out of your Google account on this device?')) return;
+    acct = null; me = null;
+    try { localStorage.removeItem(KEY); } catch {}
+    location.reload();
+  }
+  async function googleOn() {
+    if (!authCfg) authCfg = await fetch('/api/auth/config').then((r) => r.json()).catch(() => ({}));
+    return !!authCfg.google;
+  }
+  function gBtn(label) {
+    return `<button class="gbtn" type="button"><svg viewBox="0 0 48 48" width="20" height="20"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>${label}</span></button>`;
+  }
+  // gentle one-time nudge on the home screen for guests
+  async function nudge() {
+    if (location.pathname !== '/' || !(await googleOn()) || !me || me.google) return;
+    try { if (localStorage.getItem('hoomie.gnudge') === new Date().toDateString()) return; localStorage.setItem('hoomie.gnudge', new Date().toDateString()); } catch {}
+    const el = document.createElement('div');
+    el.className = 'gnudge';
+    el.innerHTML = `<button class="gx" aria-label="Close">✕</button><b>Save your ${me.tokens} tokens</b><p>Sign in with Google so your tokens and rooms stay with you on every phone and laptop.</p>${gBtn('Continue with Google')}`;
+    document.body.appendChild(el);
+    el.querySelector('.gx').onclick = () => el.remove();
+    el.querySelector('.gbtn').onclick = loginGoogle;
+  }
+
   async function ensure() {
+    await claimLogin();
     if (!acct) {
       const r = await fetch('/api/account', { method: 'POST', headers: headers() });
       const j = await r.json();
@@ -113,11 +165,22 @@
       </ul>
       <button class="primary big block" id="wsAd">▶ Watch ad · +1 token</button>
       <small class="muted" id="wsLeft">${me ? me.adsLeft + ' ads left today' : ''}</small>
+      <div class="wsacct" id="wsAcct"></div>
     </div>`;
     document.body.appendChild(el);
     const close = () => el.remove();
     el.querySelector('.wsbg').onclick = close;
     el.querySelector('#wsAd').onclick = () => watchAd();
+    (async () => {
+      const box = el.querySelector('#wsAcct');
+      if (me?.google) {
+        box.innerHTML = `<div class="wsuser">${me.google.picture ? `<img src="${me.google.picture}" alt="" referrerpolicy="no-referrer">` : ''}<div><b>${(me.google.name || 'Google account').replace(/</g, '&lt;')}</b><small>${(me.google.email || '').replace(/</g, '&lt;')} · tokens saved</small></div><button class="ghost" id="wsOut">Sign out</button></div>`;
+        box.querySelector('#wsOut').onclick = logout;
+      } else if (await googleOn()) {
+        box.innerHTML = `<p class="wsnote">You are using a guest account. Sign in to keep your tokens and rooms on every device.</p>${gBtn('Continue with Google')}`;
+        box.querySelector('.gbtn').onclick = loginGoogle;
+      }
+    })();
     const upd = (m) => { if (!document.body.contains(el)) return subs.delete(upd); el.querySelector('#wsTokens').textContent = m.tokens; el.querySelector('#wsLeft').textContent = m.adsLeft + ' ads left today'; };
     subs.add(upd);
   }
@@ -133,6 +196,6 @@
     return b;
   }
 
-  window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, onChange: (f) => subs.add(f), get me() { return me; } };
-  ensure().catch((e) => console.warn('wallet', e.message));
+  window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; } };
+  ensure().then(() => setTimeout(nudge, 3500)).catch((e) => console.warn('wallet', e.message));
 })();
