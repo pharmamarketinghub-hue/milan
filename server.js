@@ -177,8 +177,13 @@ async function iceServers() {
     if (cfIce) list.push(...cfIce);
   }
 
-  // Any static TURN (e.g. metered.ca, own coturn)
-  if (process.env.TURN_URLS) {
+  // Own coturn with use-auth-secret: short-lived credentials (TURN REST API)
+  if (process.env.TURN_URLS && process.env.TURN_SECRET) {
+    const username = Math.floor(Date.now() / 1000 + 24 * 3600) + ':hoomie';
+    const credential = crypto.createHmac('sha1', process.env.TURN_SECRET).update(username).digest('base64');
+    list.push({ urls: process.env.TURN_URLS.split(',').map((s) => s.trim()).filter(Boolean), username, credential });
+  } else if (process.env.TURN_URLS) {
+    // Any static TURN (e.g. metered.ca)
     list.push({
       urls: process.env.TURN_URLS.split(',').map((s) => s.trim()).filter(Boolean),
       username: process.env.TURN_USERNAME || '',
