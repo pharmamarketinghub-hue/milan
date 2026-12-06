@@ -80,6 +80,7 @@
     <button class="chip" data-go="create" data-type="file">Movies</button>
     <button class="chip" data-go="create" data-type="youtube">Music</button>
     <button class="chip" data-go="create" data-type="screen">Screen</button>
+    <button class="chip" data-go="create" data-type="browser">Browser</button>
   </div>
   <div class="hero">
     <div class="hero-art"><img src="/icons/mark.png" alt=""></div>
@@ -150,6 +151,7 @@
       <button class="type" data-type="file"><i class="ic img i-movie lg"></i>Movie / Show</button>
       <button class="type on" data-type="youtube"><svg class="ic lg"><use href="/icons.svg#i-play"/></svg>YouTube</button>
       <button class="type" data-type="link"><i class="ic img i-link lg"></i>Other Link</button>
+      <button class="type" data-type="browser"><svg class="ic lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>Browser</button>
     </div>
     <div id="linkWrap">
       <label class="lbl" id="linkLbl">Paste a video or share link</label>
@@ -315,7 +317,7 @@
   function roomUrl(id, key) { return '/r/' + id + (key ? '?k=' + key : ''); }
 
   // ---------- Long Distance Toolkit: open the tool in your latest live room, or create one ----------
-  let pendingTool = null;
+  let pendingTool = null, pendingBu = '';
   async function openTool(tool) {
     if (tool === 'schedule') {
       pendingTool = null;
@@ -367,7 +369,9 @@
     if (type === 'games' && $('#roomName').value === 'Movie Night') $('#roomName').value = 'Game Night';
     $('#fileHint').classList.toggle('hidden', type !== 'file');
     $('#screenHint').classList.toggle('hidden', type !== 'screen');
-    $('#linkIn').placeholder = type === 'link' ? 'Direct video link (.mp4 / .m3u8)…' : 'YouTube link…';
+    $('#linkIn').placeholder = type === 'link' ? 'Direct video link (.mp4 / .m3u8)…' : type === 'browser' ? 'Website or search, e.g. cricbuzz.com' : 'YouTube link…';
+    $('#linkLbl').textContent = type === 'browser' ? 'Which website to open together? (optional)' : 'Paste a video or share link';
+    $('#linkHint').textContent = type === 'browser' ? 'Opens in Chrome and shares your screen with sound to everyone in the room.' : 'Optional – you can also add it inside the room.';
   }
   $$('.type').forEach((b) => (b.onclick = () => setType(b.dataset.type)));
   $('#pasteBtn').onclick = async () => {
@@ -397,7 +401,8 @@
       if (me.tokens < me.roomCost) { window.HW.openWallet(`A room needs ${me.roomCost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`); return; }
       const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
       if (j.error) { if (j.status === 402) window.HW.openWallet(j.error); else toast(j.error); return; }
-      const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲' }[type];
+      const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲', browser: '🌐' }[type];
+      if (type === 'browser') { pendingTool = 'browser'; pendingBu = $('#linkIn').value.trim(); }
       remember({ id: j.id, key: j.key, name: j.name, icon });
       openCreated(j.id, j.key, j.name, type === 'games');
     } catch (e) { toast(e?.message && !/fetch/i.test(e.message) ? e.message : 'Could not reach the server, please try again'); }
@@ -414,7 +419,8 @@
     const msg = `Watch with me 🍿 "${name}" – join on Hoomie: ${shareUrl}`;
     $('#cWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     $('#cTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(shareUrl) + '&text=' + encodeURIComponent(`Watch with me 🍿 "${name}" on Hoomie`);
-    const extra = games ? 'games=1' : pendingTool ? 'tool=' + pendingTool : '';
+    const extra = games ? 'games=1' : pendingTool ? 'tool=' + pendingTool + (pendingTool === 'browser' && pendingBu ? '&bu=' + encodeURIComponent(pendingBu) : '') : '';
+    pendingBu = '';
     $('#cEnter').href = roomUrl(id, key) + (extra ? (key ? '&' : '?') + extra : '');
     pendingTool = null;
     show('sCreated');

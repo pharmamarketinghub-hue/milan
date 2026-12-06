@@ -1094,6 +1094,7 @@
   function openTool(tool) {
     const alone = S.users.size < 2;
     if (tool === 'sleep') return setSleep(true);
+    if (tool === 'browser') { $('#optBrowser').click(); const bu = new URLSearchParams(location.search).get('bu'); if (bu) $('#brUrl').value = bu.slice(0, 300); return; }
     if (tool === 'memory') return alone ? (toast('Memories work best together – invite your person, turn cameras on, then tap 📷'), flash($('#btnMemory'))) : makeMemory();
     if (tool === 'nudge') { flash($('#btnNudge')); return toast(alone ? 'Invite your person – then tap 💓 any time to buzz their phone' : 'Tap 💓 to buzz their phone'); }
     if (tool === 'voice') { document.querySelector('[data-tab="chat"]')?.click(); flash($('#btnVoice')); return toast('Tap 🎤 to record, tap again to send'); }
