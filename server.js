@@ -49,6 +49,62 @@ function renderSite(file, req) {
     .replace(/{{YEAR}}/g, String(new Date().getFullYear()));
   return html;
 }
+/* ---------- Google sign-in (OpenID Connect, id_token via form_post – no client secret needed) ---------- */
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '47346132235-j8g25191s5oqb7l9pavk2o906viku1rb.apps.googleusercontent.com'; // public id, not a secret
+const gPending = new Map(); // state -> {guest, app, ret, nonce, at}
+const gCodes = new Map(); // one-time login code -> {id, secret, at}
+setInterval(() => { const t = Date.now() - 15 * 60000; for (const m of [gPending, gCodes]) for (const [k, v] of m) if (v.at < t) m.delete(k); }, 60000).unref();
+const rnd = (n = 18) => require('crypto').randomBytes(n).toString('base64url');
+const appBase = (req) => process.env.APP_ORIGIN || (isSite(req) ? appOrigin(req) : `${req.protocol}://${req.get('host')}`);
+app.get('/api/auth/config', (req, res) => res.json({ google: !!GOOGLE_CLIENT_ID }));
+// 1) the page asks for a login ticket (sends its guest account so tokens carry over)
+app.post('/api/auth/google/begin', async (req, res) => {
+  if (!GOOGLE_CLIENT_ID) return res.status(503).json({ error: 'Google login is not set up yet' });
+  const guest = await wallet.auth(req).catch(() => null);
+  const state = rnd();
+  const ret = String(req.body?.ret || '/').startsWith('/') ? String(req.body.ret) : '/';
+  gPending.set(state, { guest: guest?._id || null, app: !!req.body?.app, ret, nonce: rnd(), at: Date.now() });
+  // the app opens this on the main domain so it leaves the WebView (Google blocks sign-in inside WebViews)
+  const site = (process.env.SITE_ORIGIN || appBase(req).replace('://app.', '://'));
+  res.json({ url: `${req.body?.app ? site : appBase(req)}/auth/google/go?state=${state}` });
+});
+// 2) bounce to Google
+app.get('/auth/google/go', (req, res) => {
+  const p = gPending.get(String(req.query.state || ''));
+  if (!p) return res.status(400).send('Login link expired. Please go back and tap "Continue with Google" again.');
+  const redirect = (process.env.APP_ORIGIN || appOrigin(req).replace(/^http:\/\/app\.localhost/, 'http://app.localhost')) + '/auth/google/callback';
+  const q = new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, redirect_uri: isSite(req) ? redirect : `${appBase(req)}/auth/google/callback`, response_type: 'id_token', response_mode: 'form_post', scope: 'openid email profile', nonce: p.nonce, state: req.query.state, prompt: 'select_account' });
+  res.redirect(302, 'https://accounts.google.com/o/oauth2/v2/auth?' + q);
+});
+// 3) Google posts the signed id_token back here
+app.post('/auth/google/callback', express.urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {
+  const fail = (msg) => res.status(400).type('html').send(`<meta name="viewport" content="width=device-width"><body style="background:#050506;color:#fff;font-family:sans-serif;padding:30px"><h3>Login failed</h3><p>${msg}</p><a style="color:#ff2d3a" href="/">Back to Hoomie</a></body>`);
+  try {
+    const p = gPending.get(String(req.body?.state || ''));
+    if (!p) return fail('This login link expired. Please try again.');
+    gPending.delete(req.body.state);
+    if (req.body.error) return fail('Google said: ' + String(req.body.error).replace(/[<>]/g, ''));
+    const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(req.body.id_token || '')), { signal: AbortSignal.timeout(8000) });
+    const g = await r.json();
+    if (!r.ok || g.aud !== GOOGLE_CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(g.iss) || g.nonce !== p.nonce || Number(g.exp) * 1000 < Date.now()) return fail('Could not verify your Google account.');
+    const login = await wallet.googleLogin(g, p.guest);
+    const code = rnd(24);
+    gCodes.set(code, { id: login.id, secret: login.secret, at: Date.now() });
+    if (p.app) {
+      const deep = `intent://auth?code=${code}#Intent;scheme=hoomie;package=com.hoomie.app;S.browser_fallback_url=${encodeURIComponent(appBase(req) + '/?login=' + code)};end`;
+      return res.type('html').send(`<meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#050506;color:#fff;font-family:sans-serif;text-align:center;padding:40px 20px"><h2>✅ Signed in</h2><p>Returning to the Hoomie app…</p><p><a href="${deep}" style="display:inline-block;background:#e50914;color:#fff;padding:14px 26px;border-radius:30px;text-decoration:none;font-weight:700">Open Hoomie app</a></p><script>location.href=${JSON.stringify(deep)}</script></body>`);
+    }
+    res.redirect(302, p.ret + (p.ret.includes('?') ? '&' : '?') + 'login=' + code);
+  } catch (e) { console.error('google login', e); fail('Something went wrong. Please try again.'); }
+});
+// 4) the page swaps the one-time code for its device key
+app.post('/api/auth/claim', async (req, res) => {
+  const c = gCodes.get(String(req.body?.code || ''));
+  if (!c) return res.status(400).json({ error: 'Login expired, please try again' });
+  gCodes.delete(req.body.code);
+  res.json({ id: c.id, secret: c.secret });
+});
+
 // Only the website (hoomie.in) should appear in Google; the web app and onrender host stay out of search
 app.use((req, res, next) => {
   if (isSite(req)) return next();

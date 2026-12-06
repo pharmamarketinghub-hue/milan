@@ -106,13 +106,56 @@ async function auth(req) {
   const [id, secret] = h.split(':');
   if (!id || !secret) return null;
   const a = await get(id);
-  if (!a || a.secret !== hash(secret)) return null;
+  if (!a) return null;
+  const hs = hash(secret);
+  if (a.secret !== hs && !(a.devSecrets || []).includes(hs)) return null;
   return a;
+}
+
+/* ---------- Google sign-in: the account (tokens, rooms) follows the Google login on every device ---------- */
+async function findByGoogle(sub) {
+  if (col) return col.findOne({ googleSub: sub });
+  for (const a of mem.values()) if (a.googleSub === sub) return a;
+  return null;
+}
+async function setFields(id, fields, push) {
+  if (col) {
+    const upd = { $set: fields };
+    if (push) upd.$push = push;
+    await col.updateOne({ _id: id }, upd);
+    return col.findOne({ _id: id });
+  }
+  const a = mem.get(id);
+  if (!a) return null;
+  Object.assign(a, fields);
+  if (push) for (const [k, v] of Object.entries(push)) { a[k] = a[k] || []; const items = v.$each || [v]; a[k].push(...items); if (v.$slice) a[k] = a[k].slice(v.$slice); }
+  persistFile();
+  return a;
+}
+// Returns {id, secret} for this device. guestId = the anonymous account already on this device (kept if it is new to Google).
+async function googleLogin(g, guestId) {
+  const profile = { googleSub: g.sub, email: g.email || '', name: g.name || '', picture: g.picture || '', lastLogin: Date.now() };
+  let a = await findByGoogle(g.sub);
+  let linked = false;
+  if (!a && guestId) {
+    const guest = await get(guestId);
+    if (guest && !guest.googleSub) { a = guest; linked = true; }
+  }
+  if (!a) {
+    const id = 'u_' + crypto.randomBytes(9).toString('base64url');
+    const doc = { _id: id, secret: hash(crypto.randomBytes(24).toString('base64url')), tokens: FREE_TOKENS, created: Date.now(), adDay: today(), adCount: 0, ...profile };
+    await insert(doc);
+    a = doc;
+  }
+  const secret = crypto.randomBytes(24).toString('base64url');
+  // keep the last 10 device keys so the same Google account works on phone, laptop and app together
+  await setFields(a._id, profile, { devSecrets: { $each: [hash(secret)], $slice: -10 } });
+  return { id: a._id, secret, linked };
 }
 
 function publicAcct(a) {
   const adsToday = a.adDay === today() ? a.adCount || 0 : 0;
-  return { id: a._id, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
+  return { id: a._id, google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
 }
 
 /* ---------- ads ---------- */
@@ -170,4 +213,4 @@ async function dropRoom(id) {
 }
 
 const storeKind = () => (col ? 'mongodb' : 'file');
-module.exports = { storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
+module.exports = { googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
