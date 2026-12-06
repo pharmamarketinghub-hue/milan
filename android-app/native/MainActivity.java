@@ -1,6 +1,11 @@
 package com.hoomie.app;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
+import androidx.core.app.NotificationCompat;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Build;
@@ -25,12 +30,56 @@ public class MainActivity extends BridgeActivity {
         return new PictureInPictureParams.Builder().setAspectRatio(new Rational(3, 4));
     }
 
+    private void tryPip() {
+        if (!pipWanted || Build.VERSION.SDK_INT < 26 || isFinishing()) return;
+        if (isInPictureInPictureMode()) return;
+        try { enterPictureInPictureMode(pipParams().build()); } catch (Exception ignored) {}
+    }
+
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (pipWanted && Build.VERSION.SDK_INT >= 26 && Build.VERSION.SDK_INT < 31) {
-            try { enterPictureInPictureMode(pipParams().build()); } catch (Exception ignored) {}
-        }
+        // Android 12+ auto-enters PiP only from full screen; from split screen we must ask ourselves.
+        if (Build.VERSION.SDK_INT < 31 || isInMultiWindowMode()) tryPip();
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        // Android 10+: in split screen both apps stay resumed, so a pause here means Hoomie is being hidden
+        // (e.g. WhatsApp opened full screen). Shrink into the floating window instead of disappearing.
+        if (Build.VERSION.SDK_INT >= 29 && isInMultiWindowMode()) tryPip();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (pipWanted && Build.VERSION.SDK_INT >= 26 && !isInPictureInPictureMode()) backNotice(true);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        backNotice(false);
+    }
+
+    // Fallback when the phone refused the floating window: a heads-up "tap to see faces & chat".
+    private void backNotice(boolean show) {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (!show) { nm.cancel(1002); return; }
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("hoomie_back", "Faces & chat while sharing", NotificationManager.IMPORTANCE_HIGH));
+            Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent pi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification n = new NotificationCompat.Builder(this, "hoomie_back")
+                .setContentTitle("Hoomie: your screen is still shared")
+                .setContentText("Tap to see faces & chat")
+                .setSmallIcon(getApplicationInfo().icon)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(pi).setAutoCancel(true).setTimeoutAfter(8000)
+                .build();
+            nm.notify(1002, n);
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -44,6 +93,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPictureInPictureModeChanged(boolean inPip, Configuration cfg) {
         super.onPictureInPictureModeChanged(inPip, cfg);
+        if (inPip) backNotice(false);
         if (getBridge() == null) return;
         final String js = "window.dispatchEvent(new CustomEvent('hoomie-pip',{detail:" + inPip + "}))";
         getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));

@@ -120,6 +120,9 @@ public class ScreenSharePlugin extends Plugin {
     @PluginMethod
     public void setPip(PluginCall call) {
         final boolean on = call.getBoolean("on", false);
+        if (on && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(getContext(), "android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try { getActivity().requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4711); } catch (Exception ignored) {}
+        }
         Activity a = getActivity();
         if (a instanceof MainActivity) main.post(() -> ((MainActivity) a).setPipWanted(on));
         call.resolve();
@@ -153,6 +156,13 @@ public class ScreenSharePlugin extends Plugin {
     }
 
     // Opens an app (or a link) next to Hoomie in split screen: shared app on one side, faces + chat on the other
+    @PluginMethod
+    public void info(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("build", 21);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void openSplit(PluginCall call) {
         String pkg = call.getString("pkg", null);

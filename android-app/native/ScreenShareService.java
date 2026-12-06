@@ -23,11 +23,11 @@ public class ScreenShareService extends Service {
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Screen share", NotificationManager.IMPORTANCE_LOW));
         }
-        Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new NotificationCompat.Builder(this, CHANNEL)
             .setContentTitle("Hoomie: screen sharing is on")
-            .setContentText("Open Hoomie and tap Stop to end")
+            .setContentText("Tap to see faces & chat · tap Stop in Hoomie to end")
             .setSmallIcon(getApplicationInfo().icon)
             .setContentIntent(pi)
             .setOngoing(true)
