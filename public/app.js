@@ -797,6 +797,15 @@
       window.addEventListener('message', onMsg);
       setTimeout(() => { window.removeEventListener('message', onMsg); rej(new Error('port timeout')); }, 15000);
     });
+    // Android 14+: sharing "A single app" keeps the floating window (faces + chat) private
+    const andV = +((navigator.userAgent.match(/Android (\d+)/) || [])[1] || 0);
+    if (andV >= 14 && window.HMConfirm) {
+      let skip = false; try { skip = localStorage.getItem('hoomie.singleAppTip') === '1'; } catch {}
+      if (!skip) {
+        const ok = await HMConfirm('On the next screen, pick “A single app” and choose the app to share (YouTube, Chrome…). Your floating window with faces & chat then stays private: only you see it.', 'Got it', { title: '🔒 Keep your faces private', cancel: 'Don’t show again' });
+        if (!ok) { try { localStorage.setItem('hoomie.singleAppTip', '1'); } catch {} }
+      }
+    }
     let info;
     try { info = await NS.start({ maxWidth: q.maxWidth, fps: q.fps, quality: q.jpeg }); }
     catch (e) {
