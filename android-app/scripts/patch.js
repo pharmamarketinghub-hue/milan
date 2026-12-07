@@ -54,10 +54,10 @@ g = g.replace(/versionCode\s+\d+/, `versionCode ${run}`).replace(/versionName\s+
 const signing = `
     signingConfigs {
         milan {
-            storeFile file("../../milan.keystore")
-            storePassword "milan123"
-            keyAlias "milan"
-            keyPassword "milan123"
+            storeFile file(System.getenv("KS_FILE") ?: "../../milan.keystore")
+            storePassword System.getenv("KS_PASS")
+            keyAlias System.getenv("KS_ALIAS") ?: "milan"
+            keyPassword System.getenv("KS_PASS")
         }
     }`;
 g = g.replace(/android\s*\{/, (s) => s + signing);
