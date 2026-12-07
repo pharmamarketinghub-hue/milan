@@ -42,7 +42,7 @@
   function loadScript(src) {
     return new Promise((res, rej) => { const s = h('script', { src }); s.onload = res; s.onerror = rej; document.head.append(s); });
   }
-  const avOf = (u) => ({ bg: u?.av?.c ? `linear-gradient(135deg, ${u.av.c}, ${u.av.c}cc)` : avatarBg(u?.name || '?'), ch: u?.av?.e || ((u?.name || '?').trim()[0] || '?').toUpperCase() });
+  const avOf = (u) => (/^p\d{1,2}$/.test(u?.av?.p || '') ? { bg: `center/cover no-repeat url(/art/av/${u.av.p}.webp)`, ch: '' } : { bg: u?.av?.c ? `linear-gradient(135deg, ${u.av.c}, ${u.av.c}cc)` : avatarBg(u?.name || '?'), ch: u?.av?.e || ((u?.name || '?').trim()[0] || '?').toUpperCase() });
   const avatarBg = (s) => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) | 0; const hue = Math.abs(x) % 360; return `linear-gradient(135deg, hsl(${hue} 70% 45%), hsl(${(hue + 50) % 360} 75% 50%))`; };
   const colorFor = (s) => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) | 0; return `hsl(${Math.abs(x) % 360} 80% 72%)`; };
 
@@ -138,7 +138,7 @@
   function doJoin() {
     let uid = ''; try { uid = JSON.parse(localStorage.getItem('hoomie.acct') || 'null')?.id || ''; } catch {}
     const prof = load('profile', null);
-    socket.emit('join', { roomId, name: S.name, key: roomKey, uid, av: prof && (prof.emoji || prof.color) ? { e: prof.emoji || '', c: prof.color || '' } : null }, async (res) => {
+    socket.emit('join', { roomId, name: S.name, key: roomKey, uid, av: prof && (prof.emoji || prof.color || prof.pic) ? { e: prof.emoji || '', c: prof.color || '', p: prof.pic || '' } : null }, async (res) => {
       if (res?.error) {
         socket.disconnect();
         if (res.ended) { $('#joinModal').classList.add('hidden'); return roomEnded(true); }
