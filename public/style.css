@@ -1341,3 +1341,11 @@ button.primary, .primary { box-shadow: none; }
 #sHome .h3img img { width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; display: block; }
 #sHome .h3img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,15,18,0) 45%, #111114 100%); }
 #sHome .hero3 .hero-txt { margin-top: -26px; position: relative; z-index: 2; }
+/* clay icons (ChatGPT) */
+#sHome .cimg { width: 100%; height: 100%; display: block; border-radius: 24%; }
+#sHome .qi { width: 54px; height: 54px; padding: 0; background: none !important; border: none !important; border-radius: 15px; margin-bottom: 12px; }
+#sHome .mi { width: 50px; height: 50px; padding: 0; background: none; border: none; border-radius: 14px; }
+#sHome .feat.f3 .ti { padding: 0; border: none; background: none; max-width: 76px; }
+#sHome .hbtn { padding: 0; overflow: hidden; background: #17171b; }
+#sHome .himg { width: 40px; height: 40px; display: block; }
+#sHome .qcard:active .cimg, #sHome .feat.f3 button:active .cimg { transform: scale(.96); }
