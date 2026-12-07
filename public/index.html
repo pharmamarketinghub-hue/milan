@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#000000">
 <title>Hoomie – Watch Together. Feel Closer.</title>
 <meta name="description" content="Hoomie: watch YouTube, music, movies and screen share with your people – perfectly in sync. Free, no signup.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Hoomie"><meta property="og:title" content="Hoomie – Watch Together. Feel Closer."><meta property="og:description" content="Watch YouTube and movies in sync, video call, chat and play games with your people. Free, no signup."><meta property="og:image" content="https://hoomie.in/site/img/tour-poster.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -426,7 +427,7 @@
     show('sCreated');
   }
   async function copy() {
-    try { await navigator.clipboard.writeText(shareUrl); toast('Link copied ✓'); } catch { prompt('Copy this link:', shareUrl); }
+    try { await navigator.clipboard.writeText(shareUrl); toast('Link copied ✓'); } catch { window.HMCopy ? window.HMCopy('Copy this link:', shareUrl) : toast(shareUrl); }
   }
   $('#cCopy').onclick = copy; $('#cCopy2').onclick = copy;
   const nativeShare = async () => {

@@ -76,10 +76,13 @@
     if (G.phase !== 'over') return null;
     const w = G.winner;
     const txt = w === 'draw' ? 'It’s a draw! 🤝' : w ? `${name(w)} ${name(w) === 'You' ? 'win' : 'wins'}! 🏆` : 'Game over';
+    const canEnd = G.host === me() || HM.isHost();
+    const canReplay = isPlayer() || canEnd;
     return h('div', { class: 'gover' }, h('b', {}, txt), G.msg ? h('small', {}, G.msg) : null,
-      h('div', { class: 'row2' },
-        h('button', { class: 'primary', onclick: () => act({ type: 'rematch' }) }, 'Play again'),
-        h('button', { class: 'ghost-btn', onclick: () => HM.socket().emit('game:close') }, 'New game')));
+      canReplay || canEnd ? h('div', { class: 'row2' },
+        canReplay ? h('button', { class: 'primary', onclick: () => act({ type: 'rematch' }) }, 'Play again') : null,
+        canEnd ? h('button', { class: 'ghost-btn', onclick: () => HM.socket().emit('game:close') }, 'New game') : null)
+        : h('p', { class: 'muted small' }, 'Waiting for the players…'));
   }
   function turnLine(idx) {
     if (G.phase !== 'play') return null;
@@ -152,7 +155,7 @@
       turnLine(G.turn), G.check && G.phase === 'play' ? h('div', { class: 'gtag' }, 'Check!') : null,
       el,
       h('div', { class: 'ghist muted small' }, (G.history || []).join('  ')),
-      G.phase === 'play' && myIdx >= 0 ? h('button', { class: 'ghost-btn small', onclick: () => confirm('Resign this game?') && act({ type: 'resign' }) }, 'Resign') : null,
+      G.phase === 'play' && myIdx >= 0 ? h('button', { class: 'ghost-btn small', onclick: async () => { if (await window.HMConfirm('Resign this game?', 'Resign', { danger: true })) act({ type: 'resign' }); } }, 'Resign') : null,
       overBanner());
   }
 
@@ -347,8 +350,8 @@
     clearInterval(timerT);
     if (!G) return hub();
     $('#gameTitle').textContent = G.title;
-    const top = h('div', { class: 'gtop' },
-      h('button', { class: 'ghost-btn small', onclick: () => HM.socket().emit('game:close'), disabled: !(G.host === me() || HM.isHost()) }, 'End game'));
+    const top = G.host === me() || HM.isHost() ? h('div', { class: 'gtop' },
+      h('button', { class: 'ghost-btn small', onclick: () => HM.socket().emit('game:close') }, 'End game')) : '';
     if (G.phase === 'lobby') { body.replaceChildren(lobby(), top); return; }
     if (G.type === 'draw' && drawing) return; // don't interrupt a stroke
     body.replaceChildren(VIEWS[G.type](), top);
@@ -362,6 +365,8 @@
     if (g && G && g.type === 'draw' && G.type === 'draw' && drawing) { G = { ...g, strokes: G.strokes }; return; }
     G = g;
     if (g && wasNone && g.players.some((p) => p.id === me())) show(true);
+    // game ended: close the panel instead of throwing the game list onto everyone's screen
+    if (!g && !wasNone && open) { show(false); HM.toast('Game ended'); }
     sel = null;
     render();
   };

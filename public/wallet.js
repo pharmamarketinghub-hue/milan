@@ -9,7 +9,42 @@
 
   const headers = () => (acct ? { 'x-hoomie': acct.id + ':' + acct.secret, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' });
   const emit = () => subs.forEach((f) => { try { f(me); } catch {} });
-  const toast = (t) => (window.HM?.toast || window.hoomieToast || alert)(t);
+  const toast = (t) => (window.HM?.toast || window.hoomieToast || ((m) => console.log('[Hoomie]', m)))(t);
+
+  /* ---------- in-app dialogs (native confirm()/prompt() are blocked in Android WebView and in-app browsers) ---------- */
+  function hmDialog({ title = '', text = '', ok = 'OK', cancel = 'Cancel', value = null, danger = false }) {
+    return new Promise((resolve) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'hmdlg';
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      const card = document.createElement('div');
+      card.className = 'hmdlg-card';
+      if (title) { const b = document.createElement('b'); b.textContent = title; card.append(b); }
+      if (text) { const p = document.createElement('p'); p.textContent = text; card.append(p); }
+      let inp = null;
+      if (value != null) {
+        inp = document.createElement('input');
+        inp.className = 'hmdlg-in'; inp.readOnly = true; inp.value = value;
+        inp.onfocus = () => inp.select();
+        card.append(inp);
+      }
+      const row = document.createElement('div');
+      row.className = 'hmdlg-row';
+      const done = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+      if (cancel) { const c = document.createElement('button'); c.type = 'button'; c.className = 'hmdlg-btn ghost'; c.textContent = cancel; c.onclick = () => done(false); row.append(c); }
+      const o = document.createElement('button'); o.type = 'button'; o.className = 'hmdlg-btn' + (danger ? ' danger' : ''); o.textContent = ok; o.onclick = () => done(true); row.append(o);
+      card.append(row);
+      wrap.append(card);
+      wrap.addEventListener('click', (e) => { if (e.target === wrap) done(false); });
+      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+      document.addEventListener('keydown', onKey, true);
+      document.body.append(wrap);
+      setTimeout(() => (inp || o).focus(), 30);
+    });
+  }
+  window.HMConfirm = (text, ok = 'Yes', opts = {}) => hmDialog({ text, ok, ...opts });
+  window.HMCopy = (text, value) => hmDialog({ text, value, ok: 'Done', cancel: null });
 
   /* ---------- Google sign-in ---------- */
   let authCfg = null;
@@ -37,8 +72,8 @@
       location.href = j.url;
     } catch { toast('Could not start Google login, check your internet'); }
   }
-  function logout() {
-    if (!confirm('Sign out of your Google account on this device?')) return;
+  async function logout() {
+    if (!(await window.HMConfirm('Sign out of your Google account on this device?', 'Sign out'))) return;
     acct = null; me = null;
     try { localStorage.removeItem(KEY); } catch {}
     location.reload();
@@ -56,7 +91,7 @@
     try { if (localStorage.getItem('hoomie.gnudge') === new Date().toDateString()) return; localStorage.setItem('hoomie.gnudge', new Date().toDateString()); } catch {}
     const el = document.createElement('div');
     el.className = 'gnudge';
-    el.innerHTML = `<button class="gx" aria-label="Close">✕</button><b>Save your ${me.tokens} tokens</b><p>Sign in with Google so your tokens and rooms stay with you on every phone and laptop.</p>${gBtn('Continue with Google')}`;
+    el.innerHTML = `<button class="gx" aria-label="Close">✕</button><b>Get 40 free tokens</b><p>Sign in with Google: +40 tokens once, and your tokens and rooms stay with you on every phone and laptop.</p>${gBtn('Continue with Google')}`;
     document.body.appendChild(el);
     el.querySelector('.gx').onclick = () => el.remove();
     el.querySelector('.gbtn').onclick = loginGoogle;
@@ -70,7 +105,7 @@
       if (j.error) throw new Error(j.error);
       acct = { id: j.id, secret: j.secret };
       try { localStorage.setItem(KEY, JSON.stringify(acct)); } catch {}
-      setTimeout(() => toast(`🎁 Welcome! You got ${j.tokens} free tokens`), 600);
+      setTimeout(() => toast(`🎁 Welcome! You got ${j.tokens} free tokens – sign in with Google for 40 more`), 600);
     }
     return refresh();
   }
@@ -177,7 +212,7 @@
         box.innerHTML = `<div class="wsuser">${me.google.picture ? `<img src="${me.google.picture}" alt="" referrerpolicy="no-referrer">` : ''}<div><b>${(me.google.name || 'Google account').replace(/</g, '&lt;')}</b><small>${(me.google.email || '').replace(/</g, '&lt;')} · tokens saved</small></div><button class="ghost" id="wsOut">Sign out</button></div>`;
         box.querySelector('#wsOut').onclick = logout;
       } else if (await googleOn()) {
-        box.innerHTML = `<p class="wsnote">You are using a guest account. Sign in to keep your tokens and rooms on every device.</p>${gBtn('Continue with Google')}`;
+        box.innerHTML = `<p class="wsnote">You are using a guest account. Sign in with Google to get 40 free tokens and keep your tokens and rooms on every device.</p>${gBtn('Continue with Google')}`;
         box.querySelector('.gbtn').onclick = loginGoogle;
       }
     })();

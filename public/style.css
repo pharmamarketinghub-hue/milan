@@ -832,3 +832,18 @@ input[type="datetime-local"], input[type="date"], input[type="time"] { color-sch
   .dk.add { width: 46px; height: 46px; margin-top: -8px; }
   .reactbar { display: none; }
 }
+
+/* in-app dialog (replaces native confirm/prompt) */
+.hmdlg{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px)}
+.hmdlg-card{background:#141416;border:1px solid #2a2a2e;border-radius:18px;padding:20px;max-width:360px;width:100%;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.hmdlg-card b{display:block;font-size:17px;margin-bottom:6px}
+.hmdlg-card p{margin:0 0 14px;color:#d4d4d8;font-size:15px;line-height:1.45}
+.hmdlg-in{width:100%;box-sizing:border-box;background:#0b0b0c;border:1px solid #333;border-radius:10px;color:#fff;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.hmdlg-row{display:flex;gap:10px;justify-content:flex-end}
+.hmdlg-btn{border:0;border-radius:12px;padding:10px 18px;font-weight:600;font-size:15px;cursor:pointer;background:#E50914;color:#fff}
+.hmdlg-btn.ghost{background:#26262a;color:#e4e4e7}
+.hmdlg-btn.danger{background:#E50914}
+
+/* sheet children must not shrink (long sheets were squashing the OTT Sync form and hiding its fields) */
+.sheet > * { flex-shrink: 0; }
+.chatlink{color:#ff6b6b;text-decoration:underline;word-break:break-all}

@@ -119,6 +119,11 @@
       S.hostId = res.hostId; S.hostOnly = res.hostOnly; S.queue = res.queue;
       S.offset = res.serverNow - Date.now();
       S.joined = true;
+      try { // remember this room so a reload re-joins without the name screen
+        const rec = (load('recent', []) || []).filter((r) => r && r.id !== roomId);
+        rec.unshift({ id: roomId, key: roomKey || null, name: res.meta?.name || 'Room', icon: '▶', ts: Date.now() });
+        save('recent', rec.slice(0, 12));
+      } catch {}
       $('#chatList').replaceChildren();
       res.chat.forEach((m) => addChat(m, true));
       renderWatchlist(res.watchlist || []);
@@ -1069,7 +1074,7 @@
     $('#iTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(`Watch with me 🍿 "${name}" on Hoomie`);
   }
   async function copyInvite() {
-    try { await navigator.clipboard.writeText(inviteUrl()); toast('Link copied ✓'); } catch { prompt('Copy this link:', inviteUrl()); }
+    try { await navigator.clipboard.writeText(inviteUrl()); toast('Link copied ✓'); } catch { window.HMCopy('Copy this link:', inviteUrl()); }
   }
   async function shareInvite() {
     if (navigator.share) { try { await navigator.share({ title: 'Hoomie', text: `Watch with me 🍿 "${S.meta?.name || 'Hoomie'}"`, url: inviteUrl() }); } catch {} }
@@ -1126,6 +1131,21 @@
 
   /* ---------------- chat & reactions ---------------- */
   let unread = 0;
+  // Turns http(s) links in chat text into safe clickable links (text nodes only, never HTML)
+  function linkify(text) {
+    const out = [];
+    const t = String(text || '');
+    const re = /https?:\/\/[^\s<>"']+/g;
+    let last = 0, mm;
+    while ((mm = re.exec(t))) {
+      if (mm.index > last) out.push(t.slice(last, mm.index));
+      const url = mm[0].replace(/[.,!?)]+$/, '');
+      out.push(h('a', { href: url, target: '_blank', rel: 'noopener noreferrer nofollow', class: 'chatlink' }, url));
+      last = mm.index + url.length;
+    }
+    if (last < t.length) out.push(t.slice(last));
+    return out.length ? out : [t];
+  }
   function addChat(m, initial) {
     (S.chatLog ||= []).push(m); if (S.chatLog.length > 20) S.chatLog.shift(); if (pipOn) setTimeout(renderPip, 0);
     const list = $('#chatList');
@@ -1138,7 +1158,7 @@
           h('div', { class: 'av', style: `background:${avatarBg(m.name || '?')}` }, ((m.name || '?').trim()[0] || '?').toUpperCase()),
           h('div', { class: 'mb' },
             h('div', { class: 'mh' }, h('b', {}, mine ? 'You' : m.name), h('span', { class: 'ts' }, time)),
-            m.voice ? voiceBubble(m) : h('div', { class: 'bubble' }, m.text))));
+            m.voice ? voiceBubble(m) : h('div', { class: 'bubble' }, ...linkify(m.text)))));
     if (!initial && !m.system) stageChat(m.name + ': ' + (m.voice ? '🎤 voice note' : m.text));
     while (list.children.length > 200) list.firstChild.remove();
     if (near || m.from === S.me || initial) list.scrollTop = list.scrollHeight;
@@ -1279,7 +1299,7 @@
     if (!window.HW) return;
     const me = window.HW.me || (await window.HW.ensure());
     if (me.tokens < cost) return window.HW.openWallet(`Extending needs ${cost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`);
-    if (!confirm(`Add ${hrs} more hours to this room for ${cost} tokens? You have ${me.tokens}.`)) return;
+    if (!(await window.HMConfirm(`Add ${hrs} more hours to this room for ${cost} tokens? You have ${me.tokens}.`, 'Extend'))) return;
     const r = await window.HW.api(`/api/rooms/${roomId}/extend`);
     if (r.error) { if (r.status === 402) window.HW.openWallet(r.error); else toast(r.error, 'err'); return; }
     toast(`Room extended by ${hrs} hours ✓ (${r.tokens} tokens left)`);
@@ -1308,7 +1328,7 @@
     const tick = () => {
       const left = Math.ceil((at - serverNow()) / 1000);
       if (left <= 0) { el.textContent = 'PLAY ▶'; navigator.vibrate?.(200); setTimeout(() => el.classList.add('hidden'), 900); return; }
-      el.innerHTML = `<small>${by ? by + ' started the countdown' : 'Get ready'}</small><b>${left}</b><small>Press play in your app at zero</small>`;
+      el.replaceChildren(h('small', {}, by ? by + ' started the countdown' : 'Get ready'), h('b', {}, String(left)), h('small', {}, 'Press play in your app at zero'));
       setTimeout(tick, 100);
     };
     tick();
@@ -1703,7 +1723,7 @@
     $('#brForm').onsubmit = (e) => { e.preventDefault(); const v = $('#brUrl').value; if (vbOn() && !brOwnMode) vbStart(v.trim()); else brOpen(brToUrl(v)); };
     $$('#browserSheet .brchips button').forEach((b) => (b.onclick = () => (vbOn() && !brOwnMode ? vbStart(b.dataset.u) : brOpen(b.dataset.u))));
     $('#brOwn').onclick = () => { brOwnMode = true; $('#brOwn').classList.add('hidden'); $('#brHintVb').classList.add('hidden'); $('#brHint').classList.remove('hidden'); };
-    $('#vbClose').onclick = () => { if (confirm('Close the shared browser for everyone?')) socket.emit('vb:stop'); };
+    $('#vbClose').onclick = async () => { if (await window.HMConfirm('Close the shared browser for everyone?', 'Close', { danger: true })) socket.emit('vb:stop'); };
     $('#vbFull').onclick = () => { const w = $('#vbWrap'); if (document.fullscreenElement) document.exitFullscreen(); else (w.requestFullscreen || w.webkitRequestFullscreen)?.call(w); };
     $('#brShare').onclick = async () => {
       $('#browserSheet').classList.add('hidden');
@@ -1756,7 +1776,7 @@
     };
     $('#pickStreamFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; closeSheet(); if (f) startFileStream(f); };
 
-    $('#reactPicker').replaceChildren(...REACTS.map((em) => h('button', { title: 'React', onclick: () => { if (S.meta && !S.meta.reactions) return toast('The host turned reactions off'); socket.emit('react', em); } }, em)));
+    $('#reactPicker').replaceChildren(...REACTS.map((em) => h('button', { title: 'React ' + em, 'aria-label': 'React ' + em, onclick: () => { if (S.meta && !S.meta.reactions) return toast('The host turned reactions off'); socket.emit('react', em); } }, em)));
     $('#reactList').replaceChildren(h('div', { class: 'empty' }, 'No reactions yet – tap an emoji above ❤️'));
 
     $$('.tabs button').forEach((b) => (b.onclick = () => {
@@ -1777,7 +1797,7 @@
     // Slow internet and no choice made yet: switch on Low data automatically (smaller videos sent to you, smoother calls)
     try {
       const c = navigator.connection;
-      if (localStorage.getItem('hoomie.lowData') == null && c && (c.saveData || /2g|3g/.test(c.effectiveType || '') || (c.downlink && c.downlink < 1.5))) {
+      if (localStorage.getItem('hoomie.lowData') == null && c && (c.saveData || /(^|-)2g|^3g/.test(c.effectiveType || ''))) {
         S.lowData = true; setTimeout(() => toast('Slow internet – Low data mode is on for smoother calls (Settings to change)'), 2500);
       }
     } catch {}
@@ -1805,6 +1825,7 @@
     $('#joinModal').classList.add('hidden');
     try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
     try { const r = await fetch('/api/config'); S.config = await r.json(); } catch {}
+    if (!S.config.search && $('#urlInput')) $('#urlInput').placeholder = 'Paste a YouTube link';
     connect();
   }
 
@@ -1819,11 +1840,16 @@
   wire();
   renderActions();
   $('#joinRoomName').textContent = 'Room: ' + roomId;
-  fetch('/api/rooms/' + roomId).then((r) => r.json()).then((j) => {
+  fetch('/api/rooms/' + roomId + (roomKey ? '?k=' + encodeURIComponent(roomKey) : '')).then((r) => r.json()).then((j) => {
     if (j.exists) { $('#joinTitle').textContent = j.name; $('#joinRoomName').textContent = `👤 ${j.users} joined` + (j.private ? ' · 🔒 Private' : ''); $('#roomName').textContent = j.name; }
   }).catch(() => {});
   if ('serviceWorker' in navigator && !isNativeApp()) navigator.serviceWorker.register('/sw.js').catch(() => {});
   $('#nameInput').value = load('name', '');
   $('#nameInput').focus();
   $('#joinForm').onsubmit = start;
+  // Returning to a room you were already in (page reload, or the host after "Enter room"): join straight away
+  try {
+    const known = load('name', '') && (load('recent', []) || []).some((r) => r && r.id === roomId);
+    if (known) start({ preventDefault() {} });
+  } catch {}
 })();
