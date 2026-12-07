@@ -236,7 +236,9 @@ module.exports = function setupSocial({ app, io, wallet, needAcct, wrap, cleanNa
     if (!ans) return res.status(400).json({ error: 'Write an answer first' });
     const yest = new Date(Date.parse(d) - 86400000).toISOString().slice(0, 10);
     const streak = a.dq?.d === d ? a.dqStreak || 1 : a.dq?.d === yest ? (a.dqStreak || 0) + 1 : 1;
-    await wallet.setFields(a._id, { dq: { d, a: ans }, dqStreak: streak });
+    const log = (a.dqLog || []).filter((x) => x.d !== d);
+    log.push({ d, q: dailyQ(d), a: ans });
+    await wallet.setFields(a._id, { dq: { d, a: ans }, dqStreak: streak, dqLog: log.slice(-365) });
     if (a.partner) {
       const p = await wallet.get(a.partner);
       if (p && p.partner === a._id) notify(p._id, 'dq', a, {}, { title: 'Daily question ❤️', body: p.dq?.d === d ? `${who(a).name} answered – see both answers now` : `${who(a).name} answered today’s question. Your turn!`, url: '/?tab=dq' });

@@ -345,7 +345,31 @@ const DECKS = {
     'Send me a song that describes us', 'Wear something funny on your head for the next round', 'Say three nice things about everyone here', 'Show your silliest walk',
   ],
 };
-const TALK_MODES = ['wyr', 'likely', 'quiz', 'daily', 'truth'];
+
+// Premium question packs (free-text answers, revealed together)
+DECKS.deep = [
+  'What is a fear you have never told anyone?', 'What does love mean to you, in one sentence?', 'When did you feel most proud of yourself?',
+  'What is one thing you would change about your past?', 'What do you need more of from me?', 'What is a dream you have given up on?',
+  'What makes you feel safe?', 'Which moment changed how you see life?', 'What is something you are still healing from?',
+  'How do you want to be remembered?', 'What does a perfect ordinary day look like for you?', 'What is a belief you changed as you grew up?',
+  'When do you feel most like yourself?', 'What are you most grateful for this year?', 'What is the kindest thing someone did for you?',
+  'What would you tell your 15-year-old self?', 'What scares you about the future?', 'What is one promise you want us to keep?',
+];
+DECKS.ld = [
+  'What is the first thing you will do when we meet?', 'Which time of day do you miss me most?', 'What should our next video-call date be?',
+  'Which song should we both listen to tonight?', 'What small gift would make your day?', 'Where should we meet for our next trip?',
+  'What is one ritual we should start for every call?', 'What do you do when you miss me?', 'How many days until we meet? Make a plan!',
+  'What should we cook together on our next call?', 'Which photo of us is your favourite?', 'What is your favourite memory from our last meet?',
+  'What would you show me in your city first?', 'What do you want to tell me before you sleep tonight?', 'What makes the distance feel smaller?',
+];
+DECKS.flirty = [
+  'What was your first impression of me?', 'Which of my outfits is your favourite?', 'What is my cutest habit?', 'Describe me in three emojis.',
+  'What compliment of mine do you remember most?', 'If we had a date tonight, where would we go?', 'What song makes you think of me?',
+  'What is the most romantic thing you want to do with me?', 'Which nickname suits me best?', 'What do you love about my voice?',
+  'When did you realise you liked me?', 'What is our perfect date in the rain?', 'Rate our last call out of 10 – and why?',
+];
+const PREMIUM_TALK = ['deep', 'ld', 'flirty'];
+const TALK_MODES = ['wyr', 'likely', 'quiz', 'daily', 'truth', 'deep', 'ld', 'flirty'];
 const talk = {
   title: 'Couple Corner',
   create: (room, uid, opts = {}) => ({ ...baseGame('talk', 2, 12), mode: TALK_MODES.includes(opts.mode) ? opts.mode : 'wyr', card: null, td: null, answers: {}, revealed: false, subject: 0, scores: {}, deck: [], stats: { rounds: 0, same: 0 } }),
@@ -393,7 +417,7 @@ const talk = {
     else if (g.mode === 'wyr') card = { q: 'Would you rather…', options: DECKS.wyr[g.card] };
     else if (g.mode === 'quiz') card = { q: DECKS.quiz[g.card][0], options: DECKS.quiz[g.card][1] };
     else if (g.mode === 'likely') card = { q: DECKS.likely[g.card], people: true };
-    else card = { q: DECKS.daily[g.card] };
+    else card = { q: (DECKS[g.mode] || DECKS.daily)[g.card], premium: PREMIUM_TALK.includes(g.mode) };
     const pct = g.stats.rounds ? Math.round((g.stats.same / g.stats.rounds) * 100) : null;
     return {
       mode: g.mode, card, revealed: g.revealed, subject: g.players[g.subject], scores: g.scores, meter: { rounds: g.stats.rounds, same: g.stats.same, pct },
@@ -743,4 +767,4 @@ const predict = {
 };
 
 const GAMES = { tictactoe, connect4, chess, ludo, draw, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict };
-module.exports = { GAMES, lobbyJoin, lobbyLeave };
+module.exports = { GAMES, lobbyJoin, lobbyLeave, PREMIUM_TALK };

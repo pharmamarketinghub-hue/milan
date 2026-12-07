@@ -10,11 +10,13 @@ const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
-const { GAMES, lobbyJoin, lobbyLeave } = require('./games');
+const { GAMES, lobbyJoin, lobbyLeave, PREMIUM_TALK } = require('./games');
 const wallet = require('./wallet');
 
 const PORT = process.env.PORT || 3000;
 const MAX_USERS = Number(process.env.MAX_USERS) || 12;
+const PREMIUM_USERS = 25, PREMIUM_HOURS = 24;
+const ROOM_THEMES = ['classic', 'diwali', 'holi', 'valentine', 'night'];
 const ROOM_RE = /^[a-z0-9-]{3,32}$/;
 
 const app = express();
@@ -248,6 +250,7 @@ app.post('/api/prefs', needAcct(async (req, res, a) => {
   await wallet.setPrefs(a._id, { meet });
   res.json({ ok: true, meet });
 }));
+const premium = require('./premium')({ app, wallet, needAcct });
 const social = require('./social')({ app, io, wallet, needAcct, wrap, cleanName: (n) => cleanName(n) });
 // Profile shown in rooms (name, emoji avatar, colour, short bio) – follows the account to every device
 const AV_COLORS = ['#e50914', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b', '#f5f5f4'];
@@ -269,7 +272,7 @@ app.post('/api/account/delete', needAcct(async (req, res, a) => {
   await wallet.removeAcct(a._id);
   res.json({ ok: true });
 }));
-app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json(wallet.publicAcct(a)); }));
+app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json({ ...wallet.publicAcct(a), premium: await premium.status(a) }); }));
 app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.adStart(a))));
 app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
 app.get('/api/ads-config', (req, res) => res.json({
@@ -283,20 +286,23 @@ app.get('/api/ads-config', (req, res) => res.json({
 app.post('/api/rooms/:id/extend', needAcct(async (req, res, a) => {
   const r = await getRoom(String(req.params.id).toLowerCase());
   if (!r) return res.status(404).json({ error: 'This room has ended' });
-  const pay = await wallet.spend(a, wallet.ROOM_COST);
+  const prem = await premium.isPremium(a);
+  const pay = prem ? { ok: true, tokens: a.tokens } : await wallet.spend(a, wallet.ROOM_COST);
   if (pay.error) return res.status(402).json(pay);
-  r.expiresAt = Math.max(r.expiresAt || Date.now(), Date.now()) + wallet.ROOM_HOURS * 3600000;
+  const hrs = prem ? PREMIUM_HOURS : wallet.ROOM_HOURS;
+  r.expiresAt = Math.max(r.expiresAt || Date.now(), Date.now()) + hrs * 3600000;
   r.warned = false;
   await wallet.saveRoom(roomRecord(r)).catch(() => {});
   io.to(r.id).emit('meta', roomMeta(r));
-  sys(r, `Room extended by ${wallet.ROOM_HOURS} hours ⏳`);
+  sys(r, `Room extended by ${hrs} hours ⏳${prem ? ' (Premium)' : ''}`);
   res.json({ ...pay, expiresAt: r.expiresAt });
 }));
 
 // Create a named room with settings (from the "Create Room" screen) – costs tokens
 app.post('/api/rooms', needAcct(async (req, res, acct) => {
   const b = req.body || {};
-  const pay = await wallet.spend(acct, wallet.ROOM_COST);
+  const prem = await premium.isPremium(acct);
+  const pay = prem ? { ok: true, tokens: acct.tokens } : await wallet.spend(acct, wallet.ROOM_COST);
   if (pay.error) return res.status(402).json(pay);
   const id = newRoomId();
   const room = makeRoom(id);
@@ -315,8 +321,11 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
     const it = await normalizeItem(b.item);
     if (it && it.kind !== 'file') { setMedia(room, it); room.media.playing = false; }
   }
-  room.expiresAt = Date.now() + wallet.ROOM_HOURS * 3600000;
+  room.expiresAt = Date.now() + (prem ? PREMIUM_HOURS : wallet.ROOM_HOURS) * 3600000;
   room.owner = acct._id;
+  room.prem = prem;
+  room.max = prem ? PREMIUM_USERS : MAX_USERS;
+  if (prem && ROOM_THEMES.includes(b.theme)) room.theme = b.theme;
   rooms.set(id, room);
   await wallet.saveRoom(roomRecord(room)).catch(() => {});
   res.json({ id, key: room.key, name: room.name, expiresAt: room.expiresAt, tokens: pay.tokens });
@@ -337,9 +346,9 @@ app.get('/api/live', (req, res) => {
       if (r.live) what = r.live.kind === 'file' ? 'Streaming a movie' : 'Sharing screen';
       else if (r.game) what = 'Playing ' + (r.game.title || 'a game');
       else if (m.kind && m.kind !== 'none') what = (m.playing ? '▶ ' : '⏸ ') + (m.title || 'Watching');
-      return { id: r.id, name: r.name, cat: r.cat || 'hangout', desc: r.desc || '', users: r.users.size, max: MAX_USERS, what: String(what).slice(0, 90), thumb: m.kind === 'youtube' ? m.thumb || null : null, kind: r.live ? 'screen' : r.game ? 'game' : m.kind || 'none', host: host ? host.name : '', av: host ? host.av || null : null, since: r.listedAt || now };
+      return { id: r.id, name: r.name, cat: r.cat || 'hangout', desc: r.desc || '', users: r.users.size, max: r.max || MAX_USERS, featured: !!r.prem, what: String(what).slice(0, 90), thumb: m.kind === 'youtube' ? m.thumb || null : null, kind: r.live ? 'screen' : r.game ? 'game' : m.kind || 'none', host: host ? host.name : '', av: host ? host.av || null : null, since: r.listedAt || now };
     })
-    .sort((a, b) => b.users - a.users || b.since - a.since)
+    .sort((a, b) => (b.featured - a.featured) || b.users - a.users || b.since - a.since)
     .slice(0, 40);
   res.json({ rooms: list });
 });
@@ -464,7 +473,7 @@ const vbPublic = (room) => (room.vb ? { embedUrl: room.vb.embed_url, by: room.vb
 
 /* ---------------- Rooms ---------------- */
 const rooms = new Map();
-const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner, listed: !!r.listed, cat: r.cat || 'hangout', desc: r.desc || '' });
+const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner, listed: !!r.listed, cat: r.cat || 'hangout', desc: r.desc || '', prem: !!r.prem, max: r.max || MAX_USERS, theme: r.theme || 'classic' });
 // Find a live room, or bring a paid one back after a server restart
 async function getRoom(id) {
   const live = rooms.get(id);
@@ -474,7 +483,7 @@ async function getRoom(id) {
   if (!m) return null;
   if (rooms.has(id)) return rooms.get(id);
   const r = makeRoom(id);
-  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner, listed: !!m.listed && !m.private, listedAt: m.listed ? Date.now() : null, cat: m.cat || 'hangout', desc: m.desc || '' });
+  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner, listed: !!m.listed && !m.private, listedAt: m.listed ? Date.now() : null, cat: m.cat || 'hangout', desc: m.desc || '', prem: !!m.prem, max: m.max || MAX_USERS, theme: m.theme || 'classic' });
   rooms.set(id, r);
   return r;
 }
@@ -624,7 +633,7 @@ async function normalizeItem(item) {
   return null;
 }
 
-const roomMeta = (r) => ({ name: r.name, desc: r.desc || '', cat: r.cat || 'hangout', private: r.private, listed: !!r.listed, hidden: (r.reports?.size || 0) >= REPORT_LIMIT, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS });
+const roomMeta = (r) => ({ name: r.name, desc: r.desc || '', prem: !!r.prem, max: r.max || MAX_USERS, theme: r.theme || 'classic', cat: r.cat || 'hangout', private: r.private, listed: !!r.listed, hidden: (r.reports?.size || 0) >= REPORT_LIMIT, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS });
 
 /* ---------- games ---------- */
 function gameView(room, uid) {
@@ -664,11 +673,12 @@ function autoResume(room) {
 }
 
 function publicUser(u) {
-  return { id: u.id, name: u.name, uname: u.uname || '', mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData, av: u.av || null, hand: !!u.hand, speak: !!u.speak };
+  return { id: u.id, name: u.name, uname: u.uname || '', mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData, av: u.av || null, hand: !!u.hand, speak: !!u.speak, prem: !!u.prem };
 }
 
 /* ---------------- Sockets ---------------- */
 io.on('connection', (socket) => {
+  const premiumSocket = async () => { if (!socket.data.acct) return false; const a = await wallet.get(socket.data.acct).catch(() => null); return premium.isPremium(a).catch(() => false); };
   socket.on('hello', async (creds, cb) => {
     if (typeof cb !== 'function') cb = () => {};
     const a = await social.hello(socket, creds || {}).catch(() => null);
@@ -698,7 +708,7 @@ io.on('connection', (socket) => {
     if (!r) return cb({ error: 'This room has ended or does not exist. Create a new room from the home screen.', ended: true });
     if (room) return cb({ error: 'Already joined' });
     if (r.private && key !== r.key) return cb({ error: 'This is a private room – you can only join with the invite link.' });
-    if (r.users.size >= MAX_USERS) return cb({ error: `Room is full (max ${MAX_USERS} people)` });
+    if (r.users.size >= (r.max || MAX_USERS)) return cb({ error: `Room is full (max ${r.max || MAX_USERS} people)` });
     const did = String(uid || '').slice(0, 40);
     if (did && r.banned && r.banned.has(did)) return cb({ error: 'The host removed you from this room.' });
     rooms.set(roomId, r);
@@ -712,6 +722,7 @@ io.on('connection', (socket) => {
       const acc = await wallet.get(socket.data.acct).catch(() => null);
       if (acc?.uname) user.uname = acc.uname;
       user.acct = socket.data.acct;
+      user.prem = await premium.isPremium(acc).catch(() => false);
     }
     room.users.set(socket.id, user);
     if (!room.hostId || !room.users.has(room.hostId)) room.hostId = socket.id;
@@ -767,6 +778,11 @@ io.on('connection', (socket) => {
     if (!it || !room) return;
     setMedia(room, it);
     emitMedia(room, me()?.name, 'load');
+    // watch history (shown to Premium members): what you watched, with whom, in which room
+    if (it.kind !== 'none' && it.title) {
+      const names = [...room.users.values()].map((u) => u.name);
+      for (const u of room.users.values()) if (u.acct) premium.addHistory(u.acct, { title: String(it.title).slice(0, 120), kind: it.kind, thumb: it.thumb || null, room: room.name, with: names.filter((n) => n !== u.name).slice(0, 4) }).catch(() => {});
+    }
   });
 
   socket.on('media:ctl', ({ action, position, rate } = {}) => {
@@ -928,6 +944,13 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('host', { hostId: room.hostId, hostOnly: room.hostOnly });
   });
 
+  socket.on('room:theme', async ({ theme } = {}) => {
+    if (!room || socket.id !== room.hostId || !ROOM_THEMES.includes(theme)) return;
+    if (!(await premiumSocket())) return socket.emit('toast', '👑 Room themes are part of Hoomie Premium');
+    room.theme = theme;
+    io.to(room.id).emit('meta', roomMeta(room));
+    wallet.saveRoom(roomRecord(room)).catch(() => {});
+  });
   socket.on('room:settings', (s = {}) => {
     if (!room || socket.id !== room.hostId) return;
     if (typeof s.name === 'string' && s.name.trim()) room.name = s.name.replace(/[<>"'`&\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || room.name;
@@ -941,8 +964,9 @@ io.on('connection', (socket) => {
 
   /* ----- games ----- */
   const nameOf = (id) => room?.users.get(id)?.name || 'Koi';
-  socket.on('game:new', ({ type, mode } = {}) => {
+  socket.on('game:new', async ({ type, mode } = {}) => {
     if (!room || !GAMES[type] || limited(6, 4000)) return;
+    if (type === 'talk' && PREMIUM_TALK.includes(mode) && !(await premiumSocket())) return socket.emit('toast', '👑 This question pack is part of Hoomie Premium');
     if (room.game && room.game.phase === 'play' && room.game.players.length) {
       if (socket.id !== room.hostId && socket.id !== room.game.host) return socket.emit('toast', 'A game is already running');
     }
@@ -980,9 +1004,10 @@ io.on('connection', (socket) => {
     GAMES[g.type].start(g, room, () => sendGame(room));
     sendGame(room);
   });
-  socket.on('game:act', (a = {}) => {
+  socket.on('game:act', async (a = {}) => {
     const g = room?.game;
     if (!g || limited(40, 3000)) return;
+    if (g.type === 'talk' && a.type === 'mode' && PREMIUM_TALK.includes(a.mode) && !(await premiumSocket())) return socket.emit('toast', '👑 This question pack is part of Hoomie Premium');
     const err = GAMES[g.type].act(g, socket.id, a, () => sendGame(room), nameOf);
     if (err) socket.emit('toast', err);
     sendGame(room);
