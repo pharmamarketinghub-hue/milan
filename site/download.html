@@ -26,6 +26,7 @@
     <div class="dl-card">
       <img class="appico" src="/icons/icon-192.png" alt="Hoomie app icon">
       <h1>Hoomie for Android</h1>
+      <p class="note" style="margin:-4px 0 12px">Watch together in sync · video call · share your phone screen with sound · Ludo, Chess &amp; couple games</p>
       <div class="meta"><span>Free</span><span>Android 8+</span><span>Under 15 MB</span><span>Latest version</span></div>
 
       <div class="adslot" id="ad1">
@@ -33,7 +34,7 @@
       </div>
 
       <div class="countdown" id="cd">
-        <div class="ring"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" id="ringFg" cx="32" cy="32" r="28" stroke-dasharray="175.9" stroke-dashoffset="0"/></svg><b id="cdNum">10</b></div>
+        <div class="ring"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" id="ringFg" cx="32" cy="32" r="28" stroke-dasharray="175.9" stroke-dashoffset="0"/></svg><b id="cdNum">5</b></div>
         <div style="text-align:left"><b>Preparing your download…</b><div class="note">Your download link will be ready in a few seconds.</div></div>
       </div>
       <button class="btn red big" id="dlBtn" disabled><svg><use href="#android"/></svg>Download APK</button>
@@ -49,7 +50,8 @@
           <li>Tap <b>Download APK</b> above and open the file when it finishes.</li>
           <li>If Android asks, allow your browser to <b>install unknown apps</b> (only needed the first time).</li>
           <li>Tap <b>Install</b>, then open Hoomie and enter your name – that's it.</li>
-          <li>Updating? Just install the new version over the old one. Your tokens stay.</li>
+          <li>Updating? Install the new version over the old one.</li>
+          <li><b>“App not installed”?</b> This update is signed with a new, safer key. Open the old Hoomie, sign in with Google (your tokens are saved), uninstall it, then install this one and sign in again.</li>
         </ol>
         <p class="note">On iPhone or a computer? <a href="{{APP}}">Use Hoomie in your browser</a> – no install needed.</p>
       </div>
@@ -75,7 +77,7 @@
   });
   if (!client) document.querySelectorAll('.adslot').forEach(function (s) { s.insertAdjacentHTML('beforeend', '<span>Ad space</span>'); });
 
-  var total = 10, left = total, num = document.getElementById('cdNum'), fg = document.getElementById('ringFg'), btn = document.getElementById('dlBtn');
+  var total = 5, left = total, num = document.getElementById('cdNum'), fg = document.getElementById('ringFg'), btn = document.getElementById('dlBtn');
   var t = setInterval(function () {
     left--;
     num.textContent = Math.max(0, left);
