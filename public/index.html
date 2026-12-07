@@ -31,11 +31,18 @@
 <section class="screen onboard hidden" id="sOnboard">
   <div class="slides" id="slides">
     <div class="slide">
-      <div class="art art-people">
-        <div class="pcard p1"><div class="face" style="--h:350">A</div><span class="playdot">▶</span></div>
-        <div class="pcard p2"><div class="face" style="--h:20">R</div></div>
-        <span class="heart h1">❤</span><span class="heart h2">❤</span>
-      </div>
+      <div class="art art-sync"><svg class="h3art big" viewBox="0 0 240 150" aria-hidden="true">
+      <defs><linearGradient id="h3g2" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".5" stop-color="#ff5466" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".0"/></linearGradient></defs>
+      <rect x="18" y="22" width="78" height="106" rx="14" fill="#16161a" stroke="rgba(255,255,255,.14)"/>
+      <rect x="144" y="22" width="78" height="106" rx="14" fill="#16161a" stroke="rgba(255,255,255,.14)"/>
+      <rect x="26" y="34" width="62" height="40" rx="7" fill="#232329"/><rect x="152" y="34" width="62" height="40" rx="7" fill="#232329"/>
+      <path d="M52 47 l12 7 -12 7z" fill="#f4f2ef"/><path d="M178 47 l12 7 -12 7z" fill="#f4f2ef"/>
+      <rect x="26" y="82" width="62" height="3" rx="1.5" fill="#2e2e35"/><rect x="26" y="82" width="38" height="3" rx="1.5" fill="#ff5466"/>
+      <rect x="152" y="82" width="62" height="3" rx="1.5" fill="#2e2e35"/><rect x="152" y="82" width="38" height="3" rx="1.5" fill="#ff5466"/>
+      <circle cx="40" cy="106" r="9" fill="#2a2a31"/><circle cx="200" cy="106" r="9" fill="#2a2a31"/>
+      <path d="M96 75 C 112 55, 128 95, 144 75" fill="none" stroke="url(#h3g2)" stroke-width="2" stroke-dasharray="3 5" class="h3wave"/>
+      <path d="M120 70 c-3-4-9-2-9 3 0 4 9 9 9 9s9-5 9-9c0-5-6-7-9-3z" fill="#ff5466"/>
+    </svg></div>
       <h2>Watch Movies<br>Together</h2>
       <p>Create a room, invite your person and watch in sync – no matter the distance.</p>
     </div>
@@ -59,7 +66,18 @@
 <!-- 3. Get started -->
 <section class="screen started hidden" id="sStart">
   <div class="started-in">
-    <div class="start-art"><img src="/art/hero.webp?v=1" alt="" decoding="async"></div>
+    <div class="start-art sync"><svg class="h3art" viewBox="0 0 240 150" aria-hidden="true">
+      <defs><linearGradient id="h3g3" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".5" stop-color="#ff5466" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".0"/></linearGradient></defs>
+      <rect x="18" y="22" width="78" height="106" rx="14" fill="#16161a" stroke="rgba(255,255,255,.14)"/>
+      <rect x="144" y="22" width="78" height="106" rx="14" fill="#16161a" stroke="rgba(255,255,255,.14)"/>
+      <rect x="26" y="34" width="62" height="40" rx="7" fill="#232329"/><rect x="152" y="34" width="62" height="40" rx="7" fill="#232329"/>
+      <path d="M52 47 l12 7 -12 7z" fill="#f4f2ef"/><path d="M178 47 l12 7 -12 7z" fill="#f4f2ef"/>
+      <rect x="26" y="82" width="62" height="3" rx="1.5" fill="#2e2e35"/><rect x="26" y="82" width="38" height="3" rx="1.5" fill="#ff5466"/>
+      <rect x="152" y="82" width="62" height="3" rx="1.5" fill="#2e2e35"/><rect x="152" y="82" width="38" height="3" rx="1.5" fill="#ff5466"/>
+      <circle cx="40" cy="106" r="9" fill="#2a2a31"/><circle cx="200" cy="106" r="9" fill="#2a2a31"/>
+      <path d="M96 75 C 112 55, 128 95, 144 75" fill="none" stroke="url(#h3g3)" stroke-width="2" stroke-dasharray="3 5" class="h3wave"/>
+      <path d="M120 70 c-3-4-9-2-9 3 0 4 9 9 9 9s9-5 9-9c0-5-6-7-9-3z" fill="#ff5466"/>
+    </svg></div>
     <div class="start-brand"><img src="/icons/mark.png" alt="" class="mark-md"><div class="wordmark sm">Hoomie</div></div>
     <h2>Welcome 👋</h2>
     <p class="muted">Watch, call and play together. No password needed.</p>
@@ -78,38 +96,51 @@
   <header class="apphead">
     <div class="brandrow"><img src="/icons/mark.png" alt=""><b>Hoomie</b></div>
     <span id="tokSlot"></span>
-    <button class="icon-btn hbtn" id="friendsBtn" title="Friends" aria-label="Friends"><img src="/art/friends.webp?v=2" alt="" class="hico"><i class="hbadge hidden" id="frBadge"></i></button>
-    <button class="icon-btn hbtn" id="bellBtn" title="Notifications" aria-label="Notifications"><img src="/art/bell.webp?v=2" alt="" class="hico"><i class="hbadge hidden" id="bellBadge"></i></button>
+    <button class="icon-btn hbtn" id="friendsBtn" title="Friends" aria-label="Friends"><svg class="ic"><use href="/icons.svg#i-users"/></svg><i class="hbadge hidden" id="frBadge"></i></button>
+    <button class="icon-btn hbtn" id="bellBtn" title="Notifications" aria-label="Notifications"><svg class="ic"><use href="/icons.svg#i-bell-ring"/></svg><i class="hbadge hidden" id="bellBadge"></i></button>
     <button class="avatar-btn" id="meBtn" title="Profile &amp; settings"></button>
   </header>
-  <div class="chips">
-    <button class="chip on" data-go="create" data-type="youtube">For You</button>
-    <button class="chip livechip" id="chipLive" type="button">🔴 Live</button>
-    <button class="chip" data-go="create" data-type="file">Movies</button>
-    <button class="chip" data-go="create" data-type="youtube">Music</button>
-    <button class="chip" data-go="create" data-type="screen">Screen</button>
-    <button class="chip" data-go="create" data-type="browser">Browser</button>
-  </div>
-  <div class="hero">
-    <div class="hero-art"><img src="/art/hero.webp?v=1" alt="" fetchpriority="high" decoding="async" width="960" height="540"></div>
+
+  <div class="hero hero3">
+    <svg class="h3art" viewBox="0 0 240 150" aria-hidden="true">
+      <defs><linearGradient id="h3g" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".5" stop-color="#ff5466" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".0"/></linearGradient></defs>
+      <rect x="18" y="22" width="78" height="106" rx="14" fill="#16161a" stroke="rgba(255,255,255,.14)"/>
+      <rect x="144" y="22" width="78" height="106" rx="14" fill="#16161a" stroke="rgba(255,255,255,.14)"/>
+      <rect x="26" y="34" width="62" height="40" rx="7" fill="#232329"/><rect x="152" y="34" width="62" height="40" rx="7" fill="#232329"/>
+      <path d="M52 47 l12 7 -12 7z" fill="#f4f2ef"/><path d="M178 47 l12 7 -12 7z" fill="#f4f2ef"/>
+      <rect x="26" y="82" width="62" height="3" rx="1.5" fill="#2e2e35"/><rect x="26" y="82" width="38" height="3" rx="1.5" fill="#ff5466"/>
+      <rect x="152" y="82" width="62" height="3" rx="1.5" fill="#2e2e35"/><rect x="152" y="82" width="38" height="3" rx="1.5" fill="#ff5466"/>
+      <circle cx="40" cy="106" r="9" fill="#2a2a31"/><circle cx="200" cy="106" r="9" fill="#2a2a31"/>
+      <path d="M96 75 C 112 55, 128 95, 144 75" fill="none" stroke="url(#h3g)" stroke-width="2" stroke-dasharray="3 5" class="h3wave"/>
+      <path d="M120 70 c-3-4-9-2-9 3 0 4 9 9 9 9s9-5 9-9c0-5-6-7-9-3z" fill="#ff5466"/>
+    </svg>
     <div class="hero-txt">
-      <div class="kicker">TONIGHT</div>
-      <h2>Movie Night?</h2>
-      <p>Create a room, share the link – everyone in sync, to the second.</p>
+      <div class="kicker"><i class="kdot"></i>In sync, to the second</div>
+      <h2>Watch together,<br><span>miles apart.</span></h2>
+      <p>Movies, YouTube, screen share and games – with video call, perfectly in sync.</p>
       <div class="row">
-        <button class="primary" data-go="create" data-type="youtube"><i class="ic img i-people"></i> Watch Together</button>
-        <button class="ghost-btn" id="joinBtnHome">Join</button>
+        <button class="primary" data-go="create" data-type="youtube"><svg class="ic"><use href="/icons.svg#i-plus"/></svg> Start a room</button>
+        <button class="ghost-btn" id="joinBtnHome"><svg class="ic"><use href="/icons.svg#i-link"/></svg> Join</button>
       </div>
     </div>
   </div>
 
+  <div class="sect"><h3>Start with</h3></div>
+  <div class="quick q3">
+    <button class="qcard" data-go="create" data-type="youtube"><span class="qi"><svg class="ic"><use href="/icons.svg#i-tv"/></svg></span><b>YouTube &amp; music</b><small>Paste any link</small></button>
+    <button class="qcard" data-go="create" data-type="file"><span class="qi"><svg class="ic"><use href="/icons.svg#i-clapperboard"/></svg></span><b>Movie or show</b><small>Play your own file</small></button>
+    <button class="qcard" data-go="create" data-type="screen"><span class="qi"><svg class="ic"><use href="/icons.svg#i-cast"/></svg></span><b>Screen share</b><small>Any app or website</small></button>
+    <button class="qcard" data-go="create" data-type="games"><span class="qi"><svg class="ic"><use href="/icons.svg#i-gamepad-2"/></svg></span><b>Games</b><small>Ludo, chess and more</small></button>
+  </div>
+
   <div class="meet" id="meetCard">
+    <span class="mi"><svg class="ic"><use href="/icons.svg#i-calendar-clock"/></svg></span>
     <div class="meet-l">
       <small>NEXT MEET</small>
       <b id="meetCount">When do you meet next?</b>
       <span id="meetSub" class="muted small">Set a date – the countdown shows here</span>
     </div>
-    <label class="icon-btn" title="Set date"><svg class="ic "><use href="/icons.svg#i-calendar-clock"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
+    <label class="icon-btn" title="Set date"><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
   </div>
 
   <button class="prcard hidden" id="prCard" type="button" style="display:none"><span class="pc-crown">👑</span><span class="pc-txt"><b>Go Premium</b><small>Unlimited rooms, no ads, couple packs · ₹99/month</small></span><span class="pc-go">Try free</span></button>
@@ -119,15 +150,7 @@
   <div class="chips livecats" id="liveCats"></div>
   <div class="liverow" id="liveRow"><div class="empty-card">Loading live rooms…</div></div>
 
-  <div class="sect"><h3>Quick Start</h3></div>
-  <div class="quick">
-    <button class="qcard art" data-go="create" data-type="youtube"><img data-art="watch" alt=""><b>Watch Together</b><small>YouTube & music</small></button>
-    <button class="qcard art" data-go="create" data-type="file"><img data-art="movie" alt=""><b>Movie / Show</b><small>Your own file</small></button>
-    <button class="qcard art" data-go="create" data-type="screen"><img data-art="screen" alt=""><b>Screen Share</b><small>Any app or site</small></button>
-    <button class="qcard art" data-go="create" data-type="games"><img data-art="games" alt=""><b>Games</b><small>Ludo, Chess…</small></button>
-  </div>
-
-  <div class="sect"><h3>Play Together</h3></div>
+  <div class="sect"><h3>Play together</h3><button class="linkbtn" data-go="create" data-type="games" type="button">See all</button></div>
   <div class="gamerow">
     <button class="gtile" data-go="create" data-type="games"><img data-art="ludo" alt=""><b>Ludo</b></button>
     <button class="gtile" data-go="create" data-type="games"><img data-art="chess" alt=""><b>Chess</b></button>
@@ -144,19 +167,20 @@
     <button class="gtile" data-go="create" data-type="games"><img data-art="ttt" alt=""><b>Tic-Tac-Toe</b></button>
   </div>
 
-  <div class="sect"><h3>Long Distance Toolkit</h3></div>
-  <div class="feat">
-    <button type="button" data-tool="dq"><img data-art="dq" alt=""><b>Daily Question</b><small>One question a day – answers show when you both reply</small></button>
-    <button type="button" data-tool="touch"><img data-art="touch" alt=""><b>Touch Heart</b><small>Hold the heart together – both phones buzz</small></button>
-    <button type="button" data-tool="night"><img data-art="night" alt=""><b>Good Night</b><small>Send a sweet good night and sleep on call</small></button>
-    <button type="button" data-tool="sleep"><img data-art="sleep" alt=""><b>Sleep Together</b><small>Stay on call with calming sounds</small></button>
-    <button type="button" data-tool="nudge"><img data-art="nudge" alt=""><b>Miss You 💓</b><small>One tap – their phone buzzes</small></button>
-    <button type="button" data-tool="memory"><img data-art="memory" alt=""><b>Memories</b><small>Photo cards of your time together</small></button>
-    <button type="button" data-tool="schedule"><img data-art="schedule" alt=""><b>Movie Night Plan</b><small>Countdown + calendar</small></button>
-    <button type="button" data-tool="voice"><img data-art="voice" alt=""><b>Voice Notes</b><small>Talk instead of typing</small></button>
+
+  <div class="sect"><h3>For the two of you</h3></div>
+  <div class="feat f3">
+    <button type="button" data-tool="dq"><span class="ti"><svg class="ic"><use href="/icons.svg#i-message-circle"/></svg></span><b>Daily question</b></button>
+    <button type="button" data-tool="touch"><span class="ti"><svg class="ic"><use href="/icons.svg#i-heart"/></svg></span><b>Touch heart</b></button>
+    <button type="button" data-tool="night"><span class="ti"><svg class="ic"><use href="/icons.svg#i-moon"/></svg></span><b>Good night</b></button>
+    <button type="button" data-tool="sleep"><span class="ti"><svg class="ic"><use href="/icons.svg#i-waves"/></svg></span><b>Sleep together</b></button>
+    <button type="button" data-tool="nudge"><span class="ti"><svg class="ic"><use href="/icons.svg#i-bell-ring"/></svg></span><b>Miss you</b></button>
+    <button type="button" data-tool="memory"><span class="ti"><svg class="ic"><use href="/icons.svg#i-image"/></svg></span><b>Memories</b></button>
+    <button type="button" data-tool="schedule"><span class="ti"><svg class="ic"><use href="/icons.svg#i-timer"/></svg></span><b>Movie night plan</b></button>
+    <button type="button" data-tool="voice"><span class="ti"><svg class="ic"><use href="/icons.svg#i-mic"/></svg></span><b>Voice notes</b></button>
   </div>
 
-  <div class="sect"><h3>Continue Watching</h3></div>
+  <div class="sect"><h3>Continue watching</h3></div>
   <div class="recent" id="recent"></div>
 
   <a class="appcta" href="/app" id="appCta">
@@ -440,7 +464,7 @@
     const box = $('#recent');
     box.replaceChildren();
     if (!list.length) {
-      box.innerHTML = '<div class="empty-card">No rooms yet. Tap <b>Watch Together</b> to create your first room 🍿</div>';
+      box.innerHTML = '<div class="empty-card">No rooms yet. Tap <b>Start a room</b> to create your first one.</div>';
       return;
     }
     for (const r of list.slice(0, 8)) {
@@ -561,7 +585,7 @@
       const j = await fetch('/api/live', { cache: 'no-store' }).then((r) => r.json());
       const list = (j.rooms || []).filter((r) => liveCat === 'all' || r.cat === liveCat);
       if (!list.length && liveCat !== 'all') { row.innerHTML = '<div class="empty-card">No Live rooms in this category right now.</div>'; return; }
-      if (!list.length) { row.innerHTML = '<div class="empty-card">No one is live right now. Create a room and turn on <b>Go Live</b> to be the first 🔴</div>'; return; }
+      if (!list.length) { row.innerHTML = '<div class="empty-card">No one is live right now. Start a room and turn on <b>Go Live</b> to be the first.</div>'; return; }
       row.replaceChildren(...list.map((r) => {
         const a = document.createElement('button');
         a.type = 'button'; a.className = 'livecard';
@@ -588,7 +612,7 @@
   }
   $('#liveRefresh').onclick = loadLive;
   setInterval(() => { if (!document.hidden && !$('#sHome').classList.contains('hidden')) loadLive(); }, 30000);
-  $('#chipLive').onclick = () => { $('#liveRow').scrollIntoView({ behavior: 'smooth', block: 'center' }); loadLive(); };
+  if ($('#chipLive')) $('#chipLive').onclick = () => { $('#liveRow').scrollIntoView({ behavior: 'smooth', block: 'center' }); loadLive(); };
   $('#optLive').checked = !!L('goLive', false);
   const syncLiveFields = () => $('#liveFields').classList.toggle('hidden', !$('#optLive').checked || $('#optPrivate').checked);
   $('#optLive').addEventListener('change', syncLiveFields); $('#optPrivate').addEventListener('change', syncLiveFields); syncLiveFields();
