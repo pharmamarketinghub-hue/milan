@@ -1056,7 +1056,7 @@
       const ao = avOf(u);
       av.textContent = ao.ch;
       av.style.background = ao.bg;
-      el.querySelector('.tname').textContent = (id === S.hostId ? '👑 ' : '') + u.name + (me ? ' (You)' : '') + (u.mic ? ' 🎤' : ' 🔇');
+      el.querySelector('.tname').textContent = (id === S.hostId ? '👑 ' : '') + u.name + (u.prem ? ' ✦' : '') + (me ? ' (You)' : '') + (u.mic ? ' 🎤' : ' 🔇');
       watchLevel(id, stream, el);
     }
     $('#userCount').textContent = S.users.size;
@@ -1079,6 +1079,8 @@
     $('#setWait').checked = meta.waitAll !== false;
     renderSchedule();
     $('#setReact').checked = !!meta.reactions;
+    document.body.dataset.theme = meta.theme || 'classic';
+    if ($('#setTheme')) $('#setTheme').value = meta.theme || 'classic';
     $('#liveBadge')?.classList.toggle('hidden', !meta.listed);
     $('#btnReport')?.classList.toggle('hidden', !meta.listed || S.me === S.hostId);
     if ($('#setLive')) { $('#setLive').checked = !!meta.listed; $('#setLiveRow').classList.toggle('hidden', !!meta.private || !!meta.hidden); }
@@ -1107,7 +1109,7 @@
       h('div', { class: 'row' },
         h('div', { class: 'av', style: `background:${avOf(u).bg}` }, avOf(u).ch),
         h('div', { class: 'grow' },
-          h('div', { class: 't' }, u.id === S.me ? 'You' : u.name, u.uname ? h('small', { class: 'uname' }, ' @' + u.uname) : null, u.hand ? ' ✋' : ''),
+          h('div', { class: 't' }, u.id === S.me ? 'You' : u.name, u.prem ? h('span', { class: 'pbadge', title: 'Hoomie Premium' }, '👑') : null, u.uname ? h('small', { class: 'uname' }, ' @' + u.uname) : null, u.hand ? ' ✋' : ''),
           h('div', { class: 'c' }, [u.id === S.hostId ? 'Host' : 'Joined', u.mic ? '🎤' : null, u.cam ? '📷' : null, u.lowData ? '🐢' : null].filter(Boolean).join(' · '))),
         u.id === S.hostId ? h('span', { class: 'crown' }, '👑') : null,
         S.meta?.listed && S.me === S.hostId && u.id !== S.me && (u.hand || u.speak)
@@ -1733,6 +1735,7 @@
     $('#typeYt').onclick = () => $('#urlInput').focus();
     $('#setChat').onchange = (e) => socket.emit('room:settings', { chat: e.target.checked });
     $('#setLive').onchange = (e) => socket.emit('host:live', { on: e.target.checked });
+    $('#setTheme')?.addEventListener('change', (e) => socket.emit('room:theme', { theme: e.target.value }));
     $('#btnReport').onclick = reportRoom;
     const tb = $('#btnTouch');
     if (tb) {
