@@ -15,7 +15,11 @@ const payOn = () => !!(KEY_ID() && KEY_SECRET());
 module.exports = function setupPremium({ app, wallet, needAcct }) {
   const own = (a) => (a?.premiumUntil || 0) > Date.now();
   // Premium if you paid (or are on trial) – or if your partner (both picked each other) has it
+  // Paid plans are switched off. Rooms still use tokens (earned free by watching ads);
+  // everything that used to be Premium-only is now open to everyone.
+  const PLANS_OFF = true;
   async function status(a) {
+    if (PLANS_OFF) return { active: false, off: true };
     if (!a) return { active: false };
     if (own(a)) return { active: true, via: 'self', until: a.premiumUntil, plan: a.premiumPlan || 'trial' };
     if (a.partner) {
@@ -78,12 +82,10 @@ module.exports = function setupPremium({ app, wallet, needAcct }) {
   // Premium extras: watch history and the Daily Couple Question archive
   app.get('/api/premium/history', needAcct(async (req, res, a) => {
     res.set('Cache-Control', 'no-store');
-    if (!(await isPremium(a))) return res.status(402).json({ error: 'Watch history is a Premium feature' });
     res.json({ items: (a.history || []).slice().reverse() });
   }));
   app.get('/api/premium/dq-archive', needAcct(async (req, res, a) => {
     res.set('Cache-Control', 'no-store');
-    if (!(await isPremium(a))) return res.status(402).json({ error: 'The answer archive is a Premium feature' });
     const mine = a.dqLog || [];
     let theirs = [], pname = '';
     if (a.partner) { const p = await wallet.get(a.partner); if (p && p.partner === a._id) { theirs = p.dqLog || []; pname = p.pname || p.name || (p.uname ? '@' + p.uname : 'Partner'); } }

@@ -294,7 +294,7 @@ app.post('/api/rooms/:id/extend', needAcct(async (req, res, a) => {
   r.warned = false;
   await wallet.saveRoom(roomRecord(r)).catch(() => {});
   io.to(r.id).emit('meta', roomMeta(r));
-  sys(r, `Room extended by ${hrs} hours ⏳${prem ? ' (Premium)' : ''}`);
+  sys(r, `Room extended by ${hrs} hours ⏳`);
   res.json({ ...pay, expiresAt: r.expiresAt });
 }));
 
@@ -325,7 +325,7 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
   room.owner = acct._id;
   room.prem = prem;
   room.max = prem ? PREMIUM_USERS : MAX_USERS;
-  if (prem && ROOM_THEMES.includes(b.theme)) room.theme = b.theme;
+  if (ROOM_THEMES.includes(b.theme)) room.theme = b.theme;
   rooms.set(id, room);
   await wallet.saveRoom(roomRecord(room)).catch(() => {});
   res.json({ id, key: room.key, name: room.name, expiresAt: room.expiresAt, tokens: pay.tokens });
@@ -346,7 +346,7 @@ app.get('/api/live', (req, res) => {
       if (r.live) what = r.live.kind === 'file' ? 'Streaming a movie' : 'Sharing screen';
       else if (r.game) what = 'Playing ' + (r.game.title || 'a game');
       else if (m.kind && m.kind !== 'none') what = (m.playing ? '▶ ' : '⏸ ') + (m.title || 'Watching');
-      return { id: r.id, name: r.name, cat: r.cat || 'hangout', desc: r.desc || '', users: r.users.size, max: r.max || MAX_USERS, featured: !!r.prem, what: String(what).slice(0, 90), thumb: m.kind === 'youtube' ? m.thumb || null : null, kind: r.live ? 'screen' : r.game ? 'game' : m.kind || 'none', host: host ? host.name : '', av: host ? host.av || null : null, since: r.listedAt || now };
+      return { id: r.id, name: r.name, cat: r.cat || 'hangout', desc: r.desc || '', users: r.users.size, max: r.max || MAX_USERS, featured: false, what: String(what).slice(0, 90), thumb: m.kind === 'youtube' ? m.thumb || null : null, kind: r.live ? 'screen' : r.game ? 'game' : m.kind || 'none', host: host ? host.name : '', av: host ? host.av || null : null, since: r.listedAt || now };
     })
     .sort((a, b) => (b.featured - a.featured) || b.users - a.users || b.since - a.since)
     .slice(0, 40);
@@ -722,7 +722,7 @@ io.on('connection', (socket) => {
       const acc = await wallet.get(socket.data.acct).catch(() => null);
       if (acc?.uname) user.uname = acc.uname;
       user.acct = socket.data.acct;
-      user.prem = await premium.isPremium(acc).catch(() => false);
+      user.prem = false; // no paid badges – everything is free
     }
     room.users.set(socket.id, user);
     if (!room.hostId || !room.users.has(room.hostId)) room.hostId = socket.id;
@@ -946,7 +946,6 @@ io.on('connection', (socket) => {
 
   socket.on('room:theme', async ({ theme } = {}) => {
     if (!room || socket.id !== room.hostId || !ROOM_THEMES.includes(theme)) return;
-    if (!(await premiumSocket())) return socket.emit('toast', '👑 Room themes are part of Hoomie Premium');
     room.theme = theme;
     io.to(room.id).emit('meta', roomMeta(room));
     wallet.saveRoom(roomRecord(room)).catch(() => {});
@@ -966,7 +965,6 @@ io.on('connection', (socket) => {
   const nameOf = (id) => room?.users.get(id)?.name || 'Koi';
   socket.on('game:new', async ({ type, mode } = {}) => {
     if (!room || !GAMES[type] || limited(6, 4000)) return;
-    if (type === 'talk' && PREMIUM_TALK.includes(mode) && !(await premiumSocket())) return socket.emit('toast', '👑 This question pack is part of Hoomie Premium');
     if (room.game && room.game.phase === 'play' && room.game.players.length) {
       if (socket.id !== room.hostId && socket.id !== room.game.host) return socket.emit('toast', 'A game is already running');
     }
@@ -1007,7 +1005,6 @@ io.on('connection', (socket) => {
   socket.on('game:act', async (a = {}) => {
     const g = room?.game;
     if (!g || limited(40, 3000)) return;
-    if (g.type === 'talk' && a.type === 'mode' && PREMIUM_TALK.includes(a.mode) && !(await premiumSocket())) return socket.emit('toast', '👑 This question pack is part of Hoomie Premium');
     const err = GAMES[g.type].act(g, socket.id, a, () => sendGame(room), nameOf);
     if (err) socket.emit('toast', err);
     sendGame(room);
