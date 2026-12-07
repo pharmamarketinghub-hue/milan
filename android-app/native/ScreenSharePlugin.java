@@ -161,7 +161,7 @@ public class ScreenSharePlugin extends Plugin {
     @PluginMethod
     public void info(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("build", 25);
+        r.put("build", 26);
         call.resolve(r);
     }
 
