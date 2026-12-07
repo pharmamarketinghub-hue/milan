@@ -132,8 +132,12 @@
   async function showNativeAd() {
     const AdMob = window.Capacitor.Plugins.AdMob;
     adsCfg = adsCfg || (await (await fetch('/api/ads-config')).json());
-    if (!admobReady) { await AdMob.initialize({ initializeForTesting: adsCfg.admobTesting }); admobReady = true; }
-    await AdMob.prepareRewardVideoAd({ adId: adsCfg.admobRewarded, isTesting: adsCfg.admobTesting });
+    // old APKs carry Google's test app id – they must keep using the test unit
+    const nb = (await window.Capacitor.Plugins?.ScreenShare?.info?.().catch(() => null))?.build || 0;
+    const real = nb >= (adsCfg.admobMinBuild || 0) && !adsCfg.admobTesting;
+    const unit = real ? adsCfg.admobRewarded : (adsCfg.admobTestUnit || adsCfg.admobRewarded);
+    if (!admobReady) { await AdMob.initialize({ initializeForTesting: !real }); admobReady = true; }
+    await AdMob.prepareRewardVideoAd({ adId: unit, isTesting: !real });
     const reward = await AdMob.showRewardVideoAd();
     return !!reward;
   }
@@ -234,7 +238,7 @@
 
   window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; } };
   // Android app older than the floating-window build: offer a one-tap update
-  const APP_BUILD = 24;
+  const APP_BUILD = 25;
   async function updateBanner() {
     try {
       const C = window.Capacitor;
