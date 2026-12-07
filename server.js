@@ -143,6 +143,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use('/site', express.static(SITE_DIR));
+app.use('/art', express.static(path.join(__dirname, 'public', 'art'), { maxAge: '30d', immutable: true }));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 /* ---------------- ICE / TURN ---------------- */

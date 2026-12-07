@@ -478,10 +478,11 @@ const snakes = {
     const d = 1 + Math.floor(Math.random() * 6);
     g.dice = d;
     let p = g.pos[uid] + d, note = '';
+    const landed = p;
     if (p > 100) { p = g.pos[uid]; note = ' – needs an exact roll to reach 100'; }
     else if (SNL_JUMPS[p]) { const to = SNL_JUMPS[p]; note = to > p ? ` – ladder 🪜 up to ${to}!` : ` – snake 🐍 down to ${to}`; p = to; }
     g.pos[uid] = p;
-    g.log.unshift(`${nameOf ? nameOf(uid) : 'Player'} rolled ${d} → ${p}${note}`);
+    g.log.unshift(`${nameOf ? nameOf(uid) : 'Player'} rolled ${d} → ${landed > 100 ? p : landed}${note}`);
     g.log = g.log.slice(0, 5);
     if (p === 100) { g.phase = 'over'; g.winner = uid; return; }
     if (d !== 6) g.turn = (g.turn + 1) % g.players.length;
