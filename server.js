@@ -241,6 +241,12 @@ app.post('/api/account', wrap(async (req, res) => {
   if (r.error) return res.status(429).json(r);
   res.json(r);
 }));
+// small per-account settings that should follow the user to every device (next-meet date)
+app.post('/api/prefs', needAcct(async (req, res, a) => {
+  const meet = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.meet || '')) ? req.body.meet : '';
+  await wallet.setPrefs(a._id, { meet });
+  res.json({ ok: true, meet });
+}));
 app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json(wallet.publicAcct(a)); }));
 app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.adStart(a))));
 app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
@@ -578,7 +584,7 @@ function gameView(room, uid) {
   if (!g) return null;
   const G = GAMES[g.type];
   return {
-    type: g.type, title: G.title, phase: g.phase, min: g.min, max: g.max, winner: g.winner, msg: g.msg, host: g.host,
+    type: g.type, title: G.title, phase: g.phase, min: g.min, max: g.max, winner: g.winner, msg: g.msg, host: g.host, mode: g.mode,
     players: g.players.map((id) => ({ id, name: room.users.get(id)?.name || 'Left' })),
     ...(g.phase === 'lobby' ? {} : G.view(g, uid)),
   };
@@ -630,7 +636,7 @@ io.on('connection', (socket) => {
 
   socket.on('time', (cb) => typeof cb === 'function' && cb(Date.now()));
 
-  socket.on('join', async ({ roomId, name, key } = {}, cb) => {
+  socket.on('join', async ({ roomId, name, key, uid } = {}, cb) => {
     if (typeof cb !== 'function') cb = () => {};
     if (room) return cb({ error: 'Already joined' });
     roomId = String(roomId || '').toLowerCase();
@@ -640,13 +646,15 @@ io.on('connection', (socket) => {
     if (room) return cb({ error: 'Already joined' });
     if (r.private && key !== r.key) return cb({ error: 'This is a private room – you can only join with the invite link.' });
     if (r.users.size >= MAX_USERS) return cb({ error: `Room is full (max ${MAX_USERS} people)` });
+    const did = String(uid || '').slice(0, 40);
+    if (did && r.banned && r.banned.has(did)) return cb({ error: 'The host removed you from this room.' });
     rooms.set(roomId, r);
     if (r.cleanup) {
       clearTimeout(r.cleanup);
       r.cleanup = null;
     }
     room = r;
-    const user = { id: socket.id, name: cleanName(name), mic: false, cam: false, streams: {}, lowData: false };
+    const user = { id: socket.id, name: cleanName(name), mic: false, cam: false, streams: {}, lowData: false, did };
     room.users.set(socket.id, user);
     if (!room.hostId || !room.users.has(room.hostId)) room.hostId = socket.id;
     socket.join(roomId);
@@ -850,6 +858,13 @@ io.on('connection', (socket) => {
     if (room.game && room.game.phase === 'play' && room.game.players.length) {
       if (socket.id !== room.hostId && socket.id !== room.game.host) return socket.emit('toast', 'A game is already running');
     }
+    // Changing the Couple Corner mode in the lobby keeps everyone who already joined
+    if (room.game && room.game.type === type && room.game.phase === 'lobby' && mode) {
+      if (socket.id !== room.game.host && socket.id !== room.hostId) return socket.emit('toast', 'The game host picks the mode');
+      const probe = GAMES[type].create(room, socket.id, { mode });
+      room.game.mode = probe.mode;
+      return sendGame(room);
+    }
     if (room.game) clearTimeout(room.game._t);
     const g = GAMES[type].create(room, socket.id, { mode });
     g.host = socket.id;
@@ -906,10 +921,11 @@ io.on('connection', (socket) => {
     if (!room || !st || !Array.isArray(st.p) || limited(60, 2000)) return;
     socket.to(room.id).emit('doodle', { p: st.p.slice(0, 200), c: String(st.c || '#ff2d3d').slice(0, 9), w: Math.min(20, Number(st.w) || 4) });
   });
-  socket.on('nudge', () => {
+  socket.on('nudge', ({ to } = {}) => {
     const self = me();
     if (!self || limited(4, 5000)) return;
-    socket.to(room.id).emit('nudge', { name: self.name });
+    if (to && room.users.has(to) && to !== socket.id) io.to(to).emit('nudge', { name: self.name });
+    else socket.to(room.id).emit('nudge', { name: self.name });
   });
   socket.on('chat:voice', ({ data, dur } = {}) => {
     const self = me();
@@ -956,6 +972,16 @@ io.on('connection', (socket) => {
     w.done = true;
     emitMedia(room, me()?.name, 'load');
     io.to(room.id).emit('watchlist', room.watchlist);
+  });
+
+  socket.on('host:remove', (id) => {
+    if (!room || socket.id !== room.hostId || id === socket.id || !room.users.has(id)) return;
+    const u = room.users.get(id);
+    (room.banned ||= new Set());
+    if (u.did) room.banned.add(u.did);
+    sys(room, `${u.name} was removed by the host`);
+    const target = io.sockets.sockets.get(id);
+    if (target) { target.emit('kicked'); setTimeout(() => target.disconnect(true), 300); }
   });
 
   socket.on('host:transfer', (id) => {

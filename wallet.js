@@ -163,7 +163,7 @@ async function googleLogin(g, guestId) {
 
 function publicAcct(a) {
   const adsToday = a.adDay === today() ? a.adCount || 0 : 0;
-  return { id: a._id, google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
+  return { id: a._id, meet: a.meet || '', google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
 }
 
 /* ---------- ads ---------- */
@@ -221,4 +221,5 @@ async function dropRoom(id) {
 }
 
 const storeKind = () => (col ? 'mongodb' : 'file');
-module.exports = { GOOGLE_BONUS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
+async function setPrefs(id, f) { return setFields(id, f); }
+module.exports = { setPrefs, GOOGLE_BONUS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };

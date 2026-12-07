@@ -178,6 +178,8 @@ const ludo = {
 
 /* ------------------------------------------------------------------ Draw & Guess */
 const WORDS = [
+  // Desi favourites
+  'chai', 'samosa', 'jalebi', 'rickshaw', 'cricket', 'kite', 'rangoli', 'diya', 'mango', 'dosa', 'biryani', 'auto', 'dhol', 'mehndi', 'turban', 'saree', 'temple', 'taj mahal', 'lassi', 'pani puri', 'bollywood', 'tabla', 'peacock', 'coconut', 'scooter', 'ludo', 'carrom', 'umbrella', 'sunflower', 'tiffin',
   'apple', 'banana', 'tea', 'pizza', 'burger', 'cake', 'ice cream', 'donut', 'popcorn', 'sandwich',
   'house', 'school', 'car', 'bike', 'train', 'airplane', 'rocket', 'boat', 'bus', 'bicycle',
   'cat', 'dog', 'elephant', 'lion', 'fish', 'butterfly', 'monkey', 'cow', 'chicken', 'snake',
@@ -277,69 +279,247 @@ const draw = {
 /* ------------------------------------------------------------------ Couple Corner (answer → reveal) */
 const DECKS = {
   wyr: [
-    ['Mountain trip', 'Beach trip'], ['Tea', 'Coffee'], ['Movie at home', 'Movie at the cinema'], ['Early bird', 'Night owl'],
-    ['Biryani', 'Pizza'], ['Texting', 'Calling'], ['Surprise gift', 'Surprise date'], ['Horror movie', 'Romantic movie'],
-    ['Long drive', 'Long walk'], ['Save money', 'Spend on travel'], ['Rainy day', 'Snowy day'], ['Cook together', 'Order in'],
-    ['Sing', 'Dance'], ['Dogs', 'Cats'], ['Dance at the wedding', 'Eat at the wedding'], ['A day without phone', 'A day without food'],
+    ['Mountain trip', 'Beach trip'], ['Chai', 'Coffee'], ['Movie at home', 'Movie at the cinema'], ['Early bird', 'Night owl'],
+    ['Biryani', 'Pizza'], ['Texting all day', 'One long call at night'], ['Surprise gift', 'Surprise date'], ['Horror movie', 'Romantic movie'],
+    ['Long drive', 'Long walk'], ['Save money', 'Spend on travel'], ['Rainy day', 'Winter morning'], ['Cook together', 'Order in'],
+    ['Sing together', 'Dance together'], ['Dogs', 'Cats'], ['Dance at the wedding', 'Eat at the wedding'], ['A day without phone', 'A day without food'],
+    ['Pani puri', 'Momos'], ['Goa', 'Manali'], ['Shah Rukh songs', 'Arijit songs'], ['Netflix and blanket', 'Night market and street food'],
+    ['Big wedding', 'Small cosy wedding'], ['Read my chats for a day', 'Let me pick your outfit for a week'],
+    ['Know my future', 'Relive our best day'], ['Matching outfits', 'Matching tattoos'], ['Sunrise date', 'Sunset date'],
+    ['Video call every night', 'Meet every month'], ['Handwritten letter', 'Voice note at midnight'], ['Road trip', 'Flight trip'],
+    ['Breakfast in bed', 'Candle-light dinner'], ['Be famous', 'Be rich quietly'], ['Live in the mountains', 'Live by the sea'],
+    ['Lose your phone', 'Lose your wallet'], ['Ice cream in winter', 'Hot chai in summer'], ['Always be late', 'Always be 1 hour early'],
+    ['Plan everything', 'Go with the flow'], ['Cricket match', 'Concert'], ['Diwali at home', 'New Year party'], ['Old songs', 'New songs'],
+    ['Never fight again', 'Always make up with ice cream'], ['A house full of plants', 'A house full of pets'],
+  ],
+  likely: [
+    'Who is more likely to fall asleep during a movie?', 'Who is more likely to cry at a sad scene?', 'Who is more likely to forget an anniversary?',
+    'Who is more likely to say sorry first?', 'Who is more likely to eat the last slice?', 'Who is more likely to get lost on a trip?',
+    'Who is more likely to spend all their salary on shopping?', 'Who is more likely to become famous?', 'Who is more likely to reply “ok” and be upset?',
+    'Who is more likely to plan a surprise?', 'Who is more likely to sing in the shower?', 'Who is more likely to be late for a date?',
+    'Who is more likely to stalk an ex?', 'Who is more likely to adopt five pets?', 'Who is more likely to talk to strangers?',
+    'Who is more likely to binge a full series in one night?', 'Who is more likely to win a dance battle?', 'Who is more likely to cook something amazing?',
+    'Who is more likely to laugh at the wrong moment?', 'Who is more likely to keep a secret forever?', 'Who is more likely to text first after a fight?',
+    'Who is more likely to take 100 selfies?', 'Who is more likely to survive a horror movie?', 'Who is more likely to forget where they kept the keys?',
+    'Who is more likely to start a business?', 'Who is more likely to cry at a wedding?', 'Who is more likely to order the same food every time?',
+    'Who is more likely to sleep with the lights on?', 'Who is more likely to get angry when hungry?', 'Who is more likely to plan the next trip?',
   ],
   daily: [
     'What was the best moment of your day?', 'If we were together right now, what would we do?', 'Do you remember our first conversation? What was it?',
     'What is one thing you love most about me?', 'What should we do together next month?', 'Describe your mood today as a song.',
     'Which habit do you want to change?', 'What is your sweetest childhood memory?', 'Where is your dream vacation?', 'What made you laugh today?',
-    'Describe me in three words.', 'Which movie should we watch together next?',
+    'Describe me in three words.', 'Which movie should we watch together next?', 'What is one small thing I do that makes you smile?',
+    'What would our perfect Sunday look like?', 'What is a dream you have never told anyone?', 'Which song reminds you of me?',
+    'What is your favourite photo of us, and why?', 'What is something new you want us to try together?', 'What are you most grateful for this week?',
+    'If you could teleport to me right now, what would you bring?', 'What was your first impression of me?', 'What is your comfort food on a bad day?',
+    'What is one goal we should achieve together this year?', 'What made you feel loved recently?', 'Which festival do you want to celebrate together?',
+    'What is your favourite thing about our talks?', 'If our love story was a movie, what would it be called?', 'What is one thing you want me to know today?',
+    'What is the funniest thing that happened to you this week?', 'Where should our next date be?',
   ],
   quiz: [
     ['My favourite food?', ['Biryani', 'Pizza', 'Home food', 'Momos']], ['When I am upset, what do I need?', ['Chocolate', 'Some space', 'A hug', 'An apology']],
     ['My favourite season?', ['Summer', 'Winter', 'Monsoon', 'Spring']], ['What do I love doing on weekends?', ['Sleeping', 'Going out', 'Movies', 'Meeting friends']],
     ['My dream job?', ['Business', 'Doctor', 'Artist', 'Traveller']], ['What am I most afraid of?', ['The dark', 'Insects', 'Heights', 'Being alone']],
     ['My favourite colour?', ['Red', 'Black', 'Blue', 'White']], ['Which gift would I love most?', ['Clothes', 'A gadget', 'Something handmade', 'A trip']],
+    ['My go-to drink?', ['Chai', 'Coffee', 'Cold drink', 'Juice']], ['My favourite movie type?', ['Romance', 'Comedy', 'Horror', 'Action']],
+    ['What do I do first in the morning?', ['Check phone', 'Drink water', 'Snooze again', 'Brush teeth']], ['My biggest weakness?', ['Food', 'Sleep', 'Shopping', 'Overthinking']],
+    ['Where would I love to travel?', ['Paris', 'Maldives', 'Ladakh', 'Japan']], ['My favourite way to say I love you?', ['Words', 'Hugs', 'Gifts', 'Doing things for you']],
+    ['How do I eat pani puri?', ['Very spicy', 'Sweet', 'Medium', 'I skip it']], ['What would I save first in a fire?', ['Phone', 'Photos', 'Pet', 'Wallet']],
+    ['My dream car?', ['SUV', 'Sports car', 'Classic jeep', 'Any car with good music']], ['My study or work style?', ['Last minute', 'Planned', 'With music', 'With snacks']],
+    ['What annoys me most?', ['Late replies', 'Loud chewing', 'Being ignored', 'Slow internet']], ['My favourite dessert?', ['Gulab jamun', 'Ice cream', 'Chocolate cake', 'Rasmalai']],
   ],
   truth: [
-    'Truth: What did you think when you first saw me?', 'Dare: Show your funniest selfie face on camera', 'Truth: What is your most embarrassing moment?',
-    'Dare: Sing a song for 10 seconds', 'Truth: Tell me something I have never known about you', 'Dare: Say my name in three different styles',
-    'Truth: How much do you miss me, from 1 to 10?', 'Dare: Send a cute voice note right now', 'Truth: What is your secret talent?', 'Dare: Speak only in a funny accent for one minute',
-    'Truth: What is our best memory?', 'Dare: Show your favourite dance move',
+    'What did you think when you first saw me?', 'What is your most embarrassing moment?', 'Tell me something I have never known about you.',
+    'How much do you miss me, from 1 to 10?', 'What is your secret talent?', 'What is our best memory so far?', 'What is your biggest fear about us?',
+    'Who was your first crush?', 'What is one thing you would change about yourself?', 'What is the silliest reason you got jealous?',
+    'What is a habit of mine you secretly love?', 'What is the last lie you told?', 'What is something you have never told your parents?',
+    'Which of my photos do you like the most?', 'What is your most-played song right now?', 'What was the best day of your life?',
+    'What is something you are proud of this year?', 'If you could read my mind for one minute, what would you look for?', 'What makes you feel most loved?',
+    'What is one thing you want us to do before the year ends?',
+  ],
+  dare: [
+    'Show your funniest selfie face on camera', 'Sing a song for 10 seconds', 'Say my name in three different styles', 'Send a cute voice note right now',
+    'Speak only in a funny accent for one minute', 'Show your favourite dance move', 'Do your best Bollywood dialogue', 'Show the last photo in your gallery',
+    'Do 10 squats on camera', 'Write my name with your nose in the air', 'Talk like a news reader for 30 seconds', 'Make a heart with your hands and hold it for 10 seconds',
+    'Show us the view from your window', 'Do your best impression of me', 'Tell a joke – if no one laughs, do another dare', 'Act like a cat for 20 seconds',
+    'Send me a song that describes us', 'Wear something funny on your head for the next round', 'Say three nice things about everyone here', 'Show your silliest walk',
   ],
 };
+const TALK_MODES = ['wyr', 'likely', 'quiz', 'daily', 'truth'];
 const talk = {
   title: 'Couple Corner',
-  create: (room, uid, opts = {}) => ({ ...baseGame('talk', 2, 12), mode: DECKS[opts.mode] ? opts.mode : 'wyr', card: null, answers: {}, revealed: false, subject: 0, scores: {}, deck: [] }),
-  start(g) { g.phase = 'play'; g.deck = shuffle(DECKS[g.mode].map((_, i) => i)); g.scores = {}; g.subject = 0; this.draw(g); },
+  create: (room, uid, opts = {}) => ({ ...baseGame('talk', 2, 12), mode: TALK_MODES.includes(opts.mode) ? opts.mode : 'wyr', card: null, td: null, answers: {}, revealed: false, subject: 0, scores: {}, deck: [], stats: { rounds: 0, same: 0 } }),
+  start(g) { g.phase = 'play'; g.deck = []; g.scores = {}; g.subject = 0; g.stats = { rounds: 0, same: 0 }; this.draw(g); },
   draw(g) {
+    g.answers = {}; g.revealed = false;
+    if (g.mode === 'truth') { g.card = null; g.td = null; return; } // the player picks Truth or Dare
     if (!g.deck.length) g.deck = shuffle(DECKS[g.mode].map((_, i) => i));
-    g.card = g.deck.pop(); g.answers = {}; g.revealed = false;
+    g.card = g.deck.pop();
   },
   act(g, uid, a) {
-    if (a.type === 'mode' && DECKS[a.mode]) { g.mode = a.mode; this.start(g); return; }
+    if (a.type === 'mode' && TALK_MODES.includes(a.mode)) { g.mode = a.mode; this.start(g); return; }
     if (a.type === 'rematch') { this.start(g); return; }
     if (g.phase !== 'play') return;
-    if (a.type === 'next') {
-      g.subject = (g.subject + 1) % g.players.length;
-      this.draw(g); return;
+    if (a.type === 'next') { g.subject = (g.subject + 1) % g.players.length; this.draw(g); return; }
+    if (a.type === 'pick' && g.mode === 'truth') {
+      if (g.players[g.subject] !== uid) return 'It is not your turn to pick';
+      if (g.td) return;
+      const which = a.which === 'dare' ? 'dare' : 'truth';
+      g.td = which; g.card = Math.floor(Math.random() * DECKS[which].length);
+      return;
     }
     if (a.type === 'answer') {
-      if (!g.players.includes(uid) || g.revealed) return;
-      if (g.mode === 'truth') return;
-      g.answers[uid] = String(a.value ?? '').slice(0, 300);
+      if (!g.players.includes(uid) || g.revealed || g.mode === 'truth') return;
+      let v = String(a.value ?? '').slice(0, 300);
+      if (g.mode === 'likely' && !g.players.includes(v)) return;
+      g.answers[uid] = v;
       if (g.players.every((p) => g.answers[p] != null)) {
         g.revealed = true;
+        const vals = g.players.map((p) => g.answers[p]);
+        if (g.mode === 'wyr' || g.mode === 'likely') { g.stats.rounds++; if (vals.every((x) => x === vals[0])) g.stats.same++; }
         if (g.mode === 'quiz') {
           const subj = g.players[g.subject];
-          for (const p of g.players) if (p !== subj && g.answers[p] === g.answers[subj]) g.scores[p] = (g.scores[p] || 0) + 1;
+          g.stats.rounds++;
+          let right = 0;
+          for (const p of g.players) if (p !== subj && g.answers[p] === g.answers[subj]) { g.scores[p] = (g.scores[p] || 0) + 1; right++; }
+          if (right && right === g.players.length - 1) g.stats.same++;
         }
       }
     }
   },
   view(g, uid) {
-    const d = DECKS[g.mode][g.card];
-    const card = g.mode === 'wyr' ? { q: 'Would you rather…', options: d } : g.mode === 'quiz' ? { q: d[0], options: d[1] } : { q: d };
+    let card = null;
+    if (g.mode === 'truth') card = g.td ? { q: (g.td === 'dare' ? 'Dare: ' : 'Truth: ') + DECKS[g.td][g.card], td: g.td } : null;
+    else if (g.mode === 'wyr') card = { q: 'Would you rather…', options: DECKS.wyr[g.card] };
+    else if (g.mode === 'quiz') card = { q: DECKS.quiz[g.card][0], options: DECKS.quiz[g.card][1] };
+    else if (g.mode === 'likely') card = { q: DECKS.likely[g.card], people: true };
+    else card = { q: DECKS.daily[g.card] };
+    const pct = g.stats.rounds ? Math.round((g.stats.same / g.stats.rounds) * 100) : null;
     return {
-      mode: g.mode, card, revealed: g.revealed, subject: g.players[g.subject], scores: g.scores,
+      mode: g.mode, card, revealed: g.revealed, subject: g.players[g.subject], scores: g.scores, meter: { rounds: g.stats.rounds, same: g.stats.same, pct },
       answered: Object.keys(g.answers),
       answers: g.revealed ? g.answers : (g.answers[uid] != null ? { [uid]: g.answers[uid] } : {}),
     };
   },
 };
 
-const GAMES = { tictactoe, connect4, chess, ludo, draw, talk };
+/* ------------------------------------------------------------------ Rock Paper Scissors (first to 3) */
+const RPS_BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+const rps = {
+  title: 'Rock Paper Scissors',
+  create: () => ({ ...baseGame('rps', 2, 2), picks: {}, score: [0, 0], round: 1, last: null, target: 3 }),
+  start(g) { g.phase = 'play'; g.picks = {}; g.score = [0, 0]; g.round = 1; g.last = null; g.winner = null; },
+  act(g, uid, a) {
+    if (a.type === 'rematch') { this.start(g); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    const i = g.players.indexOf(uid);
+    if (i < 0) return 'You are watching this game';
+    if (!RPS_BEATS[a.pick]) return;
+    if (g.picks[i]) return 'You already picked – waiting for the other player';
+    g.picks[i] = a.pick;
+    if (g.picks[0] && g.picks[1]) {
+      const p0 = g.picks[0], p1 = g.picks[1];
+      const w = RPS_BEATS[p0] === p1 ? 0 : RPS_BEATS[p1] === p0 ? 1 : -1;
+      if (w >= 0) g.score[w]++;
+      g.last = { picks: [p0, p1], w, round: g.round };
+      g.round++; g.picks = {};
+      if (g.score[0] >= g.target || g.score[1] >= g.target) { g.phase = 'over'; g.winner = g.players[g.score[0] >= g.target ? 0 : 1]; }
+    }
+  },
+  view: (g, uid) => { const i = g.players.indexOf(uid); return { score: g.score, round: g.round, last: g.last, target: g.target, picked: [!!g.picks[0], !!g.picks[1]], myPick: i >= 0 ? g.picks[i] || null : null }; },
+};
+
+/* ------------------------------------------------------------------ Memory Match (find the pairs) */
+const MEM_EMOJI = ['🍿', '🎬', '❤️', '🌙', '☕', '🎮', '🌹', '🍕', '🎧', '🐼', '🌈', '🎁', '🦋', '🍦', '🎸', '⭐'];
+const memory = {
+  title: 'Memory Match',
+  create: () => ({ ...baseGame('memory', 2, 4), cards: [], open: [], matched: [], turn: 0, scores: {}, busy: false }),
+  start(g) {
+    const set = shuffle(MEM_EMOJI).slice(0, 8);
+    Object.assign(g, { phase: 'play', cards: shuffle([...set, ...set]), open: [], matched: Array(16).fill(null), turn: 0, scores: {}, winner: null, busy: false });
+  },
+  act(g, uid, a, tick) {
+    if (a.type === 'rematch') { clearTimeout(g._t); this.start(g); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    if (g.players[g.turn] !== uid) return 'It is not your turn';
+    if (g.busy) return;
+    const i = a.card;
+    if (!(i >= 0 && i < 16) || g.matched[i] != null || g.open.includes(i)) return;
+    g.open.push(i);
+    if (g.open.length < 2) return;
+    const [x, y] = g.open;
+    if (g.cards[x] === g.cards[y]) {
+      g.matched[x] = g.matched[y] = g.turn; g.scores[uid] = (g.scores[uid] || 0) + 1; g.open = [];
+      if (g.matched.every((v) => v != null)) {
+        g.phase = 'over';
+        const best = Math.max(...g.players.map((p) => g.scores[p] || 0));
+        const top = g.players.filter((p) => (g.scores[p] || 0) === best);
+        g.winner = top.length > 1 ? 'draw' : top[0];
+      }
+    } else {
+      g.busy = true;
+      clearTimeout(g._t);
+      g._t = setTimeout(() => { g.open = []; g.busy = false; g.turn = (g.turn + 1) % g.players.length; if (tick) tick(); }, 1200);
+    }
+  },
+  view: (g) => ({ cards: g.cards.map((c, i) => (g.matched[i] != null || g.open.includes(i) ? c : null)), matched: g.matched, turn: g.turn, scores: g.scores }),
+};
+
+/* ------------------------------------------------------------------ Snakes & Ladders */
+const SNL_JUMPS = { 1: 38, 4: 14, 9: 31, 21: 42, 28: 84, 36: 44, 51: 67, 71: 91, 80: 99, 16: 6, 47: 26, 49: 11, 56: 53, 62: 19, 64: 60, 87: 24, 93: 73, 95: 75, 98: 78 };
+const snakes = {
+  title: 'Snakes & Ladders',
+  create: () => ({ ...baseGame('snakes', 2, 4), pos: {}, turn: 0, dice: null, log: [] }),
+  start(g) { g.phase = 'play'; g.pos = {}; for (const p of g.players) g.pos[p] = 0; g.turn = 0; g.dice = null; g.log = []; g.winner = null; },
+  act(g, uid, a, tick, nameOf) {
+    if (a.type === 'rematch') { this.start(g); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    if (g.players[g.turn] !== uid) return 'It is not your turn';
+    const d = 1 + Math.floor(Math.random() * 6);
+    g.dice = d;
+    let p = g.pos[uid] + d, note = '';
+    if (p > 100) { p = g.pos[uid]; note = ' – needs an exact roll to reach 100'; }
+    else if (SNL_JUMPS[p]) { const to = SNL_JUMPS[p]; note = to > p ? ` – ladder 🪜 up to ${to}!` : ` – snake 🐍 down to ${to}`; p = to; }
+    g.pos[uid] = p;
+    g.log.unshift(`${nameOf ? nameOf(uid) : 'Player'} rolled ${d} → ${p}${note}`);
+    g.log = g.log.slice(0, 5);
+    if (p === 100) { g.phase = 'over'; g.winner = uid; return; }
+    if (d !== 6) g.turn = (g.turn + 1) % g.players.length;
+  },
+  view: (g) => ({ pos: g.pos, turn: g.turn, dice: g.dice, log: g.log, jumps: SNL_JUMPS }),
+};
+
+/* ------------------------------------------------------------------ Word Chain (next word starts with the last letter) */
+const WC_MS = 20000;
+const wordchain = {
+  title: 'Word Chain',
+  create: () => ({ ...baseGame('wordchain', 2, 8), words: [], turn: 0, lives: {}, endsAt: 0, need: 'a' }),
+  start(g, room, tick) {
+    Object.assign(g, { phase: 'play', words: [], turn: 0, lives: {}, need: pick('abcdefghilmnoprstw'.split('')), winner: null });
+    for (const p of g.players) g.lives[p] = 3;
+    if (tick) g._tick = tick;
+    this.arm(g);
+  },
+  arm(g) { clearTimeout(g._t); g.endsAt = Date.now() + WC_MS; g._t = setTimeout(() => { this.timeout(g); if (g._tick) g._tick(); }, WC_MS); },
+  alive(g) { return g.players.filter((p) => g.lives[p] > 0); },
+  nextTurn(g) { const n = g.players.length; for (let k = 1; k <= n; k++) { const t = (g.turn + k) % n; if (g.lives[g.players[t]] > 0) { g.turn = t; return; } } },
+  checkEnd(g) { const al = this.alive(g); if (al.length <= 1) { g.phase = 'over'; g.winner = al[0] || 'draw'; clearTimeout(g._t); return true; } return false; },
+  timeout(g) { if (g.phase !== 'play') return; const p = g.players[g.turn]; g.lives[p]--; if (this.checkEnd(g)) return; this.nextTurn(g); this.arm(g); },
+  act(g, uid, a, tick) {
+    if (tick) g._tick = tick;
+    if (a.type === 'rematch') { this.start(g, null, g._tick); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    if (g.players[g.turn] !== uid) return 'It is not your turn';
+    const w = String(a.word || '').toLowerCase().trim().replace(/[^a-z]/g, '');
+    if (w.length < 3) return 'Use a word with 3 or more letters';
+    if (w[0] !== g.need) return `The word must start with “${g.need.toUpperCase()}”`;
+    if (g.words.some((x) => x.w === w)) return 'That word was already used';
+    g.words.push({ w, by: uid });
+    g.need = /[xqz]/.test(w[w.length - 1]) ? 'e' : w[w.length - 1];
+    this.nextTurn(g); this.arm(g);
+  },
+  view: (g) => ({ words: g.words.slice(-14), turn: g.turn, lives: g.lives, endsAt: g.endsAt, need: g.need, count: g.words.length }),
+};
+
+const GAMES = { tictactoe, connect4, chess, ludo, draw, talk, rps, memory, snakes, wordchain };
 module.exports = { GAMES, lobbyJoin, lobbyLeave };
