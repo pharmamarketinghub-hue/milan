@@ -165,7 +165,7 @@ async function googleLogin(g, guestId) {
 
 function publicAcct(a) {
   const adsToday = a.adDay === today() ? a.adCount || 0 : 0;
-  return { id: a._id, uname: a.uname || '', partner: a.partner || null, meet: a.meet || '', profile: { name: a.pname || '', emoji: a.pemoji || '', color: a.pcolor || '', bio: a.pbio || '' }, google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
+  return { id: a._id, uname: a.uname || '', partner: a.partner || null, meet: a.meet || '', profile: { name: a.pname || '', emoji: a.pemoji || '', color: a.pcolor || '', pic: a.ppic || '', bio: a.pbio || '' }, google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
 }
 
 /* ---------- ads ---------- */

@@ -256,16 +256,19 @@ const social = require('./social')({ app, io, wallet, needAcct, wrap, cleanName:
 const AV_COLORS = ['#e50914', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b', '#f5f5f4'];
 const cleanEmoji = (e) => { const g = [...new Intl.Segmenter().segment(String(e || '').replace(/[<>"'`&\\\s]/g, ''))][0]?.segment || ''; return g.length <= 16 ? g : ''; };
 const cleanColor = (c) => (AV_COLORS.includes(String(c)) ? String(c) : '');
+const AV_PICS = Array.from({ length: 18 }, (_, i) => 'p' + (i + 1));
+const cleanPic = (p) => (AV_PICS.includes(String(p)) ? String(p) : '');
 app.post('/api/profile', needAcct(async (req, res, a) => {
   const b = req.body || {};
   const f = {
     pname: String(b.name || '').trim() ? cleanName(b.name) : '',
     pemoji: cleanEmoji(b.emoji),
     pcolor: cleanColor(b.color),
+    ppic: cleanPic(b.pic),
     pbio: String(b.bio || '').replace(/[<>`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80),
   };
   await wallet.setPrefs(a._id, f);
-  res.json({ ok: true, profile: { name: f.pname, emoji: f.pemoji, color: f.pcolor, bio: f.pbio } });
+  res.json({ ok: true, profile: { name: f.pname, emoji: f.pemoji, color: f.pcolor, pic: f.ppic, bio: f.pbio } });
 }));
 // Delete this account (tokens, Google link, profile) – the person asked for it in Settings
 app.post('/api/account/delete', needAcct(async (req, res, a) => {
@@ -720,7 +723,7 @@ io.on('connection', (socket) => {
       r.cleanup = null;
     }
     room = r;
-    const user = { id: socket.id, name: cleanName(name), mic: false, cam: false, streams: {}, lowData: false, did, av: av && typeof av === 'object' ? { e: cleanEmoji(av.e), c: cleanColor(av.c) } : null };
+    const user = { id: socket.id, name: cleanName(name), mic: false, cam: false, streams: {}, lowData: false, did, av: av && typeof av === 'object' ? { e: cleanEmoji(av.e), c: cleanColor(av.c), p: cleanPic(av.p) } : null };
     if (socket.data.acct) {
       const acc = await wallet.get(socket.data.acct).catch(() => null);
       if (acc?.uname) user.uname = acc.uname;

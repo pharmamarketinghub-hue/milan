@@ -73,7 +73,7 @@ module.exports = function setupSocial({ app, io, wallet, needAcct, wrap, cleanNa
     }
     if (keep.length !== acct.pushSubs.length) await wallet.setFields(acct._id, { pushSubs: keep });
   }
-  const who = (a) => ({ id: a._id, uname: a.uname || '', name: a.pname || a.name || (a.uname ? '@' + a.uname : 'Someone'), emoji: a.pemoji || '', color: a.pcolor || '' });
+  const who = (a) => ({ id: a._id, uname: a.uname || '', name: a.pname || a.name || (a.uname ? '@' + a.uname : 'Someone'), emoji: a.pemoji || '', color: a.pcolor || '', pic: a.ppic || '' });
   async function notify(toId, type, from, data = {}, push) {
     const to = await wallet.get(toId);
     if (!to) return;
