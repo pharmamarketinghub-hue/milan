@@ -1212,3 +1212,9 @@ body[data-theme="diwali"] .apphead, body[data-theme="diwali"] header.room { bord
 .prcard, .prrow { white-space: normal; justify-content: flex-start; box-sizing: border-box; min-width: 0; overflow: hidden; }
 .prcard .pc-txt, .prrow .st { min-width: 0; }
 .prcard .pc-go { flex: none; white-space: nowrap; }
+/* Hoomie is free: the old Premium page only shows "Our Story" + watch history */
+.premium-scr.allfree .prhero, .premium-scr.allfree .prperks, .premium-scr.allfree .prplans, .premium-scr.allfree #prBuy, .premium-scr.allfree #prTrial, .premium-scr.allfree #prNote, .premium-scr.allfree #prStatus { display: none !important; }
+.premium-scr.allfree #prExtras { display: block !important; }
+.storyrow { background: #141417; border-color: rgba(255,255,255,.09); }
+.avatar-btn.prem { box-shadow: none; }
+.pbadge { display: none; }

@@ -21,7 +21,7 @@
     { type: 'tambola', title: 'Tambola', sub: 'Housie · 2–12 players', art: 'tambola' },
     { type: 'predict', title: 'Match Predictor', sub: 'Cricket night game', art: 'predict' },
   ];
-  const TALK_MODES = { wyr: 'Would You Rather', likely: 'Who’s More Likely', quiz: 'How Well Do You Know Me', daily: 'Daily Question', truth: 'Truth or Dare', deep: '👑 Deep Talk', ld: '👑 Long Distance', flirty: '👑 Cute & Flirty' };
+  const TALK_MODES = { wyr: 'Would You Rather', likely: 'Who’s More Likely', quiz: 'How Well Do You Know Me', daily: 'Daily Question', truth: 'Truth or Dare', deep: 'Deep Talk', ld: 'Long Distance', flirty: 'Cute & Flirty' };
 
   let G = null; // current game view
   let open = false;

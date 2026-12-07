@@ -112,7 +112,7 @@
     <label class="icon-btn" title="Set date"><svg class="ic "><use href="/icons.svg#i-calendar-clock"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
   </div>
 
-  <button class="prcard hidden" id="prCard" type="button"><span class="pc-crown">👑</span><span class="pc-txt"><b>Go Premium</b><small>Unlimited rooms, no ads, couple packs · ₹99/month</small></span><span class="pc-go">Try free</span></button>
+  <button class="prcard hidden" id="prCard" type="button" style="display:none"><span class="pc-crown">👑</span><span class="pc-txt"><b>Go Premium</b><small>Unlimited rooms, no ads, couple packs · ₹99/month</small></span><span class="pc-go">Try free</span></button>
   <div class="dqcard" id="dqCard"></div>
 
   <div class="sect"><h3><span class="livedot"></span> Live now</h3><button class="linkbtn" id="liveRefresh" type="button">Refresh</button></div>
@@ -173,7 +173,7 @@
     <label class="lbl">Room name</label>
     <input id="roomName" maxlength="40" value="Movie Night">
     <div class="themefield" id="themeField">
-      <label class="lbl">Room theme <span class="ptag">👑 Premium</span></label>
+      <label class="lbl">Room theme</label>
       <select id="roomTheme"><option value="classic">Classic</option><option value="diwali">🪔 Diwali</option><option value="holi">🎨 Holi</option><option value="valentine">💘 Valentine</option><option value="night">🌌 Night sky</option></select>
     </div>
     <div class="livefields" id="liveFields">
@@ -235,8 +235,8 @@
 </section>
 
 <!-- 9. Premium -->
-<section class="screen premium-scr hidden" id="sPremium">
-  <header class="navhead"><button class="back" data-back><svg class="ic "><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Hoomie Premium</h2><span></span></header>
+<section class="screen premium-scr allfree hidden" id="sPremium">
+  <header class="navhead"><button class="back" data-back><svg class="ic "><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Our Story</h2><span></span></header>
   <div class="pad">
     <div class="prhero">
       <div class="prcrown">👑</div>
@@ -310,7 +310,7 @@
     </div>
     <button class="primary big block" id="pfSave">Save profile</button>
 
-    <button class="prrow" id="setPremium" type="button"><span>👑</span><span class="st"><b>Hoomie Premium</b><small id="setPremSub">Unlimited rooms, no ads, couple packs</small></span><span>›</span></button>
+    <button class="prrow storyrow" id="setPremium" type="button"><span>📖</span><span class="st"><b>Our Story &amp; watch history</b><small id="setPremSub">Every daily answer and everything you watched together</small></span><span>›</span></button>
 
     <label class="lbl">Account</label>
     <div class="settings">
@@ -369,7 +369,7 @@
   const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 3500); };
   window.hoomieToast = toast;
   $('#tokSlot').replaceWith(window.HW.chip());
-  const createLabel = () => { const m = window.HW.me; if (m?.premium?.active) { $('#createBtn').textContent = 'Create Room · Free 👑'; $('#costNote').textContent = 'Premium: 24-hour room · up to 25 people'; return; } const c = m?.roomCost || 5; $('#createBtn').textContent = `Create Room · ◎ ${c}`; $('#costNote').textContent = m ? `${c} tokens = ${m.roomHours} hours · you have ${m.tokens} tokens` : `${c} tokens = 5 hours of watching together`; };
+  const createLabel = () => { const m = window.HW.me; if (m?.premium?.active) { $('#createBtn').textContent = 'Create Room'; $('#costNote').textContent = 'Free · 24-hour room · up to 25 people'; return; } const c = m?.roomCost || 5; $('#createBtn').textContent = `Create Room · ◎ ${c}`; $('#costNote').textContent = m ? `${c} tokens = ${m.roomHours} hours · you have ${m.tokens} tokens` : `${c} tokens = 5 hours of watching together`; };
   window.HW.onChange(createLabel);
   const isApp = !!window.Capacitor?.isNativePlatform?.();
   const hist = [];
@@ -473,7 +473,7 @@
     $('#pfName').value = L('name', '');
     $('#pfBio').value = p.bio || '';
     const allE = [...EMOJIS, ...PREMIUM_EMOJIS];
-    $('#pfEmoji').replaceChildren(...allE.map((e) => { const b = document.createElement('button'); b.type = 'button'; const locked = PREMIUM_EMOJIS.includes(e) && !isPrem(); b.className = 'emo' + (e === draft.emoji ? ' on' : '') + (locked ? ' locked' : ''); b.textContent = e || initials($('#pfName').value || L('name', '')); b.title = locked ? 'Premium avatar' : e ? 'Use ' + e : 'Use your initial'; b.onclick = () => { if (locked) { toast('👑 Premium avatar'); return openPremium(); } draft.emoji = e; renderDraft(); }; return b; }));
+    $('#pfEmoji').replaceChildren(...allE.map((e) => { const b = document.createElement('button'); b.type = 'button'; const locked = false; b.className = 'emo' + (e === draft.emoji ? ' on' : '') + (locked ? ' locked' : ''); b.textContent = e || initials($('#pfName').value || L('name', '')); b.title = locked ? 'Premium avatar' : e ? 'Use ' + e : 'Use your initial'; b.onclick = () => { if (locked) { toast('👑 Premium avatar'); return openPremium(); } draft.emoji = e; renderDraft(); }; return b; }));
     $('#pfColor').replaceChildren(...COLORS.map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (c === draft.color ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); b.onclick = () => { draft.color = c; renderDraft(); }; return b; }));
     $('#prQuality').value = L('quality', 'hd');
     $('#prLow').checked = !!L('lowData', false);
@@ -794,7 +794,7 @@
       $('#prHistory').innerHTML = hi.items?.length ? hi.items.slice(0, 40).map((x) => `<div class="pritem row">${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy">` : '<span class="phico">🎬</span>'}<div><b>${esc(x.title)}</b><small>${new Date(x.ts).toLocaleDateString([], { day: 'numeric', month: 'short' })} · ${esc(x.room)}${x.with?.length ? ' · with ' + esc(x.with.join(', ')) : ''}</small></div></div>`).join('') : '<div class="empty-card">Videos you watch together show up here.</div>';
     } catch {}
   }
-  function openPremium() { show('sPremium'); renderPremium(); }
+  function openPremium() { show('sPremium'); loadPremiumExtras(); }
   $('#prCard').onclick = openPremium;
   $('#setPremium').onclick = openPremium;
   $('#prTrial').onclick = async () => {
@@ -824,13 +824,12 @@
   };
   function renderPremiumBits() {
     const on = isPrem();
-    $('#prCard').classList.toggle('hidden', on);
+    $('#prCard').classList.add('hidden');
     $('#prCard .pc-go').textContent = window.HW?.me && !PR?.trialUsed ? 'Try free' : 'See plans';
     $('#meBtn').classList.toggle('prem', on);
-    $('#setPremSub').textContent = on ? 'Active ✓ – manage your plan' : 'Unlimited rooms, no ads, couple packs';
-    $('#themeField').classList.toggle('locked', !on);
+    $('#themeField').classList.remove('locked');
   }
-  $('#roomTheme').addEventListener('change', (e) => { if (!isPrem() && e.target.value !== 'classic') { e.target.value = 'classic'; toast('👑 Room themes come with Premium'); openPremium(); } });
+  $('#roomTheme').addEventListener('change', (e) => { /* themes are free for everyone */ });
   window.HW?.onChange(() => renderPremiumBits());
 
   function renderMeet() {
