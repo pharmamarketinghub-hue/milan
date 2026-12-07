@@ -248,6 +248,7 @@ app.post('/api/prefs', needAcct(async (req, res, a) => {
   await wallet.setPrefs(a._id, { meet });
   res.json({ ok: true, meet });
 }));
+const social = require('./social')({ app, io, wallet, needAcct, wrap, cleanName: (n) => cleanName(n) });
 // Profile shown in rooms (name, emoji avatar, colour, short bio) – follows the account to every device
 const AV_COLORS = ['#e50914', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b', '#f5f5f4'];
 const cleanEmoji = (e) => { const g = [...new Intl.Segmenter().segment(String(e || '').replace(/[<>"'`&\\\s]/g, ''))][0]?.segment || ''; return g.length <= 16 ? g : ''; };
@@ -303,6 +304,8 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
   room.private = !!b.private;
   room.key = room.private ? crypto.randomBytes(6).toString('hex') : null;
   room.listed = !room.private && !!b.live;
+  room.cat = LIVE_CATS.includes(b.cat) ? b.cat : 'hangout';
+  room.desc = String(b.desc || '').replace(/[<>`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (room.listed) room.listedAt = Date.now();
   room.chatOn = b.chat !== false;
   room.reactionsOn = b.reactions !== false;
@@ -321,6 +324,7 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
 
 // Live rooms: public rooms whose host chose "Go Live". Anyone can find and join them.
 const REPORT_LIMIT = 3;
+const LIVE_CATS = ['hangout', 'movies', 'music', 'gaming', 'cricket', 'chat', 'hindi'];
 app.get('/api/live', (req, res) => {
   res.set('Cache-Control', 'no-store');
   const now = Date.now();
@@ -333,7 +337,7 @@ app.get('/api/live', (req, res) => {
       if (r.live) what = r.live.kind === 'file' ? 'Streaming a movie' : 'Sharing screen';
       else if (r.game) what = 'Playing ' + (r.game.title || 'a game');
       else if (m.kind && m.kind !== 'none') what = (m.playing ? '▶ ' : '⏸ ') + (m.title || 'Watching');
-      return { id: r.id, name: r.name, users: r.users.size, max: MAX_USERS, what: String(what).slice(0, 90), thumb: m.kind === 'youtube' ? m.thumb || null : null, kind: r.live ? 'screen' : r.game ? 'game' : m.kind || 'none', host: host ? host.name : '', av: host ? host.av || null : null, since: r.listedAt || now };
+      return { id: r.id, name: r.name, cat: r.cat || 'hangout', desc: r.desc || '', users: r.users.size, max: MAX_USERS, what: String(what).slice(0, 90), thumb: m.kind === 'youtube' ? m.thumb || null : null, kind: r.live ? 'screen' : r.game ? 'game' : m.kind || 'none', host: host ? host.name : '', av: host ? host.av || null : null, since: r.listedAt || now };
     })
     .sort((a, b) => b.users - a.users || b.since - a.since)
     .slice(0, 40);
@@ -460,7 +464,7 @@ const vbPublic = (room) => (room.vb ? { embedUrl: room.vb.embed_url, by: room.vb
 
 /* ---------------- Rooms ---------------- */
 const rooms = new Map();
-const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner, listed: !!r.listed });
+const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner, listed: !!r.listed, cat: r.cat || 'hangout', desc: r.desc || '' });
 // Find a live room, or bring a paid one back after a server restart
 async function getRoom(id) {
   const live = rooms.get(id);
@@ -470,7 +474,7 @@ async function getRoom(id) {
   if (!m) return null;
   if (rooms.has(id)) return rooms.get(id);
   const r = makeRoom(id);
-  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner, listed: !!m.listed && !m.private, listedAt: m.listed ? Date.now() : null });
+  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner, listed: !!m.listed && !m.private, listedAt: m.listed ? Date.now() : null, cat: m.cat || 'hangout', desc: m.desc || '' });
   rooms.set(id, r);
   return r;
 }
@@ -620,7 +624,7 @@ async function normalizeItem(item) {
   return null;
 }
 
-const roomMeta = (r) => ({ name: r.name, private: r.private, listed: !!r.listed, hidden: (r.reports?.size || 0) >= REPORT_LIMIT, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS });
+const roomMeta = (r) => ({ name: r.name, desc: r.desc || '', cat: r.cat || 'hangout', private: r.private, listed: !!r.listed, hidden: (r.reports?.size || 0) >= REPORT_LIMIT, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS });
 
 /* ---------- games ---------- */
 function gameView(room, uid) {
@@ -660,11 +664,16 @@ function autoResume(room) {
 }
 
 function publicUser(u) {
-  return { id: u.id, name: u.name, mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData, av: u.av || null };
+  return { id: u.id, name: u.name, uname: u.uname || '', mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData, av: u.av || null, hand: !!u.hand, speak: !!u.speak };
 }
 
 /* ---------------- Sockets ---------------- */
 io.on('connection', (socket) => {
+  socket.on('hello', async (creds, cb) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const a = await social.hello(socket, creds || {}).catch(() => null);
+    cb(a ? { ok: true, uname: a.uname || '' } : { ok: false });
+  });
   let room = null;
   const hitMap = {};
   const me = () => room && room.users.get(socket.id);
@@ -699,9 +708,15 @@ io.on('connection', (socket) => {
     }
     room = r;
     const user = { id: socket.id, name: cleanName(name), mic: false, cam: false, streams: {}, lowData: false, did, av: av && typeof av === 'object' ? { e: cleanEmoji(av.e), c: cleanColor(av.c) } : null };
+    if (socket.data.acct) {
+      const acc = await wallet.get(socket.data.acct).catch(() => null);
+      if (acc?.uname) user.uname = acc.uname;
+      user.acct = socket.data.acct;
+    }
     room.users.set(socket.id, user);
     if (!room.hostId || !room.users.has(room.hostId)) room.hostId = socket.id;
     socket.join(roomId);
+    social.enter(socket, room);
     cb({
       you: socket.id,
       users: [...room.users.values()].map(publicUser),
@@ -727,8 +742,11 @@ io.on('connection', (socket) => {
   socket.on('user:update', (u = {}) => {
     const self = me();
     if (!self) return;
-    if (typeof u.mic === 'boolean') self.mic = u.mic;
-    if (typeof u.cam === 'boolean') self.cam = u.cam;
+    // Live rooms: strangers speak only after the host lets them (raise hand)
+    const gated = room.listed && socket.id !== room.hostId && !self.speak;
+    if (typeof u.mic === 'boolean') self.mic = gated ? false : u.mic;
+    if (typeof u.cam === 'boolean') self.cam = gated ? false : u.cam;
+    if (gated && (u.mic || u.cam)) socket.emit('toast', '✋ Raise your hand – the host lets you talk in Live rooms');
     if (typeof u.lowData === 'boolean') self.lowData = u.lowData;
     if (u.streams && typeof u.streams === 'object') {
       const s = {};
@@ -991,6 +1009,36 @@ io.on('connection', (socket) => {
     if (!room || !st || !Array.isArray(st.p) || limited(60, 2000)) return;
     socket.to(room.id).emit('doodle', { p: st.p.slice(0, 200), c: String(st.c || '#ff2d3d').slice(0, 9), w: Math.min(20, Number(st.w) || 4) });
   });
+  // couple: both hold the heart at the same time → it "connects"
+  socket.on('touch', ({ down } = {}) => {
+    const self = me();
+    if (!self || limited(20, 5000)) return;
+    room.touching ||= new Set();
+    if (down) room.touching.add(socket.id); else room.touching.delete(socket.id);
+    for (const id of room.touching) if (!room.users.has(id)) room.touching.delete(id);
+    io.to(room.id).emit('touch', { ids: [...room.touching], match: room.touching.size >= 2 });
+  });
+  socket.on('goodnight', () => {
+    const self = me();
+    if (!self || limited(2, 10000)) return;
+    io.to(room.id).emit('goodnight', { from: socket.id, name: self.name });
+  });
+  socket.on('hand', ({ up } = {}) => {
+    const self = me();
+    if (!self || !room.listed || limited(6, 5000)) return;
+    self.hand = !!up;
+    io.to(room.id).emit('user-updated', publicUser(self));
+    if (up && room.hostId) io.to(room.hostId).emit('toast', `✋ ${self.name} wants to talk`);
+  });
+  socket.on('hand:allow', ({ id, ok } = {}) => {
+    if (!room || socket.id !== room.hostId) return;
+    const u = room.users.get(id);
+    if (!u) return;
+    u.speak = !!ok; u.hand = false;
+    if (!ok) { u.mic = false; u.cam = false; io.to(id).emit('force-mute'); }
+    io.to(room.id).emit('user-updated', publicUser(u));
+    io.to(id).emit('toast', ok ? '🎤 The host let you talk – turn on your mic' : 'The host turned off your mic');
+  });
   socket.on('nudge', ({ to } = {}) => {
     const self = me();
     if (!self || limited(4, 5000)) return;
@@ -1097,6 +1145,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    social.gone(socket);
     if (!room) return;
     const r = room;
     const self = r.users.get(socket.id);

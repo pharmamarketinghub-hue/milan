@@ -522,5 +522,225 @@ const wordchain = {
   view: (g) => ({ words: g.words.slice(-14), turn: g.turn, lives: g.lives, endsAt: g.endsAt, need: g.need, count: g.words.length }),
 };
 
-const GAMES = { tictactoe, connect4, chess, ludo, draw, talk, rps, memory, snakes, wordchain };
+
+/* ---------------------------------------------------------------- Antakshari
+   Sing on the video call: a song starting with the letter, then everyone votes. */
+const AK_SING_MS = 45000, AK_VOTE_MS = 15000;
+const AK_START = 'abcdeghijklmnprstvy'.split('');
+const antakshari = {
+  title: 'Antakshari',
+  create: () => ({ ...baseGame('antakshari', 2, 12), turn: 0, letter: 'a', stage: 'sing', song: '', votes: {}, scores: {}, round: 1, rounds: 3, endsAt: 0, log: [] }),
+  start(g, room, tick) {
+    Object.assign(g, { phase: 'play', turn: 0, letter: pick(AK_START), stage: 'sing', song: '', votes: {}, scores: {}, round: 1, rounds: 3, winner: null, log: [] });
+    for (const p of g.players) g.scores[p] = 0;
+    if (tick) g._tick = tick;
+    this.arm(g, AK_SING_MS);
+  },
+  arm(g, ms) { clearTimeout(g._t); g.endsAt = Date.now() + ms; g._t = setTimeout(() => { this.expire(g); if (g._tick) g._tick(); }, ms); },
+  expire(g) {
+    if (g.phase !== 'play') return;
+    if (g.stage === 'sing') { g.log.unshift({ by: g.players[g.turn], song: '', ok: false, pass: true }); this.next(g); }
+    else this.settle(g);
+  },
+  settle(g) {
+    const singer = g.players[g.turn];
+    const vals = Object.values(g.votes);
+    const yes = vals.filter(Boolean).length, no = vals.length - yes;
+    const ok = yes >= no;
+    if (ok) {
+      g.scores[singer] = (g.scores[singer] || 0) + 10;
+      const letters = g.song.toLowerCase().replace(/[^a-z]/g, '');
+      const last = letters[letters.length - 1];
+      g.letter = last && !/[qxz]/.test(last) ? last : pick(AK_START);
+    }
+    g.log.unshift({ by: singer, song: g.song, ok, yes, no });
+    g.log = g.log.slice(0, 6);
+    this.next(g);
+  },
+  next(g) {
+    g.song = ''; g.votes = {}; g.stage = 'sing';
+    g.turn = (g.turn + 1) % g.players.length;
+    if (g.turn === 0) g.round++;
+    if (g.round > g.rounds) return this.finish(g);
+    this.arm(g, AK_SING_MS);
+  },
+  finish(g) {
+    clearTimeout(g._t); g.phase = 'over';
+    const best = Math.max(...g.players.map((p) => g.scores[p] || 0));
+    const top = g.players.filter((p) => (g.scores[p] || 0) === best);
+    g.winner = top.length === 1 ? top[0] : 'draw';
+  },
+  act(g, uid, a, tick) {
+    if (tick) g._tick = tick;
+    if (a.type === 'rematch') { this.start(g, null, g._tick); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    const singer = g.players[g.turn];
+    if (a.type === 'sing') {
+      if (uid !== singer) return 'It is not your turn to sing';
+      if (g.stage !== 'sing') return 'Voting is going on';
+      const t = String(a.song || '').replace(/[<>]/g, '').trim().slice(0, 60);
+      if (!t) return 'Type the song you sang';
+      if (t.toLowerCase().replace(/[^a-z]/g, '')[0] !== g.letter) return `The song must start with “${g.letter.toUpperCase()}”`;
+      g.song = t; g.stage = 'vote'; g.votes = {};
+      if (g.players.length < 2) return this.settle(g);
+      this.arm(g, AK_VOTE_MS);
+      return;
+    }
+    if (a.type === 'pass') { if (uid !== singer || g.stage !== 'sing') return; g.log.unshift({ by: uid, song: '', ok: false, pass: true }); this.next(g); return; }
+    if (a.type === 'vote') {
+      if (g.stage !== 'vote') return 'Nothing to vote on yet';
+      if (uid === singer) return 'You cannot vote for yourself';
+      if (!g.players.includes(uid)) return 'Only players can vote';
+      g.votes[uid] = !!a.ok;
+      if (Object.keys(g.votes).length >= g.players.length - 1) this.settle(g);
+      return;
+    }
+    return 'Unknown move';
+  },
+  view: (g, uid) => ({ turn: g.turn, letter: g.letter, stage: g.stage, song: g.song, voted: Object.keys(g.votes).length, myVote: uid in g.votes ? g.votes[uid] : null, scores: g.scores, round: Math.min(g.round, g.rounds), rounds: g.rounds, endsAt: g.endsAt, log: g.log }),
+};
+
+/* ---------------------------------------------------------------- Tambola / Housie */
+const TB_CALL_MS = 7000;
+function tambolaTicket() {
+  for (;;) {
+    // pick 15 cells: 5 per row, every column at least once, at most 3 per column
+    const rows = [0, 1, 2].map(() => shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, 5).sort((a, b) => a - b));
+    const colCount = Array(9).fill(0);
+    rows.forEach((r) => r.forEach((c) => colCount[c]++));
+    if (colCount.some((n) => n === 0)) continue;
+    const grid = [0, 1, 2].map(() => Array(9).fill(0));
+    for (let c = 0; c < 9; c++) {
+      const lo = c === 0 ? 1 : c * 10, hi = c === 8 ? 90 : c * 10 + 9;
+      const pool = shuffle(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)).slice(0, colCount[c]).sort((a, b) => a - b);
+      let k = 0;
+      for (let r = 0; r < 3; r++) if (rows[r].includes(c)) grid[r][c] = pool[k++];
+    }
+    return grid;
+  }
+}
+const TB_PRIZES = { early5: { label: 'Early Five', pts: 10 }, top: { label: 'Top Line', pts: 20 }, middle: { label: 'Middle Line', pts: 20 }, bottom: { label: 'Bottom Line', pts: 20 }, full: { label: 'Full House', pts: 50 } };
+const tambola = {
+  title: 'Tambola',
+  create: () => ({ ...baseGame('tambola', 2, 12), tickets: {}, bag: [], called: [], prizes: {}, scores: {}, endsAt: 0, paused: false, last: null }),
+  start(g, room, tick) {
+    Object.assign(g, { phase: 'play', tickets: {}, bag: shuffle(Array.from({ length: 90 }, (_, i) => i + 1)), called: [], prizes: {}, scores: {}, winner: null, paused: false, last: null });
+    for (const p of g.players) { g.tickets[p] = tambolaTicket(); g.scores[p] = 0; }
+    if (tick) g._tick = tick;
+    this.arm(g, 4000);
+  },
+  arm(g, ms = TB_CALL_MS) { clearTimeout(g._t); if (g.paused) return; g.endsAt = Date.now() + ms; g._t = setTimeout(() => { this.call(g); if (g._tick) g._tick(); }, ms); },
+  call(g) {
+    if (g.phase !== 'play' || g.paused) return;
+    const n = g.bag.pop();
+    if (n == null) return this.finish(g);
+    g.called.push(n);
+    this.arm(g);
+  },
+  finish(g) {
+    clearTimeout(g._t); g.phase = 'over';
+    const best = Math.max(0, ...g.players.map((p) => g.scores[p] || 0));
+    const top = g.players.filter((p) => (g.scores[p] || 0) === best);
+    g.winner = best === 0 ? 'draw' : top.length === 1 ? top[0] : 'draw';
+  },
+  check(t, called, k) {
+    const has = (n) => called.includes(n);
+    const nums = (r) => t[r].filter(Boolean);
+    if (k === 'early5') return t.flat().filter((n) => n && has(n)).length >= 5;
+    if (k === 'top') return nums(0).every(has);
+    if (k === 'middle') return nums(1).every(has);
+    if (k === 'bottom') return nums(2).every(has);
+    if (k === 'full') return t.flat().filter(Boolean).every(has);
+    return false;
+  },
+  act(g, uid, a, tick, nameOf) {
+    if (tick) g._tick = tick;
+    if (a.type === 'rematch') { this.start(g, null, g._tick); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    if (a.type === 'pause') { if (uid !== g.host) return 'Only the caller can pause'; g.paused = !g.paused; if (g.paused) clearTimeout(g._t); else this.arm(g, 3000); return; }
+    if (a.type === 'claim') {
+      const k = String(a.prize || '');
+      if (!TB_PRIZES[k]) return 'Unknown prize';
+      if (!g.players.includes(uid)) return 'Only players can claim';
+      if (g.prizes[k]) return `${TB_PRIZES[k].label} is already won`;
+      if (!this.check(g.tickets[uid], g.called, k)) return `Not yet! Your ${TB_PRIZES[k].label} is not complete`;
+      g.prizes[k] = uid; g.scores[uid] = (g.scores[uid] || 0) + TB_PRIZES[k].pts;
+      g.last = { prize: k, by: uid, name: nameOf ? nameOf(uid) : '' };
+      if (k === 'full') this.finish(g);
+      return;
+    }
+    return 'Unknown move';
+  },
+  view: (g, uid) => ({ ticket: g.tickets[uid] || null, called: g.called.slice(-90), now: g.called[g.called.length - 1] || null, prizes: g.prizes, scores: g.scores, endsAt: g.endsAt, paused: g.paused, last: g.last, left: g.bag.length, prizeInfo: TB_PRIZES }),
+};
+
+/* ---------------------------------------------------------------- Match Predictor (cricket night)
+   The game host asks quick questions while everyone watches the match; right guesses score. */
+const PRED_PRESETS = [
+  { q: 'Runs in the next over?', opts: ['0–5', '6–10', '11+'] },
+  { q: 'Wicket in the next over?', opts: ['Yes', 'No'] },
+  { q: 'Boundary in the next over?', opts: ['Yes', 'No'] },
+  { q: 'Next ball?', opts: ['Dot', '1–3 runs', 'Boundary', 'Wicket'] },
+  { q: 'Who wins the match?', opts: ['Team A', 'Team B'] },
+  { q: 'Will the batter reach 50?', opts: ['Yes', 'No'] },
+];
+const predict = {
+  title: 'Match Predictor',
+  create: () => ({ ...baseGame('predict', 2, 12), state: 'idle', q: '', opts: [], picks: {}, scores: {}, history: [], asked: 0 }),
+  start(g, room, tick) {
+    Object.assign(g, { phase: 'play', state: 'idle', q: '', opts: [], picks: {}, scores: {}, history: [], asked: 0, winner: null });
+    for (const p of g.players) g.scores[p] = 0;
+    if (tick) g._tick = tick;
+  },
+  act(g, uid, a, tick) {
+    if (tick) g._tick = tick;
+    if (a.type === 'rematch') { this.start(g, null, g._tick); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    const host = uid === g.host;
+    if (a.type === 'ask') {
+      if (!host) return 'Only the game host asks questions';
+      if (g.state !== 'idle') return 'Finish the current question first';
+      let q, opts;
+      if (Number.isInteger(a.preset) && PRED_PRESETS[a.preset]) ({ q, opts } = PRED_PRESETS[a.preset]);
+      else { q = String(a.q || '').replace(/[<>]/g, '').trim().slice(0, 80); opts = (Array.isArray(a.opts) ? a.opts : []).map((o) => String(o).replace(/[<>]/g, '').trim().slice(0, 30)).filter(Boolean).slice(0, 4); }
+      if (Array.isArray(a.teams) && a.teams.length === 2 && opts[0] === 'Team A') opts = a.teams.map((t) => String(t).replace(/[<>]/g, '').trim().slice(0, 30) || 'Team');
+      if (!q || opts.length < 2) return 'Add a question and at least 2 options';
+      Object.assign(g, { state: 'open', q, opts, picks: {} }); g.asked++;
+      return;
+    }
+    if (a.type === 'pick') {
+      if (g.state !== 'open') return 'Picks are closed';
+      if (!g.players.includes(uid)) return 'Only players can pick';
+      const i = Number(a.i);
+      if (!(i >= 0 && i < g.opts.length)) return 'Pick an option';
+      g.picks[uid] = i;
+      return;
+    }
+    if (a.type === 'lock') { if (!host) return 'Only the game host can lock'; if (g.state !== 'open') return; g.state = 'locked'; return; }
+    if (a.type === 'resolve') {
+      if (!host) return 'Only the game host can reveal the answer';
+      if (g.state === 'idle') return 'Ask a question first';
+      const i = Number(a.i);
+      if (!(i >= 0 && i < g.opts.length)) return 'Pick the right answer';
+      const right = Object.entries(g.picks).filter(([, v]) => v === i).map(([k]) => k);
+      for (const p of right) g.scores[p] = (g.scores[p] || 0) + 10;
+      g.history.unshift({ q: g.q, a: g.opts[i], right: right.length, total: Object.keys(g.picks).length });
+      g.history = g.history.slice(0, 5);
+      Object.assign(g, { state: 'idle', q: '', opts: [], picks: {} });
+      return;
+    }
+    if (a.type === 'finish') {
+      if (!host) return 'Only the game host can finish';
+      g.phase = 'over';
+      const best = Math.max(0, ...g.players.map((p) => g.scores[p] || 0));
+      const top = g.players.filter((p) => (g.scores[p] || 0) === best);
+      g.winner = best === 0 || top.length !== 1 ? 'draw' : top[0];
+      return;
+    }
+    return 'Unknown move';
+  },
+  view: (g, uid) => ({ state: g.state, q: g.q, opts: g.opts, myPick: uid in g.picks ? g.picks[uid] : null, counts: g.state === 'open' ? null : g.opts.map((_, i) => Object.values(g.picks).filter((v) => v === i).length), picked: Object.keys(g.picks).length, scores: g.scores, history: g.history, presets: PRED_PRESETS.map((p) => p.q) }),
+};
+
+const GAMES = { tictactoe, connect4, chess, ludo, draw, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict };
 module.exports = { GAMES, lobbyJoin, lobbyLeave };

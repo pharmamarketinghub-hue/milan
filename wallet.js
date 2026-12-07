@@ -21,6 +21,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /* ---------- storage ---------- */
 let col = null; // mongo collection
+let mcol = null; // server key/value settings
 const mem = new Map();
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const FILE = path.join(DATA_DIR, 'accounts.json');
@@ -38,6 +39,7 @@ async function init() {
       const db = client.db(process.env.MONGODB_DB || 'hoomie');
       col = db.collection('accounts');
       rcol = db.collection('rooms');
+      mcol = db.collection('meta');
       console.log('Wallet: MongoDB connected');
       return;
     } catch (e) {
@@ -163,7 +165,7 @@ async function googleLogin(g, guestId) {
 
 function publicAcct(a) {
   const adsToday = a.adDay === today() ? a.adCount || 0 : 0;
-  return { id: a._id, meet: a.meet || '', profile: { name: a.pname || '', emoji: a.pemoji || '', color: a.pcolor || '', bio: a.pbio || '' }, google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
+  return { id: a._id, uname: a.uname || '', partner: a.partner || null, meet: a.meet || '', profile: { name: a.pname || '', emoji: a.pemoji || '', color: a.pcolor || '', bio: a.pbio || '' }, google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
 }
 
 /* ---------- ads ---------- */
@@ -222,8 +224,32 @@ async function dropRoom(id) {
 
 const storeKind = () => (col ? 'mongodb' : 'file');
 async function setPrefs(id, f) { return setFields(id, f); }
+// generic helpers for the social features (usernames, friends, notifications)
+async function findBy(field, value) {
+  if (col) return col.findOne({ [field]: value });
+  for (const a of mem.values()) if (a[field] === value) return a;
+  return null;
+}
+async function getMany(ids) {
+  ids = [...new Set((ids || []).filter(Boolean))].slice(0, 300);
+  if (!ids.length) return [];
+  if (col) return col.find({ _id: { $in: ids } }).toArray();
+  return ids.map((i) => mem.get(i)).filter(Boolean);
+}
+// small key/value store for server settings (e.g. web-push keys) that must survive restarts
+const mmeta = new Map();
+async function metaGet(k) {
+  if (mcol) return (await mcol.findOne({ _id: k }))?.v ?? null;
+  if (!mmeta.size) { try { for (const [a, b] of Object.entries(JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'meta.json'), 'utf8')))) mmeta.set(a, b); } catch {} }
+  return mmeta.get(k) ?? null;
+}
+async function metaSet(k, v) {
+  if (mcol) { await mcol.updateOne({ _id: k }, { $set: { v } }, { upsert: true }); return; }
+  mmeta.set(k, v);
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(path.join(DATA_DIR, 'meta.json'), JSON.stringify(Object.fromEntries(mmeta))); } catch {}
+}
 async function removeAcct(id) {
   if (col) { await col.deleteOne({ _id: id }); return; }
   mem.delete(id); persistFile();
 }
-module.exports = { removeAcct, setPrefs, GOOGLE_BONUS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
+module.exports = { get, setFields, findBy, getMany, metaGet, metaSet, removeAcct, setPrefs, GOOGLE_BONUS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
