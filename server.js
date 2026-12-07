@@ -125,7 +125,7 @@ app.use((req, res, next) => {
   if (req.method !== 'GET') return next();
   // the Android app (older builds point at the main domain) always goes to the web app
   if (/com\.hoomie\.app/.test(String(req.get('x-requested-with') || '')) && !req.path.startsWith('/site/')) return res.redirect(302, appOrigin(req) + req.originalUrl);
-  if (req.path === '/ads.txt') {
+  if (req.path === '/ads.txt' || req.path === '/app-ads.txt') {
     const c = (process.env.ADSENSE_CLIENT || '').replace(/^ca-/, '');
     return res.type('text/plain').send(c ? `google.com, ${c}, DIRECT, f08c47fec0942fa0\n` : '');
   }
@@ -276,9 +276,12 @@ app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'n
 app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.adStart(a))));
 app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
 app.get('/api/ads-config', (req, res) => res.json({
-  // Google's public TEST ids until the real AdMob unit is set in Render env vars
-  admobRewarded: process.env.ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917',
-  admobTesting: !process.env.ADMOB_REWARDED_ID,
+  // Real Hoomie rewarded unit (AdMob app ca-app-pub-9915036948632001~4415002003).
+  // Builds before 25 still carry Google's TEST app id, so they keep using the test unit.
+  admobRewarded: process.env.ADMOB_REWARDED_ID || 'ca-app-pub-9915036948632001/3881357379',
+  admobTesting: false,
+  admobTestUnit: 'ca-app-pub-3940256099942544/5224354917',
+  admobMinBuild: 25,
   adsenseClient: process.env.ADSENSE_CLIENT || null,
 }));
 
