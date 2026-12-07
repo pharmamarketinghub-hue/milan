@@ -238,7 +238,7 @@
 
   window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; } };
   // Android app older than the floating-window build: offer a one-tap update
-  const APP_BUILD = 25;
+  const APP_BUILD = 26;
   async function updateBanner() {
     try {
       const C = window.Capacitor;
