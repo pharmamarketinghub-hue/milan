@@ -28,16 +28,24 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Signing key (created once, then reused so updates install over the old app)
+      - name: Signing key (kept in GitHub Secrets, never in the repo)
+        env:
+          KS_B64: ${{ secrets.HOOMIE_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.HOOMIE_KEYSTORE_PASSWORD }}
         run: |
-          git pull --rebase --quiet || true
-          if [ ! -f android-app/milan.keystore ]; then
-            keytool -genkeypair -keystore android-app/milan.keystore -storetype JKS -alias milan -keyalg RSA -keysize 2048 -validity 10000 -storepass milan123 -keypass milan123 -dname "CN=Milan, O=Pharma Marketing Hub, C=IN"
-            git config user.name "milan-bot"
-            git config user.email "milan-bot@users.noreply.github.com"
-            git add android-app/milan.keystore
-            git commit -m "Add app signing key"
-            git push
+          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ]; then
+            echo "$KS_B64" | base64 -d > android-app/release.keystore
+            echo "KS_FILE=../../release.keystore" >> "$GITHUB_ENV"
+            echo "KS_PASS=$KS_PW" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=hoomie" >> "$GITHUB_ENV"
+            echo "Using the secret release key"
+          elif [ -f android-app/milan.keystore ]; then
+            echo "KS_FILE=../../milan.keystore" >> "$GITHUB_ENV"
+            echo "KS_PASS=milan123" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=milan" >> "$GITHUB_ENV"
+            echo "::warning::Using the OLD public key. Add HOOMIE_KEYSTORE_B64 and HOOMIE_KEYSTORE_PASSWORD secrets."
+          else
+            echo "::error::No signing key. Add HOOMIE_KEYSTORE_B64 and HOOMIE_KEYSTORE_PASSWORD in Settings > Secrets > Actions." && exit 1
           fi
 
       - name: Install Capacitor
