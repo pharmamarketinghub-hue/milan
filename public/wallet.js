@@ -92,7 +92,8 @@
     const el = document.createElement('div');
     el.className = 'gnudge';
     el.innerHTML = `<button class="gx" aria-label="Close">✕</button><b>Get 40 free tokens</b><p>Sign in with Google: +40 tokens once, and your tokens and rooms stay with you on every phone and laptop.</p>${gBtn('Continue with Google')}`;
-    document.body.appendChild(el);
+    const spot = document.querySelector('#sHome #meetCard');
+    if (spot) { el.classList.add('inline'); spot.after(el); } else document.body.appendChild(el);
     el.querySelector('.gx').onclick = () => el.remove();
     el.querySelector('.gbtn').onclick = loginGoogle;
   }

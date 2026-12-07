@@ -42,6 +42,7 @@
   function loadScript(src) {
     return new Promise((res, rej) => { const s = h('script', { src }); s.onload = res; s.onerror = rej; document.head.append(s); });
   }
+  const avOf = (u) => ({ bg: u?.av?.c ? `linear-gradient(135deg, ${u.av.c}, ${u.av.c}cc)` : avatarBg(u?.name || '?'), ch: u?.av?.e || ((u?.name || '?').trim()[0] || '?').toUpperCase() });
   const avatarBg = (s) => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) | 0; const hue = Math.abs(x) % 360; return `linear-gradient(135deg, hsl(${hue} 70% 45%), hsl(${(hue + 50) % 360} 75% 50%))`; };
   const colorFor = (s) => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) | 0; return `hsl(${Math.abs(x) % 360} 80% 72%)`; };
 
@@ -65,6 +66,23 @@
   const canControl = () => !S.hostOnly || S.me === S.hostId;
   let lockT = 0;
   const lockedToast = () => { if (Date.now() - lockT < 1500) return; lockT = Date.now(); toast('🔒 Only the host can play, pause or skip right now.'); };
+
+  async function reportRoom() {
+    const reasons = ['Adult or sexual content', 'Violence or hate', 'Harassment or bullying', 'Pirated movie / copyright', 'Spam or scam', 'Someone under 13'];
+    const pick = await new Promise((done) => {
+      const wrap = h('div', { class: 'hmdlg', role: 'dialog', 'aria-modal': 'true' });
+      const close = (v) => { wrap.remove(); done(v); };
+      wrap.append(h('div', { class: 'hmdlg-card reportcard' },
+        h('b', {}, '⚑ Report this Live room'),
+        h('p', { class: 'muted small' }, 'Reports are anonymous. When several people report a room, it is removed from Live.'),
+        ...reasons.map((r) => h('button', { class: 'ghost-btn block', onclick: () => close(r) }, r)),
+        h('button', { class: 'linkbtn', onclick: () => close(null) }, 'Cancel')));
+      wrap.onclick = (e) => { if (e.target === wrap) close(null); };
+      document.body.append(wrap);
+    });
+    if (!pick) return;
+    socket.emit('room:report', { reason: pick }, (r) => toast(r?.ok ? 'Thanks – your report was sent. You can also leave the room.' : (r?.error || 'Could not send the report')));
+  }
 
   /* ---------------- socket ---------------- */
   let socket;
@@ -111,7 +129,8 @@
 
   function doJoin() {
     let uid = ''; try { uid = JSON.parse(localStorage.getItem('hoomie.acct') || 'null')?.id || ''; } catch {}
-    socket.emit('join', { roomId, name: S.name, key: roomKey, uid }, async (res) => {
+    const prof = load('profile', null);
+    socket.emit('join', { roomId, name: S.name, key: roomKey, uid, av: prof && (prof.emoji || prof.color) ? { e: prof.emoji || '', c: prof.color || '' } : null }, async (res) => {
       if (res?.error) {
         socket.disconnect();
         if (res.ended) { $('#joinModal').classList.add('hidden'); return roomEnded(true); }
@@ -1023,8 +1042,9 @@
       el.classList.toggle('novideo', !hasVideo);
       el.classList.toggle('me', me);
       const av = el.querySelector('.avatar span');
-      av.textContent = ((u.name || '?').trim()[0] || '?').toUpperCase();
-      av.style.background = avatarBg(u.name || '?');
+      const ao = avOf(u);
+      av.textContent = ao.ch;
+      av.style.background = ao.bg;
       el.querySelector('.tname').textContent = (id === S.hostId ? '👑 ' : '') + u.name + (me ? ' (You)' : '') + (u.mic ? ' 🎤' : ' 🔇');
       watchLevel(id, stream, el);
     }
@@ -1048,6 +1068,9 @@
     $('#setWait').checked = meta.waitAll !== false;
     renderSchedule();
     $('#setReact').checked = !!meta.reactions;
+    $('#liveBadge')?.classList.toggle('hidden', !meta.listed);
+    $('#btnReport')?.classList.toggle('hidden', !meta.listed || S.me === S.hostId);
+    if ($('#setLive')) { $('#setLive').checked = !!meta.listed; $('#setLiveRow').classList.toggle('hidden', !!meta.private || !!meta.hidden); }
     renderInvite();
   }
 
@@ -1071,7 +1094,7 @@
     const users = [...S.users.values()].sort((a, b) => (a.id === S.hostId ? -1 : b.id === S.hostId ? 1 : 0));
     list.replaceChildren(...users.map((u) =>
       h('div', { class: 'row' },
-        h('div', { class: 'av', style: `background:${avatarBg(u.name || '?')}` }, ((u.name || '?').trim()[0] || '?').toUpperCase()),
+        h('div', { class: 'av', style: `background:${avOf(u).bg}` }, avOf(u).ch),
         h('div', { class: 'grow' },
           h('div', { class: 't' }, u.id === S.me ? 'You' : u.name),
           h('div', { class: 'c' }, [u.id === S.hostId ? 'Host' : 'Joined', u.mic ? '🎤' : null, u.cam ? '📷' : null, u.lowData ? '🐢' : null].filter(Boolean).join(' · '))),
@@ -1650,6 +1673,8 @@
     $('#pasteUrl').onclick = async () => { try { $('#urlInput').value = await navigator.clipboard.readText(); } catch { toast('Long-press the box to paste'); } };
     $('#typeYt').onclick = () => $('#urlInput').focus();
     $('#setChat').onchange = (e) => socket.emit('room:settings', { chat: e.target.checked });
+    $('#setLive').onchange = (e) => socket.emit('host:live', { on: e.target.checked });
+    $('#btnReport').onclick = reportRoom;
     $('#setReact').onchange = (e) => socket.emit('room:settings', { reactions: e.target.checked });
     $('#btnBack10').onclick = () => skip(-10);
     $('#btnFwd10').onclick = () => skip(10);

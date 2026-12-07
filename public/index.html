@@ -58,14 +58,17 @@
 <!-- 3. Get started -->
 <section class="screen started hidden" id="sStart">
   <div class="started-in">
-    <img src="/icons/mark.png" alt="" class="mark-md">
-    <div class="wordmark sm">Hoomie</div>
-    <h2>Get Started</h2>
-    <p class="muted">Just enter your name – no account or password needed</p>
+    <div class="start-art"><img src="/art/hero.webp?v=1" alt="" decoding="async"></div>
+    <div class="start-brand"><img src="/icons/mark.png" alt="" class="mark-md"><div class="wordmark sm">Hoomie</div></div>
+    <h2>Welcome 👋</h2>
+    <p class="muted">Watch, call and play together. No password needed.</p>
+    <div id="gStart" class="gstart hidden"></div>
+    <div class="ordiv" id="orDiv"><span>or continue as a guest</span></div>
     <form id="nameForm" class="stack">
       <input id="nameIn" maxlength="24" placeholder="Your name" autocomplete="nickname" enterkeyhint="go">
       <button class="primary big block">Continue</button>
     </form>
+    <p class="legal-note">By continuing you agree to our <a href="https://hoomie.in/terms" target="_blank" rel="noopener">Terms</a> and <a href="https://hoomie.in/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
   </div>
 </section>
 
@@ -74,10 +77,11 @@
   <header class="apphead">
     <div class="brandrow"><img src="/icons/mark.png" alt=""><b>Hoomie</b></div>
     <span id="tokSlot"></span>
-    <button class="avatar-btn" id="meBtn" title="Change name"></button>
+    <button class="avatar-btn" id="meBtn" title="Profile &amp; settings"></button>
   </header>
   <div class="chips">
     <button class="chip on" data-go="create" data-type="youtube">For You</button>
+    <button class="chip livechip" id="chipLive" type="button">🔴 Live</button>
     <button class="chip" data-go="create" data-type="file">Movies</button>
     <button class="chip" data-go="create" data-type="youtube">Music</button>
     <button class="chip" data-go="create" data-type="screen">Screen</button>
@@ -104,6 +108,9 @@
     </div>
     <label class="icon-btn" title="Set date"><svg class="ic "><use href="/icons.svg#i-calendar-clock"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
   </div>
+
+  <div class="sect"><h3><span class="livedot"></span> Live now</h3><button class="linkbtn" id="liveRefresh" type="button">Refresh</button></div>
+  <div class="liverow" id="liveRow"><div class="empty-card">Loading live rooms…</div></div>
 
   <div class="sect"><h3>Quick Start</h3></div>
   <div class="quick">
@@ -175,6 +182,7 @@
     <label class="lbl">Room Settings</label>
     <div class="settings">
       <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-lock"/></svg></span><span class="tt"><b>Private Room</b><small>Only people with the invite link can join</small></span><input type="checkbox" id="optPrivate"><i></i></label>
+      <label class="toggle" id="optLiveRow"><span class="ti">🔴</span><span class="tt"><b>Go Live</b><small>Show in Live – anyone can find and join</small></span><input type="checkbox" id="optLive"><i></i></label>
       <label class="toggle"><span class="ti"><i class="ic img i-chat"></i></span><span class="tt"><b>Chat</b><small>Talk while watching</small></span><input type="checkbox" id="optChat" checked><i></i></label>
       <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-smile"/></svg></span><span class="tt"><b>Reactions</b><small>Send emojis while watching</small></span><input type="checkbox" id="optReact" checked><i></i></label>
     </div>
@@ -201,6 +209,56 @@
       <button id="cMore"><span class="sc"><svg class="ic "><use href="/icons.svg#i-ellipsis"/></svg></span>More</button>
     </div>
     <a class="btn ghost-btn big block" id="cEnter">Enter room →</a>
+  </div>
+</section>
+
+<!-- 7. Settings & profile -->
+<section class="screen settings-scr hidden" id="sSettings">
+  <header class="navhead"><button class="back" data-back><svg class="ic "><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Settings</h2><span></span></header>
+  <div class="pad">
+    <div class="pfcard">
+      <div class="pfav" id="pfAv">R</div>
+      <div class="pfmeta"><b id="pfShowName">Your name</b><small id="pfShowBio" class="muted">Add a short bio</small></div>
+    </div>
+
+    <label class="lbl">Profile</label>
+    <div class="settings pfform">
+      <div class="field"><span>Name</span><input id="pfName" maxlength="24" placeholder="Your name" autocomplete="nickname"></div>
+      <div class="field"><span>Bio</span><input id="pfBio" maxlength="80" placeholder="Movie lover · Bangalore ↔ Delhi"></div>
+      <div class="field col"><span>Avatar</span><div class="emojis" id="pfEmoji"></div></div>
+      <div class="field col"><span>Colour</span><div class="swatches" id="pfColor"></div></div>
+    </div>
+    <button class="primary big block" id="pfSave">Save profile</button>
+
+    <label class="lbl">Account</label>
+    <div class="settings">
+      <div class="srow" id="acctGoogle"></div>
+      <div class="srow"><span class="si">◎</span><span class="st"><b>Tokens</b><small id="acctTokens">–</small></span><button class="ghost-btn small" id="acctGet" type="button">Get more</button></div>
+      <div class="srow"><span class="si">#</span><span class="st"><b>Account ID</b><small id="acctId">–</small></span><button class="ghost-btn small" id="acctCopy" type="button">Copy</button></div>
+    </div>
+
+    <label class="lbl">Watching</label>
+    <div class="settings">
+      <div class="srow"><span class="si">🎞️</span><span class="st"><b>Video quality</b><small>For screen share and camera</small></span>
+        <select id="prQuality"><option value="saver">Data saver</option><option value="hd">HD</option><option value="ultra">Ultra</option></select></div>
+      <label class="toggle"><span class="ti">🐢</span><span class="tt"><b>Low data mode</b><small>Smaller video on slow internet</small></span><input type="checkbox" id="prLow"><i></i></label>
+      <label class="toggle"><span class="ti">🔴</span><span class="tt"><b>Go Live by default</b><small>New public rooms show in Live</small></span><input type="checkbox" id="prLive"><i></i></label>
+    </div>
+
+    <label class="lbl">Help &amp; legal</label>
+    <div class="settings links">
+      <a class="srow" href="https://hoomie.in/#video" target="_blank" rel="noopener"><span class="si">▶</span><span class="st"><b>How to use Hoomie</b><small>1-minute video</small></span><span>›</span></a>
+      <a class="srow" href="mailto:teamhoomie@gmail.com"><span class="si">✉</span><span class="st"><b>Contact us</b><small>teamhoomie@gmail.com</small></span><span>›</span></a>
+      <a class="srow" href="https://hoomie.in/privacy" target="_blank" rel="noopener"><span class="si">🔒</span><span class="st"><b>Privacy Policy</b></span><span>›</span></a>
+      <a class="srow" href="https://hoomie.in/terms" target="_blank" rel="noopener"><span class="si">📄</span><span class="st"><b>Terms of Use</b></span><span>›</span></a>
+    </div>
+
+    <label class="lbl">Danger zone</label>
+    <div class="settings">
+      <button class="srow danger-row" id="resetDev" type="button"><span class="si">↺</span><span class="st"><b>Reset this device</b><small>Clears your name, recent rooms and settings here</small></span></button>
+      <button class="srow danger-row" id="delAcct" type="button"><span class="si">🗑</span><span class="st"><b>Delete my account</b><small>Removes your tokens, profile and Google link</small></span></button>
+    </div>
+    <p class="muted small center">Hoomie · made in India by Team Hoomie</p>
   </div>
 </section>
 
@@ -280,13 +338,14 @@
     S('name', n.slice(0, 24));
     renderHome(); show('sHome', false);
   };
-  $('#meBtn').onclick = () => { $('#nameIn').value = L('name', ''); show('sStart'); };
+  $('#meBtn').onclick = () => { renderSettings(); show('sSettings'); };
 
   // ---------- home ----------
   function initials(n) { return ((n || '?').trim()[0] || '?').toUpperCase(); }
   function renderHome() {
     renderMeet();
-    $('#meBtn').textContent = initials(L('name', ''));
+    paintAv($('#meBtn'), L('name', ''));
+    loadLive();
     if (isApp || !/Android/i.test(navigator.userAgent)) $('#appCta').classList.add('hidden');
     if (!isApp && !/Android/i.test(navigator.userAgent)) $('#appCta').classList.remove('hidden');
     const list = L('recent', []);
@@ -309,6 +368,137 @@
       box.append(a);
     }
   }
+
+  // ---------- avatar / profile ----------
+  const EMOJIS = ['', '😎', '🥰', '🍿', '🎬', '🎮', '🎧', '🌙', '🔥', '🌸', '🐼', '🦊', '🐱', '🐶', '🦄', '👑', '⚡', '🌈', '☕', '🍕', '💃', '🕺', '🧸', '🚀'];
+  const COLORS = ['#e50914', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b', '#f5f5f4'];
+  const prof = () => L('profile', { emoji: '', color: '', bio: '' });
+  function paintAv(el, name, p = prof()) {
+    el.textContent = p.emoji || initials(name);
+    el.style.background = p.color ? `linear-gradient(135deg, ${p.color}, ${p.color}bb)` : '';
+    el.classList.toggle('has-emoji', !!p.emoji);
+  }
+  let draft = null;
+  function renderSettings() {
+    const p = prof();
+    draft = { emoji: p.emoji || '', color: p.color || '' };
+    $('#pfName').value = L('name', '');
+    $('#pfBio').value = p.bio || '';
+    $('#pfEmoji').replaceChildren(...EMOJIS.map((e) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo' + (e === draft.emoji ? ' on' : ''); b.textContent = e || initials($('#pfName').value || L('name', '')); b.title = e ? 'Use ' + e : 'Use your initial'; b.onclick = () => { draft.emoji = e; renderDraft(); }; return b; }));
+    $('#pfColor').replaceChildren(...COLORS.map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (c === draft.color ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); b.onclick = () => { draft.color = c; renderDraft(); }; return b; }));
+    $('#prQuality').value = L('quality', 'hd');
+    $('#prLow').checked = !!L('lowData', false);
+    $('#prLive').checked = !!L('goLive', false);
+    renderDraft(); renderAccount();
+  }
+  function renderDraft() {
+    const name = $('#pfName').value.trim() || L('name', '') || 'You';
+    paintAv($('#pfAv'), name, { ...draft });
+    $('#pfShowName').textContent = name;
+    $('#pfShowBio').textContent = $('#pfBio').value.trim() || 'Add a short bio';
+    $$('#pfEmoji .emo').forEach((b, i) => b.classList.toggle('on', EMOJIS[i] === draft.emoji));
+    $$('#pfColor .sw').forEach((b, i) => b.classList.toggle('on', COLORS[i] === draft.color));
+  }
+  $('#pfName').oninput = renderDraft; $('#pfBio').oninput = renderDraft;
+  $('#pfSave').onclick = async () => {
+    const name = $('#pfName').value.trim().slice(0, 24);
+    if (!name) { toast('Please type your name'); return $('#pfName').focus(); }
+    const p = { emoji: draft.emoji, color: draft.color, bio: $('#pfBio').value.trim().slice(0, 80) };
+    S('name', name); S('profile', p);
+    renderHome();
+    try { await window.HW.api('/api/profile', { name, ...p }); toast('Profile saved ✓'); } catch { toast('Saved on this phone – will sync when you are online'); }
+  };
+  function renderAccount() {
+    const m = window.HW?.me;
+    const g = $('#acctGoogle');
+    if (m?.google) {
+      g.innerHTML = '<span class="si">G</span><span class="st"><b>Signed in with Google</b><small></small></span><button class="ghost-btn small" type="button">Sign out</button>';
+      g.querySelector('small').textContent = m.google.email || m.google.name || '';
+      g.querySelector('button').onclick = () => window.HW.logout();
+    } else {
+      g.innerHTML = '<span class="si">G</span><span class="st"><b>Sign in with Google</b><small>Get 40 free tokens and keep your account on every device</small></span><button class="ghost-btn small" type="button">Sign in</button>';
+      g.querySelector('button').onclick = () => window.HW.loginGoogle();
+    }
+    $('#acctTokens').textContent = m ? `${m.tokens} tokens · a room costs ${m.roomCost}` : '–';
+    $('#acctId').textContent = m?.id || '–';
+  }
+  $('#acctGet').onclick = () => window.HW.openWallet?.();
+  $('#acctCopy').onclick = () => { const id = window.HW?.me?.id; if (id) window.HMCopy ? window.HMCopy('Your account ID (share it with support if you need help):', id) : navigator.clipboard?.writeText(id); };
+  $('#prQuality').onchange = (e) => S('quality', e.target.value);
+  $('#prLow').onchange = (e) => S('lowData', e.target.checked);
+  $('#prLive').onchange = (e) => { S('goLive', e.target.checked); $('#optLive').checked = e.target.checked; };
+  $('#resetDev').onclick = async () => {
+    if (!(await window.HMConfirm('Reset Hoomie on this device? Your name, recent rooms and settings here will be cleared. Your account and tokens stay safe if you are signed in with Google.', 'Reset', { danger: true }))) return;
+    try { Object.keys(localStorage).filter((k) => k.startsWith('hoomie.') && k !== 'hoomie.acct').forEach((k) => localStorage.removeItem(k)); } catch {}
+    location.href = '/';
+  };
+  $('#delAcct').onclick = async () => {
+    if (!(await window.HMConfirm('Delete your Hoomie account? Your tokens, profile and Google link are removed for good. This cannot be undone.', 'Delete forever', { danger: true }))) return;
+    try { await window.HW.api('/api/account/delete', {}); } catch {}
+    try { Object.keys(localStorage).filter((k) => k.startsWith('hoomie.')).forEach((k) => localStorage.removeItem(k)); } catch {}
+    location.href = '/';
+  };
+  window.HW?.onChange((m) => {
+    if (!m) return;
+    // profile follows the account (Google sign-in) to every device
+    const p = m.profile || {};
+    if (p.name && p.name !== L('name', '')) S('name', p.name);
+    if (!L('name', '') && m.google?.name) S('name', m.google.name.slice(0, 24));
+    if (p.emoji || p.color || p.bio) S('profile', { emoji: p.emoji || '', color: p.color || '', bio: p.bio || '' });
+    if (L('name', '') && !$('#sStart').classList.contains('hidden')) { renderHome(); show('sHome', false); }
+    if (!$('#sHome').classList.contains('hidden')) paintAv($('#meBtn'), L('name', ''));
+    if (!$('#sSettings').classList.contains('hidden')) renderAccount();
+  });
+
+  // ---------- login screen: Google option ----------
+  (async () => {
+    try {
+      const cfg = await fetch('/api/auth/config').then((r) => r.json());
+      if (!cfg.google) { $('#orDiv').classList.add('hidden'); return; }
+      const box = $('#gStart');
+      box.classList.remove('hidden');
+      box.innerHTML = '<button class="gbtn big" type="button"><svg viewBox="0 0 48 48" width="20" height="20"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Continue with Google</span><em>+40 tokens</em></button>';
+      box.querySelector('button').onclick = () => window.HW.loginGoogle();
+    } catch { $('#orDiv').classList.add('hidden'); }
+  })();
+
+  // ---------- Live rooms ----------
+  async function loadLive() {
+    const row = $('#liveRow');
+    try {
+      const j = await fetch('/api/live', { cache: 'no-store' }).then((r) => r.json());
+      const list = j.rooms || [];
+      if (!list.length) { row.innerHTML = '<div class="empty-card">No one is live right now. Create a room and turn on <b>Go Live</b> to be the first 🔴</div>'; return; }
+      row.replaceChildren(...list.map((r) => {
+        const a = document.createElement('button');
+        a.type = 'button'; a.className = 'livecard';
+        const art = r.thumb ? `url(${r.thumb})` : `url(/art/${r.kind === 'game' ? 'games' : r.kind === 'screen' ? 'screen' : 'watch'}.webp?v=2)`;
+        a.innerHTML = '<div class="lthumb"><span class="lpill">LIVE</span><span class="lviewers"></span></div><b></b><small></small><span class="lhost"></span>';
+        a.querySelector('.lthumb').style.backgroundImage = art;
+        a.querySelector('.lviewers').textContent = `👥 ${r.users}/${r.max}`;
+        a.querySelector('b').textContent = r.name;
+        a.querySelector('small').textContent = r.what;
+        a.querySelector('.lhost').textContent = r.host ? 'Host: ' + r.host : '';
+        a.onclick = () => joinLive(r);
+        return a;
+      }));
+    } catch { row.innerHTML = '<div class="empty-card">Could not load Live rooms. Check your internet and tap Refresh.</div>'; }
+  }
+  async function joinLive(r) {
+    if (r.users >= r.max) return toast('This room is full');
+    if (!L('liveRulesOk', false)) {
+      const ok = await window.HMConfirm('You are joining a public room with people you may not know.\n\n• Be kind – no hate, bullying or adult content\n• Don’t share your phone number or address\n• Tap ⚑ in the room to report anything wrong', 'I understand');
+      if (!ok) return;
+      S('liveRulesOk', true);
+    }
+    location.href = roomUrl(r.id);
+  }
+  $('#liveRefresh').onclick = loadLive;
+  setInterval(() => { if (!document.hidden && !$('#sHome').classList.contains('hidden')) loadLive(); }, 30000);
+  $('#chipLive').onclick = () => { $('#liveRow').scrollIntoView({ behavior: 'smooth', block: 'center' }); loadLive(); };
+  $('#optLive').checked = !!L('goLive', false);
+  $('#optPrivate').addEventListener('change', (e) => { $('#optLiveRow').classList.toggle('disabled', e.target.checked); if (e.target.checked) $('#optLive').checked = false; });
+
   function renderMeet() {
     const d = L('meet', '');
     $('#meetDate').value = d;
@@ -406,7 +596,7 @@
     try {
       const me = window.HW.me || await window.HW.ensure();
       if (me.tokens < me.roomCost) { window.HW.openWallet(`A room needs ${me.roomCost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`); return; }
-      const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
+      const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, live: !$('#optPrivate').checked && $('#optLive').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
       if (j.error) { if (j.status === 402) window.HW.openWallet(j.error); else toast(j.error); return; }
       const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲', browser: '🌐' }[type];
       if (type === 'browser') { pendingTool = 'browser'; pendingBu = $('#linkIn').value.trim(); }
