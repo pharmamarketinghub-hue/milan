@@ -245,22 +245,28 @@
       if (!C?.isNativePlatform?.()) return;
       const hdr = (C.PluginHeaders || []).find((p) => p.name === 'ScreenShare');
       if (!hdr) return;
+      // Only nag when the phone itself reports an older build. If the check fails for any reason, stay quiet.
+      let have = 0;
       if ((hdr.methods || []).some((m) => m.name === 'info')) {
-        const v = await C.Plugins?.ScreenShare?.info?.().catch(() => null);
-        if ((v?.build || 0) >= APP_BUILD) return;
+        let v = null;
+        for (let i = 0; i < 3 && !v; i++) { v = await C.Plugins?.ScreenShare?.info?.().catch(() => null); if (!v) await new Promise((r) => setTimeout(r, 800)); }
+        if (!v) return;
+        have = Number(v.build) || 0;
+        if (have >= APP_BUILD) { try { localStorage.removeItem('hoomie.updLater'); } catch {} return; }
       }
-      if (sessionStorage.getItem('hoomie.updLater')) return;
+      try { const until = Number(localStorage.getItem('hoomie.updLater') || 0); if (until > Date.now()) return; } catch {}
+      if (document.querySelector('.updbar')) return;
       const APK = 'https://github.com/pharmamarketinghub-hue/milan/releases/latest/download/Hoomie.apk';
       const el = document.createElement('div');
       el.className = 'updbar';
-      el.innerHTML = '<span><b>New Hoomie update</b><small>Safer app + new features. If Android says “App not installed”, sign in with Google first (keeps your tokens), uninstall old Hoomie, then install.</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>';
+      el.innerHTML = `<span><b>New Hoomie update</b><small>${have ? `You have build ${have} · new build ${APP_BUILD}. ` : ''}Safer app + new features. If Android says “App not installed”, sign in with Google first (keeps your tokens), uninstall old Hoomie, then install.</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>`;
       el.querySelector('.upgo').onclick = () => {
         const NS = C.Plugins?.ScreenShare;
         if (NS?.openBrowser) NS.openBrowser({ url: APK }).catch(() => window.open(APK, '_blank'));
         else window.open(APK, '_blank');
         toast('Downloading… open the file and tap Install. Your account and tokens stay safe.');
       };
-      el.querySelector('.upx').onclick = () => { sessionStorage.setItem('hoomie.updLater', '1'); el.remove(); };
+      el.querySelector('.upx').onclick = () => { try { localStorage.setItem('hoomie.updLater', String(Date.now() + 3 * 86400000)); } catch {} el.remove(); };
       document.body.append(el);
     } catch {}
   }
