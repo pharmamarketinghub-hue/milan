@@ -24,6 +24,12 @@ const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, maxHttp
 app.disable('x-powered-by');
 app.use(express.json({ limit: '20kb' }));
 app.set('trust proxy', 1);
+// Behind Cloudflare -> Render the real visitor IP is in CF-Connecting-IP (req.ip would be a Cloudflare edge)
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN', 'Strict-Transport-Security': 'max-age=15552000' });
+  next();
+});
+const clientIp = (req) => String(req.get('cf-connecting-ip') || req.ip || '').trim();
 /* ---------- two faces on one server: website (hoomie.in) and web app (app.hoomie.in) ---------- */
 const SITE_HOSTS = (process.env.SITE_HOSTS || 'hoomie.in,www.hoomie.in,site.localhost').split(',').map((h) => h.trim());
 const hostOf = (req) => String(req.headers.host || '').split(':')[0].toLowerCase();
@@ -231,7 +237,7 @@ const needAcct = (fn) => wrap(async (req, res) => {
   return fn(req, res, a);
 });
 app.post('/api/account', wrap(async (req, res) => {
-  const r = await wallet.create(req.ip);
+  const r = await wallet.create(clientIp(req));
   if (r.error) return res.status(429).json(r);
   res.json(r);
 }));
@@ -266,7 +272,7 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
   if (pay.error) return res.status(402).json(pay);
   const id = newRoomId();
   const room = makeRoom(id);
-  room.name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Watch Party';
+  room.name = String(b.name || '').replace(/[<>"'`&\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Watch Party';
   room.private = !!b.private;
   room.key = room.private ? crypto.randomBytes(6).toString('hex') : null;
   room.chatOn = b.chat !== false;
@@ -287,6 +293,8 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
 app.get('/api/rooms/:id', wrap(async (req, res) => {
   const r = await getRoom(String(req.params.id).toLowerCase());
   if (!r) return res.json({ exists: false });
+  // a private room shows its name and head-count only to people who hold the invite key
+  if (r.private && String(req.query.k || '') !== r.key) return res.json({ exists: true, name: 'Private room', private: true, users: 0 });
   res.json({ exists: true, name: r.name, private: r.private, users: r.users.size, expiresAt: r.expiresAt });
 }));
 
@@ -328,7 +336,21 @@ const APK_URL = process.env.APK_URL || 'https://github.com/pharmamarketinghub-hu
 // In the web app, "get the app" goes to the website's download page (ads + countdown), not straight to the APK
 app.get('/app', (req, res) => res.redirect(302, (process.env.SITE_ORIGIN || (hostOf(req).endsWith('localhost') ? `http://site.localhost:${String(req.headers.host).split(':')[1] || ''}` : 'https://hoomie.in')) + '/download'));
 
-app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'room.html')));
+// Room page with link-preview tags (WhatsApp / Telegram show the room name and a picture)
+const ROOM_HTML = fsP.readFileSync(path.join(__dirname, 'public', 'room.html'), 'utf8');
+const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+app.get('/r/:id', wrap(async (req, res) => {
+  let title = 'Join me on Hoomie 🍿';
+  try {
+    const r = await getRoom(String(req.params.id).toLowerCase());
+    if (r && (!r.private || String(req.query.k || '') === r.key)) title = `Join “${r.name}” on Hoomie 🍿`;
+  } catch {}
+  const desc = 'Watch together in sync, video call, chat and play games. Tap to join – no signup needed.';
+  const img = 'https://hoomie.in/site/img/tour-poster.jpg';
+  const tags = `<meta property="og:type" content="website"><meta property="og:site_name" content="Hoomie"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:image" content="${img}"><meta name="twitter:card" content="summary_large_image"><meta name="description" content="${escHtml(desc)}">`;
+  res.set('Cache-Control', 'no-store');
+  res.type('html').send(ROOM_HTML.replace('</title>', '</title>\n' + tags));
+}));
 
 /* ---------------- Shared virtual browser (Hyperbeam) ---------------- */
 const HB_BASES = process.env.HB_BASE ? [process.env.HB_BASE] : ['https://engine.hyperbeam.com/v0', 'https://enginetest.hyperbeam.com/v0'];
@@ -456,7 +478,7 @@ function makeRoom(id) {
 }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Guest';
+const cleanName = (n) => String(n || '').replace(/[<>"'`&\\]/g, '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Guest';
 const curPos = (m) => (m.playing ? m.position + ((Date.now() - m.updatedAt) / 1000) * (m.rate || 1) : m.position);
 
 function setMedia(room, item) {
@@ -812,7 +834,7 @@ io.on('connection', (socket) => {
 
   socket.on('room:settings', (s = {}) => {
     if (!room || socket.id !== room.hostId) return;
-    if (typeof s.name === 'string' && s.name.trim()) room.name = s.name.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (typeof s.name === 'string' && s.name.trim()) room.name = s.name.replace(/[<>"'`&\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || room.name;
     if (typeof s.chat === 'boolean') room.chatOn = s.chat;
     if (typeof s.reactions === 'boolean') room.reactionsOn = s.reactions;
     if (typeof s.waitAll === 'boolean') room.waitAll = s.waitAll;

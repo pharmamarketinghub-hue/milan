@@ -5,7 +5,10 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const FREE_TOKENS = Number(process.env.FREE_TOKENS || 50);
+// Guests get a small starter pack; the rest of the welcome gift comes once, on the first Google sign-in.
+// (Clearing browser storage makes a new guest, so a big guest gift could be farmed again and again.)
+const FREE_TOKENS = Number(process.env.GUEST_TOKENS || 10);
+const GOOGLE_BONUS = Number(process.env.GOOGLE_BONUS || 40);
 const ROOM_COST = Number(process.env.ROOM_COST || 5);
 const ROOM_HOURS = Number(process.env.ROOM_HOURS || 5);
 const AD_REWARD = 1;
@@ -136,7 +139,7 @@ async function setFields(id, fields, push) {
 async function googleLogin(g, guestId) {
   const profile = { googleSub: g.sub, email: g.email || '', name: g.name || '', picture: g.picture || '', lastLogin: Date.now() };
   let a = await findByGoogle(g.sub);
-  let linked = false;
+  let linked = false, created = false;
   if (!a && guestId) {
     const guest = await get(guestId);
     if (guest && !guest.googleSub) { a = guest; linked = true; }
@@ -145,7 +148,12 @@ async function googleLogin(g, guestId) {
     const id = 'u_' + crypto.randomBytes(9).toString('base64url');
     const doc = { _id: id, secret: hash(crypto.randomBytes(24).toString('base64url')), tokens: FREE_TOKENS, created: Date.now(), adDay: today(), adCount: 0, ...profile };
     await insert(doc);
-    a = doc;
+    a = doc; created = true;
+  }
+  // One-time welcome bonus for a Google account that is new to Hoomie (accounts already on Google before this change are marked, not paid)
+  if (!a.googleBonus) {
+    if (!a.googleSub || linked || created) await addTokens(a._id, GOOGLE_BONUS, { googleBonus: true });
+    else await setFields(a._id, { googleBonus: true });
   }
   const secret = crypto.randomBytes(24).toString('base64url');
   // keep the last 10 device keys so the same Google account works on phone, laptop and app together
@@ -213,4 +221,4 @@ async function dropRoom(id) {
 }
 
 const storeKind = () => (col ? 'mongodb' : 'file');
-module.exports = { googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
+module.exports = { GOOGLE_BONUS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
