@@ -1,7 +1,41 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hoomie</title>
-<style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000;color:#f1eef8;font:16px system-ui;text-align:center;padding:24px}
-button{background:linear-gradient(135deg,#ff2d3d,#b0060f);border:0;color:#fff;padding:13px 24px;border-radius:14px;font:600 16px system-ui}</style></head>
-<body><div style="font-size:48px">📶</div><b>Could not connect to Hoomie</b><span style="color:#9b94ae">Check your internet and try again</span>
-<button onclick="location.reload()">Try again</button></body></html>
+<style>
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0a0a0c;color:#f4f2ef;font:16px system-ui,-apple-system,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+.ring{width:46px;height:46px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:#ff5466;animation:s 1s linear infinite;margin-bottom:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+b{font-size:19px}
+span{color:#a3a3ad;font-size:14px;max-width:30ch;line-height:1.45}
+button{margin-top:10px;background:#f4f2ef;border:0;color:#0a0a0c;padding:13px 26px;border-radius:14px;font:600 16px system-ui}
+</style></head>
+<body>
+<div class="ring"></div>
+<b id="t">Connecting to Hoomie…</b>
+<span id="m">This can take a few seconds when the server is waking up.</span>
+<button id="r" type="button">Try again now</button>
+<script>
+// Keep retrying the real app (never just reload this page).
+var SERVER = 'https://app.hoomie.in/';
+var tries = 0, busy = false;
+function go() { location.replace(SERVER + '?r=' + Date.now()); }
+function check() {
+  if (busy) return; busy = true; tries++;
+  var done = false;
+  var t = setTimeout(function () { if (!done) { done = true; busy = false; wait(); } }, 12000);
+  fetch(SERVER + 'api/live?t=' + Date.now(), { mode: 'no-cors', cache: 'no-store' })
+    .then(function () { if (done) return; done = true; clearTimeout(t); go(); })
+    .catch(function () { if (done) return; done = true; clearTimeout(t); busy = false; wait(); });
+}
+function wait() {
+  if (tries >= 3) {
+    document.getElementById('t').textContent = 'Could not reach Hoomie';
+    document.getElementById('m').textContent = navigator.onLine === false ? 'You look offline. Turn on mobile data or Wi-Fi.' : 'Still trying… check your internet, or tap Try again.';
+  }
+  setTimeout(check, 4000);
+}
+document.getElementById('r').onclick = function () { busy = false; go(); };
+window.addEventListener('online', function () { busy = false; check(); });
+setTimeout(check, 800);
+</script>
+</body></html>
