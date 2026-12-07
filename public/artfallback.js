@@ -21,7 +21,7 @@
     if (!k || img.dataset.fb || img.getAttribute('src')) return;
     if (!ART.has(k)) return swap(img);
     img.loading = 'lazy'; img.decoding = 'async';
-    img.src = '/art/' + k + '.webp?v=1';
+    img.src = '/art/' + k + '.webp?v=2';
     img.classList.add('artimg');
   };
   const scan = () => { document.querySelectorAll('img[data-art]').forEach(load); document.querySelectorAll('img[src*="/art/"]').forEach(check); };

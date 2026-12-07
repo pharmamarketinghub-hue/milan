@@ -983,3 +983,12 @@ img.artimg { background: #121214; display: block; }
   .hero h2 { font-size: 32px; }
 }
 #stageEmpty { background: radial-gradient(ellipse at center, rgba(8,8,10,.55), rgba(8,8,10,.92) 70%), url(/art/hero.webp?v=1) center / cover no-repeat; }
+
+/* Refresh, part 3: no red glow on cards or art – clean neutral depth only */
+:root { --glow: 0 16px 34px -18px rgba(0,0,0,.95); }
+.gcard::before { display: none; }
+.gcard, .qcard.art, .feat > button { background: #141417; }
+.gcard:hover, .qcard.art:hover, .gtile:hover img { border-color: rgba(255,255,255,.18); box-shadow: var(--glow); }
+.gtile img { box-shadow: 0 12px 26px -14px rgba(0,0,0,.95); }
+.globby .lart { box-shadow: 0 16px 34px -18px rgba(0,0,0,.95); }
+img.artimg { background: #16161a; }
