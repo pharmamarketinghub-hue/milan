@@ -8,14 +8,14 @@
     const d = document.createElement('div');
     d.className = 'artfb ' + (img.className || '');
     const IMG = { movie: 'movie', screen: 'screen', games: 'games' };
-    const EMOJI = { memorygame: '🃏', snakes: '🐍', rps: '✊', wordchain: '🔤' };
+    const EMOJI = { memorygame: '🃏', snakes: '🐍', rps: '✊', wordchain: '🔤', antakshari: '🎤', tambola: '🎱', predict: '🏏' };
     d.innerHTML = EMOJI[m[1]] ? `<span class="artemoji">${EMOJI[m[1]]}</span>` : IMG[m[1]] ? `<i class="ic img i-${IMG[m[1]]}"></i>` : `<svg class="ic"><use href="/icons.svg#i-${MAP[m[1]] || 'sparkles'}"/></svg>`;
     img.replaceWith(d);
   }
   const check = (img) => { if (img.complete && !img.naturalWidth && img.getAttribute('src')?.includes('/art/')) swap(img); };
   document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') swap(e.target); }, true);
   // Real artwork (small webp files in /art). Anything not listed falls back to a flat icon tile.
-  const ART = new Set(['ludo', 'chess', 'draw', 'ttt', 'c4', 'couple', 'memorygame', 'snakes', 'rps', 'wordchain', 'watch', 'movie', 'screen', 'games', 'sleep', 'nudge', 'memory', 'schedule', 'voice']);
+  const ART = new Set(['ludo', 'chess', 'draw', 'ttt', 'c4', 'couple', 'memorygame', 'snakes', 'rps', 'wordchain', 'watch', 'movie', 'screen', 'games', 'sleep', 'nudge', 'memory', 'schedule', 'voice', 'antakshari', 'tambola', 'predict', 'friends', 'bell', 'live', 'dq', 'touch', 'night']);
   const load = (img) => {
     const k = img.dataset.art;
     if (!k || img.dataset.fb || img.getAttribute('src')) return;

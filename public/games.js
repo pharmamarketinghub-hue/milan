@@ -17,6 +17,9 @@
     { type: 'snakes', title: 'Snakes & Ladders', sub: '2–4 players', art: 'snakes' },
     { type: 'rps', title: 'Rock Paper Scissors', sub: 'First to 3', art: 'rps' },
     { type: 'wordchain', title: 'Word Chain', sub: 'Last letter → next word', art: 'wordchain' },
+    { type: 'antakshari', title: 'Antakshari', sub: 'Sing on the call', art: 'antakshari' },
+    { type: 'tambola', title: 'Tambola', sub: 'Housie · 2–12 players', art: 'tambola' },
+    { type: 'predict', title: 'Match Predictor', sub: 'Cricket night game', art: 'predict' },
   ];
   const TALK_MODES = { wyr: 'Would You Rather', likely: 'Who’s More Likely', quiz: 'How Well Do You Know Me', daily: 'Daily Question', truth: 'Truth or Dare' };
 
@@ -428,8 +431,99 @@
       overBanner());
   }
 
+
+  /* ---------------------------------------------------------------- Antakshari */
+  const secsLeft = () => Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000));
+  function antakshari() {
+    const singer = G.players[G.turn]?.id;
+    const mine = singer === me();
+    let stage;
+    if (G.phase !== 'play') stage = null;
+    else if (G.stage === 'sing') {
+      stage = mine
+        ? h('form', { class: 'dform', onsubmit: (e) => { e.preventDefault(); const i = e.target.querySelector('input'); if (i.value.trim()) act({ type: 'sing', song: i.value.trim() }); } },
+            h('input', { placeholder: `Song you sang, starting with “${G.letter.toUpperCase()}”`, maxlength: 60, autocomplete: 'off' }), h('button', { class: 'send', html: ic('send') }))
+        : h('p', { class: 'muted' }, `🎤 ${name(singer)} is singing a song starting with “${G.letter.toUpperCase()}”… listen on the call!`);
+    } else {
+      const canVote = isPlayer() && !mine;
+      stage = h('div', { class: 'akvote' }, h('p', {}, h('b', {}, name(singer)), ' sang ', h('b', {}, `“${G.song}”`)),
+        canVote ? h('div', { class: 'row2' },
+          h('button', { class: 'ghost-btn big' + (G.myVote === false ? ' on' : ''), onclick: () => act({ type: 'vote', ok: false }) }, '👎 Wrong'),
+          h('button', { class: 'primary big' + (G.myVote === true ? ' on' : ''), onclick: () => act({ type: 'vote', ok: true }) }, '👍 Correct!'))
+          : h('p', { class: 'muted small' }, `Waiting for votes · ${G.voted}/${G.players.length - 1}`));
+    }
+    return h('div', { class: 'gwrap' },
+      h('div', { class: 'dscores' }, ...G.players.map((p, i) => h('span', { class: 'gp' + (i === G.turn && G.phase === 'play' ? ' drawer' : '') }, `${p.id === me() ? 'You' : p.name} · ${G.scores[p.id] || 0}`))),
+      G.phase === 'play' ? h('div', { class: 'akletter' }, h('small', {}, `Round ${G.round}/${G.rounds} · ${G.stage === 'sing' ? 'Sing a song starting with' : 'Vote now'}`), h('b', {}, G.letter.toUpperCase()), h('span', { class: 'dtimer' }, h('span', { html: ic('timer') }), secsLeft() + 's')) : null,
+      stage,
+      mine && G.phase === 'play' && G.stage === 'sing' ? h('button', { class: 'linkbtn', onclick: () => act({ type: 'pass' }) }, 'Pass this turn') : null,
+      G.log?.length ? h('div', { class: 'aklog' }, ...G.log.slice(0, 4).map((l) => h('div', {}, l.pass ? `⏭ ${name(l.by)} passed` : `${l.ok ? '✅' : '❌'} ${name(l.by)} – “${l.song}”`))) : null,
+      overBanner());
+  }
+
+  /* ---------------------------------------------------------------- Tambola */
+  const tbMarks = new Set();
+  function tambola() {
+    if (!(G.called || []).length) tbMarks.clear();
+    const called = new Set(G.called || []);
+    const t = G.ticket;
+    const ticket = t ? h('div', { class: 'tbticket' }, ...t.flat().map((n) => n
+      ? h('button', { class: 'tbcell' + (tbMarks.has(n) ? ' mark' : '') + (called.has(n) ? ' called' : ''), onclick: (e) => { if (tbMarks.has(n)) tbMarks.delete(n); else tbMarks.add(n); e.currentTarget.classList.toggle('mark'); } }, String(n))
+      : h('span', { class: 'tbcell empty' }))) : h('p', { class: 'muted' }, 'You are watching this game');
+    const prizes = Object.entries(G.prizeInfo || {}).map(([k, v]) => {
+      const by = G.prizes[k];
+      return h('button', { class: 'tbprize' + (by ? ' won' : ''), disabled: !!by || !t || G.phase !== 'play', onclick: () => act({ type: 'claim', prize: k }) },
+        h('b', {}, v.label), h('small', {}, by ? '🏆 ' + name(by) : `${v.pts} pts`));
+    });
+    return h('div', { class: 'gwrap' },
+      h('div', { class: 'tbnow' },
+        h('div', { class: 'tbball' }, G.now ? String(G.now) : '–'),
+        h('div', {}, h('b', {}, G.paused ? 'Paused' : G.now ? 'Number called' : 'Starting…'), h('small', { class: 'muted' }, `${G.called.length}/90 called · next in `, h('span', { class: 'dtimer' }, secsLeft() + 's'))),
+        G.host === me() && G.phase === 'play' ? h('button', { class: 'ghost-btn small', onclick: () => act({ type: 'pause' }) }, G.paused ? '▶ Resume' : '⏸ Pause') : null),
+      h('div', { class: 'tbrecent' }, ...(G.called || []).slice(-8).reverse().map((n, i) => h('span', { class: i === 0 ? 'on' : '' }, String(n)))),
+      ticket,
+      h('p', { class: 'muted small' }, 'Tap numbers to mark them. Claim a prize when it is complete – the game checks it.'),
+      h('div', { class: 'tbprizes' }, ...prizes),
+      G.last ? h('div', { class: 'gtag ok' }, `🎉 ${name(G.last.by)} won ${G.prizeInfo[G.last.prize]?.label}!`) : null,
+      h('div', { class: 'dscores' }, ...G.players.map((p) => h('span', { class: 'gp' }, `${p.id === me() ? 'You' : p.name} · ${G.scores[p.id] || 0}`))),
+      overBanner());
+  }
+
+  /* ---------------------------------------------------------------- Match Predictor */
+  let predTeams = ['Team A', 'Team B'];
+  function predict() {
+    const host = G.host === me();
+    let main;
+    if (G.state === 'idle') {
+      main = host
+        ? h('div', { class: 'predask' },
+            h('b', {}, 'Ask the room a question'),
+            h('div', { class: 'row2' },
+              h('input', { value: predTeams[0], maxlength: 30, placeholder: 'Team A', oninput: (e) => (predTeams[0] = e.target.value) }),
+              h('input', { value: predTeams[1], maxlength: 30, placeholder: 'Team B', oninput: (e) => (predTeams[1] = e.target.value) })),
+            h('div', { class: 'predpresets' }, ...G.presets.map((q, i) => h('button', { class: 'chip', onclick: () => act({ type: 'ask', preset: i, teams: predTeams }) }, q))),
+            h('form', { class: 'dform', onsubmit: (e) => { e.preventDefault(); const [qi, oi] = e.target.querySelectorAll('input'); act({ type: 'ask', q: qi.value, opts: oi.value.split(',') }); } },
+              h('input', { placeholder: 'Your own question', maxlength: 80 }), h('input', { placeholder: 'Options, comma separated', maxlength: 120 }), h('button', { class: 'send', html: ic('send') })))
+        : h('p', { class: 'muted' }, `🏏 Waiting for ${name(G.host)} to ask the next question…`);
+    } else {
+      main = h('div', { class: 'tcard' }, h('b', {}, G.q),
+        h('div', { class: 'topts' }, ...G.opts.map((o, i) => h('button', { class: 'topt' + (G.myPick === i ? ' on' : ''), disabled: G.state !== 'open' || !isPlayer(), onclick: () => act({ type: 'pick', i }) },
+          o, G.counts ? h('small', {}, `${G.counts[i]} vote${G.counts[i] === 1 ? '' : 's'}`) : null))),
+        h('p', { class: 'muted small' }, G.state === 'open' ? `${G.picked} picked · ${host ? 'lock when the over starts' : 'pick before the host locks'}` : host ? 'Tap the right answer when it happens' : 'Locked – waiting for the result'),
+        host ? (G.state === 'open'
+          ? h('button', { class: 'primary block', onclick: () => act({ type: 'lock' }) }, '🔒 Lock picks')
+          : h('div', { class: 'predres' }, ...G.opts.map((o, i) => h('button', { class: 'ghost-btn', onclick: () => act({ type: 'resolve', i }) }, '✓ ' + o)))) : null);
+    }
+    return h('div', { class: 'gwrap' },
+      h('div', { class: 'dscores' }, ...G.players.map((p) => h('span', { class: 'gp' }, `${p.id === me() ? 'You' : p.name} · ${G.scores[p.id] || 0}`))),
+      main,
+      G.history?.length ? h('div', { class: 'aklog' }, ...G.history.map((x) => h('div', {}, `${x.q} → ${x.a} · ${x.right}/${x.total} right`))) : null,
+      host && G.phase === 'play' ? h('button', { class: 'linkbtn', onclick: () => act({ type: 'finish' }) }, 'Finish & show winner') : null,
+      overBanner());
+  }
+
   /* ---------------------------------------------------------------- render */
-  const VIEWS = { tictactoe, connect4, chess, ludo, draw: drawGame, talk, rps, memory, snakes, wordchain };
+  const VIEWS = { tictactoe, connect4, chess, ludo, draw: drawGame, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict };
   let timerT = null;
   function render() {
     renderPill();
@@ -442,6 +536,9 @@
     if (G.phase === 'lobby') { body.replaceChildren(lobby(), top); return; }
     if (G.type === 'draw' && drawing) return; // don't interrupt a stroke
     body.replaceChildren(VIEWS[G.type](), top);
+    if ((G.type === 'antakshari' || G.type === 'tambola') && G.phase === 'play') timerT = setInterval(() => {
+      const el = $('.dtimer', body); if (el && G) el.lastChild.textContent = Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's';
+    }, 500);
     if (G.type === 'wordchain' && G.phase === 'play') timerT = setInterval(() => {
       const el = $('.dtimer', body); if (el && G) el.lastChild.textContent = Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's';
     }, 500);

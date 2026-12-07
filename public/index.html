@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/style.css">
 <script src="/artfallback.js"></script>
 <script src="/wallet.js"></script>
+<script src="/socket.io/socket.io.js" defer></script>
 </head>
 <body class="home">
 
@@ -77,6 +78,8 @@
   <header class="apphead">
     <div class="brandrow"><img src="/icons/mark.png" alt=""><b>Hoomie</b></div>
     <span id="tokSlot"></span>
+    <button class="icon-btn hbtn" id="friendsBtn" title="Friends" aria-label="Friends"><img src="/art/friends.webp?v=2" alt="" class="hico"><i class="hbadge hidden" id="frBadge"></i></button>
+    <button class="icon-btn hbtn" id="bellBtn" title="Notifications" aria-label="Notifications"><img src="/art/bell.webp?v=2" alt="" class="hico"><i class="hbadge hidden" id="bellBadge"></i></button>
     <button class="avatar-btn" id="meBtn" title="Profile &amp; settings"></button>
   </header>
   <div class="chips">
@@ -109,7 +112,10 @@
     <label class="icon-btn" title="Set date"><svg class="ic "><use href="/icons.svg#i-calendar-clock"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
   </div>
 
+  <div class="dqcard" id="dqCard"></div>
+
   <div class="sect"><h3><span class="livedot"></span> Live now</h3><button class="linkbtn" id="liveRefresh" type="button">Refresh</button></div>
+  <div class="chips livecats" id="liveCats"></div>
   <div class="liverow" id="liveRow"><div class="empty-card">Loading live rooms…</div></div>
 
   <div class="sect"><h3>Quick Start</h3></div>
@@ -130,12 +136,18 @@
     <button class="gtile" data-go="create" data-type="games"><img data-art="memorygame" alt=""><b>Memory Match</b></button>
     <button class="gtile" data-go="create" data-type="games"><img data-art="wordchain" alt=""><b>Word Chain</b></button>
     <button class="gtile" data-go="create" data-type="games"><img data-art="rps" alt=""><b>Rock Paper Scissors</b></button>
+    <button class="gtile" data-go="create" data-type="games"><img data-art="antakshari" alt=""><b>Antakshari</b></button>
+    <button class="gtile" data-go="create" data-type="games"><img data-art="tambola" alt=""><b>Tambola</b></button>
+    <button class="gtile" data-go="create" data-type="games"><img data-art="predict" alt=""><b>Match Predictor</b></button>
     <button class="gtile" data-go="create" data-type="games"><img data-art="c4" alt=""><b>Connect 4</b></button>
     <button class="gtile" data-go="create" data-type="games"><img data-art="ttt" alt=""><b>Tic-Tac-Toe</b></button>
   </div>
 
   <div class="sect"><h3>Long Distance Toolkit</h3></div>
   <div class="feat">
+    <button type="button" data-tool="dq"><img data-art="dq" alt=""><b>Daily Question</b><small>One question a day – answers show when you both reply</small></button>
+    <button type="button" data-tool="touch"><img data-art="touch" alt=""><b>Touch Heart</b><small>Hold the heart together – both phones buzz</small></button>
+    <button type="button" data-tool="night"><img data-art="night" alt=""><b>Good Night</b><small>Send a sweet good night and sleep on call</small></button>
     <button type="button" data-tool="sleep"><img data-art="sleep" alt=""><b>Sleep Together</b><small>Stay on call with calming sounds</small></button>
     <button type="button" data-tool="nudge"><img data-art="nudge" alt=""><b>Miss You 💓</b><small>One tap – their phone buzzes</small></button>
     <button type="button" data-tool="memory"><img data-art="memory" alt=""><b>Memories</b><small>Photo cards of your time together</small></button>
@@ -159,6 +171,11 @@
   <div class="pad">
     <label class="lbl">Room name</label>
     <input id="roomName" maxlength="40" value="Movie Night">
+    <div class="livefields" id="liveFields">
+      <label class="lbl">Live category</label>
+      <select id="roomCat"><option value="hangout">🛋️ Hangout</option><option value="movies">🎬 Movies</option><option value="music">🎵 Music</option><option value="gaming">🎮 Gaming</option><option value="cricket">🏏 Cricket</option><option value="chat">💬 Chat</option><option value="hindi">🇮🇳 Hindi</option></select>
+      <input id="roomDesc" maxlength="120" placeholder="One line about your Live room (optional)">
+    </div>
     <div class="types" id="types">
       <button class="type" data-type="file"><i class="ic img i-movie lg"></i>Movie / Show</button>
       <button class="type on" data-type="youtube"><svg class="ic lg"><use href="/icons.svg#i-play"/></svg>YouTube</button>
@@ -212,6 +229,26 @@
   </div>
 </section>
 
+<!-- 8. Friends -->
+<section class="screen friends-scr hidden" id="sFriends">
+  <header class="navhead"><button class="back" data-back><svg class="ic "><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Friends</h2><span></span></header>
+  <div class="pad">
+    <div class="mycode" id="myCode"></div>
+    <form class="addfr" id="addFr"><span>@</span><input id="addFrIn" placeholder="Add a friend by username" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="21"><button class="primary">Add</button></form>
+    <div id="frReqs"></div>
+    <div class="sect"><h3>Your friends</h3><small class="muted" id="frCount"></small></div>
+    <div class="frlist" id="frList"></div>
+  </div>
+</section>
+
+<div class="sheet-wrap hidden" id="notifSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>Notifications</h3>
+    <div class="nlist" id="nList"></div>
+  </div>
+</div>
+
 <!-- 7. Settings & profile -->
 <section class="screen settings-scr hidden" id="sSettings">
   <header class="navhead"><button class="back" data-back><svg class="ic "><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Settings</h2><span></span></header>
@@ -224,6 +261,8 @@
     <label class="lbl">Profile</label>
     <div class="settings pfform">
       <div class="field"><span>Name</span><input id="pfName" maxlength="24" placeholder="Your name" autocomplete="nickname"></div>
+      <div class="field"><span>Username</span><div class="unamebox"><b>@</b><input id="pfUname" maxlength="20" placeholder="pick_a_username" autocapitalize="none" autocomplete="off" spellcheck="false"></div></div>
+      <div class="unamehint" id="unameHint">Friends can add you with your username</div>
       <div class="field"><span>Bio</span><input id="pfBio" maxlength="80" placeholder="Movie lover · Bangalore ↔ Delhi"></div>
       <div class="field col"><span>Avatar</span><div class="emojis" id="pfEmoji"></div></div>
       <div class="field col"><span>Colour</span><div class="swatches" id="pfColor"></div></div>
@@ -235,6 +274,11 @@
       <div class="srow" id="acctGoogle"></div>
       <div class="srow"><span class="si">◎</span><span class="st"><b>Tokens</b><small id="acctTokens">–</small></span><button class="ghost-btn small" id="acctGet" type="button">Get more</button></div>
       <div class="srow"><span class="si">#</span><span class="st"><b>Account ID</b><small id="acctId">–</small></span><button class="ghost-btn small" id="acctCopy" type="button">Copy</button></div>
+    </div>
+
+    <label class="lbl">Notifications</label>
+    <div class="settings">
+      <div class="srow"><span class="si">🔔</span><span class="st"><b>Push notifications</b><small id="pushState">Friend requests, invites and nudges</small></span><button class="ghost-btn small" id="pushBtn" type="button">Turn on</button></div>
     </div>
 
     <label class="lbl">Watching</label>
@@ -336,6 +380,7 @@
     const n = $('#nameIn').value.trim();
     if (!n) return $('#nameIn').focus();
     S('name', n.slice(0, 24));
+    window.HW?.api('/api/profile', { name: n.slice(0, 24), ...L('profile', {}) }).catch(() => {});
     renderHome(); show('sHome', false);
   };
   $('#meBtn').onclick = () => { renderSettings(); show('sSettings'); };
@@ -389,7 +434,9 @@
     $('#prQuality').value = L('quality', 'hd');
     $('#prLow').checked = !!L('lowData', false);
     $('#prLive').checked = !!L('goLive', false);
-    renderDraft(); renderAccount();
+    $('#pfUname').value = window.HW?.me?.uname || '';
+    $('#unameHint').textContent = 'Friends can add you with your username'; $('#unameHint').className = 'unamehint';
+    renderDraft(); renderAccount(); renderPush();
   }
   function renderDraft() {
     const name = $('#pfName').value.trim() || L('name', '') || 'You';
@@ -403,6 +450,7 @@
   $('#pfSave').onclick = async () => {
     const name = $('#pfName').value.trim().slice(0, 24);
     if (!name) { toast('Please type your name'); return $('#pfName').focus(); }
+    if (!(await saveUname())) return;
     const p = { emoji: draft.emoji, color: draft.color, bio: $('#pfBio').value.trim().slice(0, 80) };
     S('name', name); S('profile', p);
     renderHome();
@@ -467,7 +515,8 @@
     const row = $('#liveRow');
     try {
       const j = await fetch('/api/live', { cache: 'no-store' }).then((r) => r.json());
-      const list = j.rooms || [];
+      const list = (j.rooms || []).filter((r) => liveCat === 'all' || r.cat === liveCat);
+      if (!list.length && liveCat !== 'all') { row.innerHTML = '<div class="empty-card">No Live rooms in this category right now.</div>'; return; }
       if (!list.length) { row.innerHTML = '<div class="empty-card">No one is live right now. Create a room and turn on <b>Go Live</b> to be the first 🔴</div>'; return; }
       row.replaceChildren(...list.map((r) => {
         const a = document.createElement('button');
@@ -478,7 +527,7 @@
         a.querySelector('.lviewers').textContent = `👥 ${r.users}/${r.max}`;
         a.querySelector('b').textContent = r.name;
         a.querySelector('small').textContent = r.what;
-        a.querySelector('.lhost').textContent = r.host ? 'Host: ' + r.host : '';
+        a.querySelector('.lhost').textContent = (r.desc ? r.desc + ' · ' : '') + (r.host ? 'Host: ' + r.host : '');
         a.onclick = () => joinLive(r);
         return a;
       }));
@@ -497,7 +546,179 @@
   setInterval(() => { if (!document.hidden && !$('#sHome').classList.contains('hidden')) loadLive(); }, 30000);
   $('#chipLive').onclick = () => { $('#liveRow').scrollIntoView({ behavior: 'smooth', block: 'center' }); loadLive(); };
   $('#optLive').checked = !!L('goLive', false);
+  const syncLiveFields = () => $('#liveFields').classList.toggle('hidden', !$('#optLive').checked || $('#optPrivate').checked);
+  $('#optLive').addEventListener('change', syncLiveFields); $('#optPrivate').addEventListener('change', syncLiveFields); syncLiveFields();
   $('#optPrivate').addEventListener('change', (e) => { $('#optLiveRow').classList.toggle('disabled', e.target.checked); if (e.target.checked) $('#optLive').checked = false; });
+
+
+  // ---------- friends, notifications, daily couple question ----------
+  const P = async (u, b) => { const r = await window.HW.api(u, b); if (r && r.error) throw new Error(r.error); return r; };
+  const GET = (path) => fetch(path, { headers: window.HW.headers(), cache: 'no-store' }).then((r) => r.json());
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let SOC = null;
+  const avHtml = (f, cls = 'fav') => `<span class="${cls}" style="${f.color ? `background:linear-gradient(135deg,${esc(f.color)},${esc(f.color)}bb)` : ''}">${esc(f.emoji || (f.name || '?').replace('@', '').trim()[0]?.toUpperCase() || '?')}</span>`;
+  async function loadSocial() {
+    if (!window.HW?.me) return;
+    try { SOC = await GET('/api/social'); } catch { return; }
+    $('#bellBadge').textContent = SOC.unread > 9 ? '9+' : SOC.unread;
+    $('#bellBadge').classList.toggle('hidden', !SOC.unread);
+    $('#frBadge').textContent = SOC.requests.length;
+    $('#frBadge').classList.toggle('hidden', !SOC.requests.length);
+    if (!$('#sFriends').classList.contains('hidden')) renderFriends();
+    if (!$('#notifSheet').classList.contains('hidden')) renderNotifs();
+  }
+  function renderFriends() {
+    if (!SOC) return;
+    const u = SOC.me.uname;
+    $('#myCode').innerHTML = u
+      ? `<div><small class="muted">Your username</small><b>@${esc(u)}</b></div><button class="ghost-btn small" type="button" id="shareMe">Share</button>`
+      : `<div><b>Pick a username</b><small class="muted">Friends add you with it</small></div><button class="primary small" type="button" id="pickU">Set it</button>`;
+    $('#shareMe')?.addEventListener('click', () => { const t = `Add me on Hoomie: @${u} – https://hoomie.in`; navigator.share ? navigator.share({ text: t }).catch(() => {}) : window.HMCopy('Share this with your friends:', t); });
+    $('#pickU')?.addEventListener('click', () => { renderSettings(); show('sSettings'); setTimeout(() => $('#pfUname').focus(), 300); });
+    $('#frReqs').innerHTML = SOC.requests.length ? '<div class="sect"><h3>Friend requests</h3></div>' + SOC.requests.map((r) => `<div class="frrow">${avHtml(r)}<div class="grow"><b>${esc(r.name)}</b><small>@${esc(r.uname)}</small></div><button class="ghost-btn small" data-dec="${esc(r.id)}">Decline</button><button class="primary small" data-acc="${esc(r.id)}">Accept</button></div>`).join('') : '';
+    $('#frCount').textContent = SOC.friends.length ? `${SOC.friends.filter((f) => f.online).length} online` : '';
+    $('#frList').innerHTML = SOC.friends.length ? SOC.friends.map((f) => `
+      <div class="frrow${f.partner ? ' partner' : ''}">
+        <div class="favwrap">${avHtml(f)}<i class="dot ${f.online ? 'on' : ''}"></i></div>
+        <div class="grow"><b>${esc(f.name)}${f.partner ? ' ❤️' : ''}</b><small>@${esc(f.uname)} · ${f.room ? 'In “' + esc(f.room.name) + '”' : f.online ? 'Online' : 'Offline'}</small>${f.bio ? `<small class="bio">${esc(f.bio)}</small>` : ''}</div>
+        ${f.room ? `<button class="primary small" data-join="${esc(f.room.id)}">Join</button>` : ''}
+        <button class="icon-btn" title="Miss you" data-nudge="${esc(f.id)}">💓</button>
+        <button class="icon-btn" title="More" data-more="${esc(f.id)}">⋯</button>
+      </div>`).join('') : '<div class="empty-card">No friends yet. Ask your friends for their Hoomie username and add them above.</div>';
+  }
+  $('#frReqs').onclick = async (e) => {
+    const acc = e.target.dataset.acc, dec = e.target.dataset.dec;
+    if (!acc && !dec) return;
+    await P('/api/friends/respond', { id: acc || dec, accept: !!acc }).catch((er) => toast(er.message));
+    if (acc) toast('You are now friends 🎉');
+    loadSocial();
+  };
+  $('#frList').onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.join) return (location.href = roomUrl(b.dataset.join));
+    if (b.dataset.nudge) { try { await P('/api/friends/nudge', { id: b.dataset.nudge }); toast('💓 Sent'); } catch (er) { toast(er.message); } return; }
+    if (b.dataset.more) {
+      const f = SOC.friends.find((x) => x.id === b.dataset.more); if (!f) return;
+      const choice = await moreMenu(f);
+      if (choice === 'partner') { const r = await P('/api/friends/partner', { id: f.partner || f.partnerAsked ? null : f.id }).catch((er) => toast(er.message)); if (r) toast(f.partner || f.partnerAsked ? 'Partner removed' : r.mutual ? 'You are partners now ❤️' : '❤️ Partner request sent'); }
+      if (choice === 'remove' && await window.HMConfirm(`Remove ${f.name} from your friends?`, 'Remove', { danger: true })) await P('/api/friends/remove', { id: f.id }).catch(() => {});
+      loadSocial(); renderDQ();
+    }
+  };
+  function moreMenu(f) {
+    return new Promise((done) => {
+      const w = document.createElement('div'); w.className = 'hmdlg';
+      w.innerHTML = `<div class="hmdlg-card reportcard"><b>${esc(f.name)}</b><button class="ghost-btn block" data-v="partner">${f.partner || f.partnerAsked ? '💔 Remove as partner' : '❤️ Make my partner'}</button><button class="ghost-btn block" data-v="remove">Remove friend</button><button class="linkbtn" data-v="">Cancel</button></div>`;
+      w.onclick = (e) => { const v = e.target.dataset?.v; if (v !== undefined || e.target === w) { w.remove(); done(v || null); } };
+      document.body.append(w);
+    });
+  }
+  $('#addFr').onsubmit = async (e) => {
+    e.preventDefault();
+    const u = $('#addFrIn').value.trim().replace(/^@/, '');
+    if (!u) return;
+    try { const r = await P('/api/friends/request', { u }); toast(r.friends ? 'You are now friends 🎉' : r.already ? 'Already friends' : 'Request sent ✓'); $('#addFrIn').value = ''; } catch (er) { toast(er.message); }
+    loadSocial();
+  };
+  $('#friendsBtn').onclick = () => { show('sFriends'); renderFriends(); loadSocial(); };
+  // notifications
+  const NTXT = { freq: (n) => `<b>${esc(n.from?.name)}</b> sent you a friend request`, faccept: (n) => `<b>${esc(n.from?.name)}</b> accepted your friend request`, invite: (n) => `<b>${esc(n.from?.name)}</b> invited you to “${esc(n.d?.name)}”`, nudge: (n) => `<b>${esc(n.from?.name)}</b> misses you 💓`, pask: (n) => `<b>${esc(n.from?.name)}</b> picked you as their partner ❤️`, pdone: (n) => `You and <b>${esc(n.from?.name)}</b> are partners ❤️`, dq: (n) => `<b>${esc(n.from?.name)}</b> answered today’s couple question` };
+  function renderNotifs() {
+    const list = SOC?.notifs || [];
+    $('#nList').innerHTML = list.length ? list.map((n) => `<button class="nrow${n.read ? '' : ' unread'}" data-t="${esc(n.t)}" data-url="${esc(n.d?.url || '')}">${n.from ? avHtml(n.from) : '<span class="fav">🔔</span>'}<span class="grow"><span class="ntxt">${(NTXT[n.t] || (() => 'Update'))(n)}</span><small>${new Date(n.ts).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></span></button>`).join('') : '<div class="empty-card">No notifications yet.</div>';
+  }
+  $('#nList').onclick = (e) => {
+    const b = e.target.closest('.nrow'); if (!b) return;
+    $('#notifSheet').classList.add('hidden');
+    if (b.dataset.url) return (location.href = b.dataset.url);
+    if (['freq', 'faccept', 'pask', 'pdone'].includes(b.dataset.t)) { show('sFriends'); renderFriends(); }
+    if (b.dataset.t === 'dq') $('#dqCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  $('#bellBtn').onclick = async () => {
+    $('#notifSheet').classList.remove('hidden'); renderNotifs();
+    if (SOC?.unread) { await P('/api/notifs/read', {}).catch(() => {}); loadSocial(); }
+  };
+  $('#notifSheet').onclick = (e) => { if (e.target.id === 'notifSheet') e.target.classList.add('hidden'); };
+
+  // Daily Couple Question
+  async function renderDQ() {
+    const box = $('#dqCard');
+    if (!window.HW?.me) return;
+    let d; try { d = await GET('/api/dq'); } catch { return; }
+    if (!d.partner) {
+      box.innerHTML = `<div class="dqhead"><span>💞 Daily Couple Question</span></div><p class="dqq">${esc(d.q)}</p><p class="muted small">Pick your partner in Friends to answer together – answers show when you both reply.</p><button class="ghost-btn small" type="button" id="dqFriends">Open Friends</button>`;
+      $('#dqFriends').onclick = () => $('#friendsBtn').click();
+      return;
+    }
+    const head = `<div class="dqhead"><span>💞 Today with ${esc(d.partner.name)}</span>${d.streak > 1 ? `<span class="dqstreak">🔥 ${d.streak}</span>` : ''}</div><p class="dqq">${esc(d.q)}</p>`;
+    if (!d.mine) {
+      box.innerHTML = head + `<form id="dqForm" class="dqform"><textarea maxlength="300" rows="2" placeholder="Your answer… ${d.partnerDone ? esc(d.partner.name) + ' already answered!' : ''}"></textarea><button class="primary small">Send</button></form>`;
+      $('#dqForm').onsubmit = async (e) => { e.preventDefault(); const a = e.target.querySelector('textarea').value.trim(); if (!a) return; try { await P('/api/dq', { a }); renderDQ(); } catch (er) { toast(er.message); } };
+    } else if (!d.theirs) {
+      box.innerHTML = head + `<div class="dqans"><small>You</small><p>${esc(d.mine)}</p></div><p class="muted small">Waiting for ${esc(d.partner.name)} to answer… we will notify you.</p>`;
+    } else {
+      box.innerHTML = head + `<div class="dqans"><small>You</small><p>${esc(d.mine)}</p></div><div class="dqans them"><small>${esc(d.partner.name)}</small><p>${esc(d.theirs)}</p></div>`;
+    }
+  }
+
+  // Username in Settings
+  let unameT = 0;
+  $('#pfUname').oninput = () => {
+    const v = $('#pfUname').value.toLowerCase().replace(/[^a-z0-9_.]/g, '');
+    if (v !== $('#pfUname').value) $('#pfUname').value = v;
+    clearTimeout(unameT);
+    const hint = $('#unameHint');
+    if (!v || v === (window.HW?.me?.uname || '')) { hint.textContent = 'Friends can add you with your username'; hint.className = 'unamehint'; return; }
+    hint.textContent = 'Checking…'; hint.className = 'unamehint';
+    unameT = setTimeout(async () => { try { const r = await GET('/api/username/check?u=' + encodeURIComponent(v)); hint.textContent = r.ok ? `@${v} is available ✓` : r.error; hint.className = 'unamehint ' + (r.ok ? 'ok' : 'bad'); } catch {} }, 400);
+  };
+  async function saveUname() {
+    const v = $('#pfUname').value.trim();
+    if (!v || v === (window.HW?.me?.uname || '')) return true;
+    try { await P('/api/username', { u: v }); await window.HW.refresh(); return true; } catch (er) { toast(er.message); $('#unameHint').textContent = er.message; $('#unameHint').className = 'unamehint bad'; return false; }
+  }
+
+  // Push notifications (browsers; the Android app shows them inside Hoomie)
+  function urlB64(b) { const p = '='.repeat((4 - (b.length % 4)) % 4); const r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); }
+  function renderPush() {
+    const btn = $('#pushBtn'), st = $('#pushState');
+    if (isApp || !('serviceWorker' in navigator) || !('PushManager' in window)) { btn.classList.add('hidden'); st.textContent = isApp ? 'In the app you see them under 🔔 on the home screen' : 'This browser does not support push'; return; }
+    if (Notification.permission === 'granted' && L('pushOn', false)) { btn.textContent = 'Test'; st.textContent = 'On ✓ – friend requests, invites and nudges'; }
+    else if (Notification.permission === 'denied') { btn.classList.add('hidden'); st.textContent = 'Blocked – allow notifications for hoomie in your browser settings'; }
+  }
+  $('#pushBtn').onclick = async () => {
+    try {
+      if (L('pushOn', false) && Notification.permission === 'granted') { await P('/api/push/test', {}); return toast('Test notification sent 🔔'); }
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { renderPush(); return toast('Notifications were not allowed'); }
+      const key = SOC?.pushKey || (await GET('/api/social')).pushKey;
+      if (!key) return toast('Notifications are not ready on the server yet');
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(key) }));
+      await P('/api/push/sub', { sub: sub.toJSON() });
+      S('pushOn', true); renderPush(); toast('Notifications are on 🔔');
+    } catch (er) { toast('Could not turn on notifications: ' + (er.message || er)); }
+  };
+
+  // live connection on the home screen: online status, instant notifications, "miss you" buzz
+  function connectHome() {
+    if (!window.io || window.__homeSock) return;
+    let creds = null; try { creds = JSON.parse(localStorage.getItem('hoomie.acct') || 'null'); } catch {}
+    if (!creds?.id) return;
+    const sk = (window.__homeSock = window.io({ transports: ['websocket', 'polling'] }));
+    sk.on('connect', () => sk.emit('hello', { id: creds.id, secret: creds.secret }, () => {}));
+    sk.on('notif', (n) => { const t = (NTXT[n.t] || (() => 'New notification'))(n).replace(/<[^>]+>/g, ''); toast('🔔 ' + t); loadSocial(); if (n.t === 'dq' || n.t === 'pdone') renderDQ(); });
+    sk.on('buzz', ({ from }) => { try { navigator.vibrate?.([200, 100, 200]); } catch {} toast(`💓 ${from?.name || 'Someone'} misses you`); });
+  }
+  window.HW?.onChange((m) => { if (!m) return; loadSocial(); renderDQ(); setTimeout(connectHome, 500); });
+  setInterval(() => { if (!document.hidden) loadSocial(); }, 45000);
+  const qtab = new URLSearchParams(location.search).get('tab');
+  if (qtab) setTimeout(() => { if (qtab === 'friends') $('#friendsBtn').click(); if (qtab === 'dq') $('#dqCard').scrollIntoView({ block: 'center' }); }, 2500);
+
+  // Live categories
+  const LCATS = [['all', 'All'], ['movies', '🎬 Movies'], ['music', '🎵 Music'], ['gaming', '🎮 Gaming'], ['cricket', '🏏 Cricket'], ['chat', '💬 Chat'], ['hindi', '🇮🇳 Hindi'], ['hangout', '🛋️ Hangout']];
+  let liveCat = 'all';
+  $('#liveCats').replaceChildren(...LCATS.map(([k, t]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (k === liveCat ? ' on' : ''); b.textContent = t; b.onclick = () => { liveCat = k; $$('#liveCats .chip').forEach((c) => c.classList.toggle('on', c === b)); loadLive(); }; return b; }));
 
   function renderMeet() {
     const d = L('meet', '');
@@ -516,6 +737,7 @@
   // ---------- Long Distance Toolkit: open the tool in your latest live room, or create one ----------
   let pendingTool = null, pendingBu = '';
   async function openTool(tool) {
+    if (tool === 'dq') { $('#dqCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (tool === 'schedule') {
       pendingTool = null;
       setType('youtube'); show('sCreate');
@@ -596,7 +818,7 @@
     try {
       const me = window.HW.me || await window.HW.ensure();
       if (me.tokens < me.roomCost) { window.HW.openWallet(`A room needs ${me.roomCost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`); return; }
-      const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, live: !$('#optPrivate').checked && $('#optLive').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
+      const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, live: !$('#optPrivate').checked && $('#optLive').checked, cat: $('#roomCat').value, desc: $('#roomDesc').value, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
       if (j.error) { if (j.status === 402) window.HW.openWallet(j.error); else toast(j.error); return; }
       const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲', browser: '🌐' }[type];
       if (type === 'browser') { pendingTool = 'browser'; pendingBu = $('#linkIn').value.trim(); }

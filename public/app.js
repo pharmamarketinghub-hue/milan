@@ -88,7 +88,15 @@
   let socket;
   function connect() {
     socket = io({ transports: ['websocket', 'polling'] });
-    socket.on('connect', () => { setNet(true); doJoin(); });
+    socket.on('connect', () => {
+      setNet(true);
+      let creds = null; try { creds = JSON.parse(localStorage.getItem('hoomie.acct') || 'null'); } catch {}
+      if (creds?.id && creds?.secret) socket.emit('hello', { id: creds.id, secret: creds.secret }, () => doJoin());
+      else doJoin();
+    });
+    socket.on('touch', onTouch);
+    socket.on('goodnight', onGoodnight);
+    socket.on('force-mute', () => { if (local.mic) toggleMic(); if (local.camTrack) toggleCam(); });
     socket.on('disconnect', () => { setNet(false); resetPeers(); });
     socket.on('user-joined', (u) => {
       S.users.set(u.id, u);
@@ -649,7 +657,9 @@
   }
 
   /* ---------------- mic / camera ---------------- */
+  const gated = () => S.meta?.listed && S.me !== S.hostId && !S.users.get(S.me)?.speak;
   async function toggleMic() {
+    if (!local.mic && gated()) return raiseHand();
     if (local.mic) {
       const t = local.mic; local.mic = null;
       for (const p of peers.values()) removeTrackFrom(p, t);
@@ -665,6 +675,7 @@
     updateMe(); renderTiles(); renderActions();
   }
   async function toggleCam() {
+    if (!local.camTrack && gated()) return raiseHand();
     if (local.camTrack) {
       const t = local.camTrack; local.camTrack = null;
       for (const p of peers.values()) removeTrackFrom(p, t);
@@ -1096,9 +1107,11 @@
       h('div', { class: 'row' },
         h('div', { class: 'av', style: `background:${avOf(u).bg}` }, avOf(u).ch),
         h('div', { class: 'grow' },
-          h('div', { class: 't' }, u.id === S.me ? 'You' : u.name),
+          h('div', { class: 't' }, u.id === S.me ? 'You' : u.name, u.uname ? h('small', { class: 'uname' }, ' @' + u.uname) : null, u.hand ? ' ✋' : ''),
           h('div', { class: 'c' }, [u.id === S.hostId ? 'Host' : 'Joined', u.mic ? '🎤' : null, u.cam ? '📷' : null, u.lowData ? '🐢' : null].filter(Boolean).join(' · '))),
         u.id === S.hostId ? h('span', { class: 'crown' }, '👑') : null,
+        S.meta?.listed && S.me === S.hostId && u.id !== S.me && (u.hand || u.speak)
+          ? h('button', { class: 'small ' + (u.speak ? 'danger' : 'primary'), onclick: () => socket.emit('hand:allow', { id: u.id, ok: !u.speak }) }, u.speak ? 'Mute' : 'Let talk') : null,
         iAmHost && u.id !== S.me ? h('button', { class: 'small', onclick: () => socket.emit('host:transfer', u.id) }, 'Make host') : null,
         iAmHost && u.id !== S.me ? h('button', { class: 'small danger', title: 'Remove from room', onclick: async () => { if (await window.HMConfirm(`Remove ${u.name} from this room? They won't be able to join again.`, 'Remove', { danger: true })) socket.emit('host:remove', u.id); } }, 'Remove') : null)));
     $('#userCount').textContent = S.users.size;
@@ -1107,6 +1120,22 @@
 
   /* ---------------- invite ---------------- */
   const inviteUrl = () => location.origin + '/r/' + roomId + (roomKey ? '?k=' + roomKey : '');
+  // invite Hoomie friends straight into this room (they get a notification)
+  async function loadInviteFriends() {
+    const box = $('#iFriends');
+    if (!box || !window.HW?.me) return;
+    let j; try { j = await fetch('/api/social', { headers: window.HW.headers(), cache: 'no-store' }).then((r) => r.json()); } catch { return; }
+    const fr = (j.friends || []).slice(0, 30);
+    if (!fr.length) { box.replaceChildren(h('p', { class: 'muted small' }, 'Add friends by @username on the home screen (👥) to invite them here in one tap.')); return; }
+    box.replaceChildren(h('b', {}, 'Invite friends'), ...fr.map((f) => h('div', { class: 'frrow' },
+      h('span', { class: 'fav', style: f.color ? `background:linear-gradient(135deg,${f.color},${f.color}bb)` : '' }, f.emoji || (f.name || '?').replace('@', '')[0]?.toUpperCase() || '?'),
+      h('div', { class: 'grow' }, h('b', {}, f.name + (f.partner ? ' ❤️' : '')), h('small', {}, f.online ? 'Online' : 'Offline')),
+      h('button', { class: 'primary small', onclick: async (e) => {
+        const b = e.currentTarget; b.disabled = true;
+        const r = await window.HW.api('/api/friends/invite', { id: f.id });
+        b.textContent = r.error ? 'Try again' : 'Invited ✓'; if (r.error) { b.disabled = false; toast(r.error); }
+      } }, 'Invite'))));
+  }
   function renderInvite() {
     const url = inviteUrl();
     const name = S.meta?.name || 'Hoomie Room';
@@ -1323,6 +1352,8 @@
   function openTool(tool) {
     const alone = S.users.size < 2;
     if (tool === 'sleep') return setSleep(true);
+    if (tool === 'touch') { flash($('#btnTouch')); return toast(alone ? 'Invite your person – then both press and hold ❤ together' : 'Press and hold ❤ together – your phones buzz when you connect'); }
+    if (tool === 'night') return alone ? (flash($('#btnNight')), toast('Invite your person – then tap 🌙 to say good night')) : socket.emit('goodnight');
     if (tool === 'browser') { $('#optBrowser').click(); const bu = new URLSearchParams(location.search).get('bu'); if (bu) $('#brUrl').value = bu.slice(0, 300); return; }
     if (tool === 'memory') return alone ? (toast('Memories work best together – invite your person, turn cameras on, then tap 📷'), flash($('#btnMemory'))) : makeMemory();
     if (tool === 'nudge') { flash($('#btnNudge')); return toast(alone ? 'Invite your person – then tap 💓 any time to buzz their phone' : 'Tap 💓 to buzz their phone'); }
@@ -1492,6 +1523,34 @@
   }
 
   /* ---------------- nudge ---------------- */
+  function raiseHand() {
+    const meU = S.users.get(S.me);
+    const up = !meU?.hand;
+    socket.emit('hand', { up });
+    toast(up ? '✋ Hand raised – the host will let you talk' : 'Hand lowered');
+  }
+  /* ---- couple: Touch Heart + Good Night ---- */
+  function onTouch({ ids, match }) {
+    const btn = $('#btnTouch');
+    if (!btn) return;
+    const other = ids.some((id) => id !== S.me);
+    btn.classList.toggle('other', other);
+    if (match && !btn.dataset.matched) {
+      btn.dataset.matched = '1';
+      try { navigator.vibrate?.([80, 60, 80, 60, 200]); } catch {}
+      const fx = h('div', { class: 'touchfx' }, h('div', { class: 'tfheart' }, '❤️'), h('b', {}, 'Connected ❤️'), h('small', {}, 'You are both holding the heart'));
+      document.body.append(fx); setTimeout(() => fx.remove(), 2600);
+    }
+    if (!match) delete btn.dataset.matched;
+    if (other && !ids.includes(S.me) && !btn.dataset.hinted) { btn.dataset.hinted = '1'; toast('💞 Someone is holding the heart – press and hold ❤️ too'); setTimeout(() => delete btn.dataset.hinted, 15000); }
+  }
+  function onGoodnight({ from, name }) {
+    const fx = h('div', { class: 'gnfx' }, h('div', { class: 'gnmoon' }, '🌙'), h('b', {}, from === S.me ? 'Good night sent 🌙' : `${name} says good night 🌙`), h('small', {}, 'Sleep together keeps the call on with soft sounds'),
+      h('div', { class: 'row2' }, h('button', { class: 'ghost-btn', onclick: () => fx.remove() }, 'Close'), h('button', { class: 'primary', onclick: () => { fx.remove(); $('#btnSleep')?.click(); } }, 'Sleep together')));
+    document.body.append(fx);
+    try { navigator.vibrate?.(60); } catch {}
+    setTimeout(() => fx.remove(), 9000);
+  }
   function onNudge({ name }) {
     navigator.vibrate?.([120, 80, 120, 80, 220]);
     toast(`💓 ${name} is missing you`);
@@ -1613,7 +1672,7 @@
 
   /* ---------------- wiring ---------------- */
   function wire() {
-    $('#btnInvite').onclick = openInvite;
+    $('#btnInvite').onclick = () => { openInvite(); loadInviteFriends(); };
     $('#btnGames').onclick = () => window.HM.openGames?.();
     $('#timeLeft')?.addEventListener('click', extendRoom);
     $('#ottStart').onclick = () => {
@@ -1675,6 +1734,14 @@
     $('#setChat').onchange = (e) => socket.emit('room:settings', { chat: e.target.checked });
     $('#setLive').onchange = (e) => socket.emit('host:live', { on: e.target.checked });
     $('#btnReport').onclick = reportRoom;
+    const tb = $('#btnTouch');
+    if (tb) {
+      const down = (e) => { e.preventDefault(); tb.classList.add('holding'); socket.emit('touch', { down: true }); };
+      const up = () => { if (!tb.classList.contains('holding')) return; tb.classList.remove('holding'); socket.emit('touch', { down: false }); };
+      tb.addEventListener('pointerdown', down); tb.addEventListener('pointerup', up); tb.addEventListener('pointerleave', up); tb.addEventListener('pointercancel', up);
+      tb.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    $('#btnNight')?.addEventListener('click', () => socket.emit('goodnight'));
     $('#setReact').onchange = (e) => socket.emit('room:settings', { reactions: e.target.checked });
     $('#btnBack10').onclick = () => skip(-10);
     $('#btnFwd10').onclick = () => skip(10);
