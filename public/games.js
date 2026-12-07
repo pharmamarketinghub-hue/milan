@@ -12,9 +12,13 @@
     { type: 'draw', title: 'Draw & Guess', sub: 'Draw and guess', art: 'draw' },
     { type: 'tictactoe', title: 'Tic-Tac-Toe', sub: 'Quick classic', art: 'ttt' },
     { type: 'connect4', title: 'Connect 4', sub: 'Get four in a row', art: 'c4' },
-    { type: 'talk', title: 'Couple Corner', sub: 'Quiz · Would You Rather · Truth/Dare', art: 'couple' },
+    { type: 'talk', title: 'Couple Corner', sub: 'Quiz · Most likely · Truth/Dare', art: 'couple' },
+    { type: 'memory', title: 'Memory Match', sub: 'Find the pairs', art: 'memorygame' },
+    { type: 'snakes', title: 'Snakes & Ladders', sub: '2–4 players', art: 'snakes' },
+    { type: 'rps', title: 'Rock Paper Scissors', sub: 'First to 3', art: 'rps' },
+    { type: 'wordchain', title: 'Word Chain', sub: 'Last letter → next word', art: 'wordchain' },
   ];
-  const TALK_MODES = { wyr: 'Would You Rather', daily: 'Daily Question', quiz: 'Couple Quiz', truth: 'Truth or Dare' };
+  const TALK_MODES = { wyr: 'Would You Rather', likely: 'Who’s More Likely', quiz: 'How Well Do You Know Me', daily: 'Daily Question', truth: 'Truth or Dare' };
 
   let G = null; // current game view
   let open = false;
@@ -239,7 +243,7 @@
       h('div', { class: 'vs wrap' }, ...G.players.map((p, i) => h('span', { class: 'vsp' + (G.turn === i && G.phase === 'play' ? ' on' : '') }, h('i', { class: 'lchip', style: `background:${LCOL[G.colors[p.id]]}` }), p.id === me() ? 'You' : p.name, G.winners?.includes(p.id) ? ' 🏆' : ''))),
       board,
       h('div', { class: 'ludobar' },
-        h('div', { class: 'dice', style: `--tc:${LCOL[turnColor] || '#fff'}` }, G.dice ? DICE[G.dice] : '🎲'),
+        h('div', { class: 'dice' + (G.dice ? ' num' : ''), style: `--tc:${LCOL[turnColor] || '#fff'}`, title: G.dice ? 'Rolled ' + G.dice : 'Dice' }, G.dice ? String(G.dice) : '🎲'),
         h('div', { class: 'grow' }, h('b', {}, myTurn ? (G.rolled ? 'Pick a token' : 'Your turn – roll the dice') : `${name(turnId)}’s turn`), h('small', { class: 'muted' }, G.log || '')),
         myTurn && !G.rolled ? h('button', { class: 'primary', onclick: () => act({ type: 'roll' }) }, 'Roll') : null),
       overBanner());
@@ -310,18 +314,26 @@
     const mine = G.answers?.[me()];
     const answeredN = G.answered.length;
     const subj = G.subject;
-    const card = G.card || {};
+    const card = G.card;
     let inner;
     if (G.mode === 'truth') {
-      inner = h('div', { class: 'tcard big' }, card.q);
-    } else if (card.options) {
+      const myTurn = subj === me();
+      inner = card
+        ? h('div', { class: 'tcard big td-' + card.td }, h('span', { class: 'tdtag' }, card.td === 'dare' ? '🔥 DARE' : '💬 TRUTH'), h('div', {}, card.q.replace(/^(Truth|Dare): /, '')), h('small', { class: 'muted' }, `For ${name(subj)}`))
+        : h('div', { class: 'tcard big' }, h('b', {}, myTurn ? 'Your turn – pick one!' : `${name(subj)} is choosing…`),
+            h('div', { class: 'tdpick' },
+              h('button', { class: 'tdbtn truth', disabled: !myTurn, onclick: () => act({ type: 'pick', which: 'truth' }) }, '💬', h('b', {}, 'Truth')),
+              h('button', { class: 'tdbtn dare', disabled: !myTurn, onclick: () => act({ type: 'pick', which: 'dare' }) }, '🔥', h('b', {}, 'Dare'))));
+    } else if (card && (card.options || card.people)) {
+      const opts = card.people ? G.players.map((p) => ({ v: p.id, label: p.id === me() ? 'Me 🙋' : p.name })) : card.options.map((o) => ({ v: o, label: o }));
       const q = G.mode === 'quiz' ? (subj === me() ? `About you: ${card.q}` : `Guess ${name(subj)}’s answer: ${card.q}`) : card.q;
       inner = h('div', { class: 'tcard' }, h('b', {}, q),
-        h('div', { class: 'topts' }, ...card.options.map((o) => {
-          const who = G.revealed ? Object.entries(G.answers).filter(([, v]) => v === o).map(([k]) => name(k)) : [];
-          return h('button', { class: 'topt' + (mine === o ? ' on' : ''), disabled: G.revealed || mine != null || !isPlayer(), onclick: () => act({ type: 'answer', value: o }) }, o, who.length ? h('small', {}, who.join(', ')) : null);
+        h('div', { class: 'topts' + (card.people ? ' people' : '') }, ...opts.map((o) => {
+          const who = G.revealed ? Object.entries(G.answers).filter(([, v]) => v === o.v).map(([k]) => name(k)) : [];
+          return h('button', { class: 'topt' + (mine === o.v ? ' on' : '') + (G.revealed && who.length ? ' got' : ''), disabled: G.revealed || mine != null || !isPlayer(), onclick: () => act({ type: 'answer', value: o.v }) },
+            o.label, who.length ? h('small', {}, (card.people ? `${who.length} vote${who.length > 1 ? 's' : ''} · ` : '') + who.join(', ')) : null);
         })));
-    } else {
+    } else if (card) {
       inner = h('div', { class: 'tcard' }, h('b', {}, card.q),
         G.revealed
           ? h('div', { class: 'tans' }, ...Object.entries(G.answers).map(([k, v]) => h('div', {}, h('b', {}, name(k) + ': '), v)))
@@ -330,24 +342,99 @@
               h('textarea', { rows: 3, placeholder: 'Write from the heart… (answers show when everyone has replied)', maxlength: 300 }), h('button', { class: 'primary' }, 'Save')));
     }
     let match = null;
-    if (G.revealed && card.options && G.mode === 'wyr') {
+    if (G.revealed && (G.mode === 'wyr' || G.mode === 'likely')) {
       const vals = Object.values(G.answers);
-      match = h('div', { class: 'gtag' + (vals.every((v) => v === vals[0]) ? ' ok' : '') }, vals.every((v) => v === vals[0]) ? 'Same choice! 💞' : 'Different picks 😄');
+      const same = vals.every((v) => v === vals[0]);
+      match = h('div', { class: 'gtag' + (same ? ' ok' : '') }, same ? (G.mode === 'likely' ? 'You all agree! 😂' : 'Same choice! 💞') : (G.mode === 'likely' ? 'Votes are split 👀' : 'Different picks 😄'));
     }
-    return h('div', { class: 'gwrap' }, modePicker(),
+    const m = G.meter || {};
+    const meter = (G.mode === 'wyr' || G.mode === 'likely' || G.mode === 'quiz') && m.rounds
+      ? h('div', { class: 'lovemeter' }, h('span', {}, G.mode === 'quiz' ? '🧠 Know-me score' : '💞 Match meter'), h('div', { class: 'lmbar' }, h('i', { style: `width:${m.pct}%` })), h('b', {}, `${m.pct}%`), h('small', { class: 'muted' }, `${m.same}/${m.rounds}`))
+      : null;
+    const nextLbl = G.mode === 'truth' ? (card ? 'Done – next player ➜' : null) : 'Next question';
+    return h('div', { class: 'gwrap' }, modePicker(), meter,
       G.mode === 'quiz' && Object.keys(G.scores || {}).length ? h('div', { class: 'dscores' }, ...Object.entries(G.scores).map(([k, v]) => h('span', { class: 'gp' }, `${name(k)} · ${v}`))) : null,
       inner, match,
       G.mode !== 'truth' && !G.revealed ? h('p', { class: 'muted small' }, `${answeredN}/${G.players.length} answered`) : null,
-      h('button', { class: G.revealed || G.mode === 'truth' ? 'primary big block' : 'ghost-btn block', onclick: () => act({ type: 'next' }) }, G.mode === 'truth' ? 'Next card' : 'Next question'));
+      nextLbl ? h('button', { class: G.revealed || G.mode === 'truth' ? 'primary big block' : 'ghost-btn block', onclick: () => act({ type: 'next' }) }, nextLbl) : null);
+  }
+
+  /* ---------------------------------------------------------------- rock paper scissors */
+  const RPS = { rock: '✊', paper: '✋', scissors: '✌️' };
+  function rps() {
+    const idx = G.players.findIndex((p) => p.id === me());
+    const last = G.last;
+    return h('div', { class: 'gwrap' },
+      h('div', { class: 'vs' }, ...G.players.map((p, i) => h('span', { class: 'vsp' }, h('b', {}, String(G.score[i])), (p.id === me() ? 'You' : p.name) + (G.phase === 'play' && G.picked[i] ? ' ✓' : '')))),
+      h('p', { class: 'muted small' }, `First to ${G.target} wins · Round ${G.round}`),
+      last ? h('div', { class: 'rpslast' }, h('span', {}, RPS[last.picks[0]]), h('small', {}, last.w < 0 ? 'Draw!' : `${name(G.players[last.w].id)} won round ${last.round}`), h('span', {}, RPS[last.picks[1]])) : null,
+      G.phase === 'play' ? (idx < 0 ? h('p', { class: 'muted' }, 'You are watching') :
+        h('div', { class: 'rpsbtns' }, ...Object.entries(RPS).map(([k, e]) => h('button', { class: 'rpsbtn' + (G.myPick === k ? ' on' : ''), disabled: !!G.myPick, onclick: () => act({ pick: k }) }, h('span', {}, e), h('small', {}, k))))) : null,
+      G.phase === 'play' && G.myPick ? h('p', { class: 'muted small' }, 'Picked! Waiting for the other player…') : null,
+      overBanner());
+  }
+
+  /* ---------------------------------------------------------------- memory match */
+  function memory() {
+    const cur = G.players[G.turn]?.id;
+    return h('div', { class: 'gwrap' },
+      h('div', { class: 'dscores' }, ...G.players.map((p, i) => h('span', { class: 'gp' + (i === G.turn && G.phase === 'play' ? ' drawer' : '') }, `${p.id === me() ? 'You' : p.name} · ${G.scores[p.id] || 0}`))),
+      G.phase === 'play' ? h('div', { class: 'gturn' + (cur === me() ? ' mine' : '') }, cur === me() ? 'Your turn – flip two cards' : `${name(cur)}’s turn`) : null,
+      h('div', { class: 'memgrid' }, ...G.cards.map((c, i) => h('button', { class: 'memcard' + (c ? ' up' : '') + (G.matched[i] != null ? ' done p' + G.matched[i] : ''), disabled: !!c || cur !== me() || G.phase !== 'play', onclick: () => act({ card: i }) }, c || '❔'))),
+      overBanner());
+  }
+
+  /* ---------------------------------------------------------------- snakes & ladders */
+  const SNL_COL = ['#e53935', '#43a047', '#fbc02d', '#1e88e5'];
+  function snakes() {
+    const cur = G.players[G.turn]?.id;
+    const at = {};
+    G.players.forEach((p, i) => { const v = G.pos[p.id] || 0; (at[v] ||= []).push(i); });
+    const board = h('div', { class: 'snlboard' });
+    for (let row = 9; row >= 0; row--) {
+      for (let col = 0; col < 10; col++) {
+        const n = row % 2 === 0 ? row * 10 + col + 1 : row * 10 + (10 - col);
+        const j = G.jumps[n];
+        board.append(h('div', { class: 'snlcell' + (j ? (j > n ? ' lad' : ' snk') : '') + ((row + col) % 2 ? ' alt' : '') },
+          h('small', {}, String(n)), j ? h('em', {}, (j > n ? '🪜' : '🐍') + j) : null,
+          ...(at[n] || []).map((i) => h('i', { class: 'snltok', style: `background:${SNL_COL[i]}` }))));
+      }
+    }
+    const start = (at[0] || []);
+    return h('div', { class: 'gwrap' },
+      h('div', { class: 'dscores' }, ...G.players.map((p, i) => h('span', { class: 'gp' + (i === G.turn && G.phase === 'play' ? ' drawer' : '') }, h('i', { class: 'snltok', style: `background:${SNL_COL[i]}` }), ` ${p.id === me() ? 'You' : p.name} · ${G.pos[p.id] || 0}`))),
+      board,
+      start.length ? h('p', { class: 'muted small' }, 'Not on the board yet: ' + start.map((i) => name(G.players[i].id)).join(', ')) : null,
+      G.phase === 'play' ? h('div', { class: 'ludobar' },
+        h('div', { class: 'dice' + (G.dice ? ' num' : ''), style: `--tc:${SNL_COL[G.turn]}` }, G.dice ? String(G.dice) : '🎲'),
+        h('div', { class: 'grow' }, h('b', {}, cur === me() ? 'Your turn – roll!' : `${name(cur)}’s turn`), h('small', { class: 'muted' }, G.log[0] || 'Roll a 6 to roll again')),
+        cur === me() ? h('button', { class: 'primary', onclick: () => act({ type: 'roll' }) }, 'Roll') : null) : null,
+      overBanner());
+  }
+
+  /* ---------------------------------------------------------------- word chain */
+  function wordchain() {
+    const cur = G.players[G.turn]?.id;
+    const mine = cur === me();
+    const form = h('form', { class: 'dform', onsubmit: (e) => { e.preventDefault(); const i = e.target.querySelector('input'); const v = i.value.trim(); if (v) { act({ word: v }); i.value = ''; } } },
+      h('input', { placeholder: mine ? `A word starting with “${(G.need || '').toUpperCase()}”…` : `${name(cur)} is thinking…`, autocomplete: 'off', disabled: !mine || G.phase !== 'play', maxlength: 30 }),
+      h('button', { class: 'send', html: ic('send'), disabled: !mine }));
+    if (mine) setTimeout(() => form.querySelector('input')?.focus(), 50);
+    return h('div', { class: 'gwrap' },
+      h('div', { class: 'dscores' }, ...G.players.map((p, i) => h('span', { class: 'gp' + (i === G.turn && G.phase === 'play' ? ' drawer' : '') + (G.lives[p.id] > 0 ? '' : ' out') }, `${p.id === me() ? 'You' : p.name} ${'❤️'.repeat(Math.max(0, G.lives[p.id] || 0)) || '💀'}`))),
+      G.phase === 'play' ? h('div', { class: 'wcneed' }, h('small', {}, 'Next word starts with'), h('b', {}, (G.need || '?').toUpperCase()), h('span', { class: 'dtimer' }, h('span', { html: ic('timer') }), Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's')) : null,
+      h('div', { class: 'wcwords' }, ...(G.words.length ? G.words.map((w) => h('span', { class: 'wcw' }, w.w, h('small', {}, name(w.by)))) : [h('p', { class: 'muted small' }, 'No words yet – 20 seconds per turn, 3 lives each.')])),
+      G.phase === 'play' ? form : null,
+      overBanner());
   }
 
   /* ---------------------------------------------------------------- render */
-  const VIEWS = { tictactoe, connect4, chess, ludo, draw: drawGame, talk };
+  const VIEWS = { tictactoe, connect4, chess, ludo, draw: drawGame, talk, rps, memory, snakes, wordchain };
   let timerT = null;
   function render() {
     renderPill();
-    if (!open) return;
     clearInterval(timerT);
+    if (!open) return;
     if (!G) return hub();
     $('#gameTitle').textContent = G.title;
     const top = G.host === me() || HM.isHost() ? h('div', { class: 'gtop' },
@@ -355,8 +442,11 @@
     if (G.phase === 'lobby') { body.replaceChildren(lobby(), top); return; }
     if (G.type === 'draw' && drawing) return; // don't interrupt a stroke
     body.replaceChildren(VIEWS[G.type](), top);
+    if (G.type === 'wordchain' && G.phase === 'play') timerT = setInterval(() => {
+      const el = $('.dtimer', body); if (el && G) el.lastChild.textContent = Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's';
+    }, 500);
     if (G.type === 'draw' && (G.phase === 'draw' || G.phase === 'choose')) timerT = setInterval(() => {
-      const el = $('.dtimer', body); if (el) el.lastChild.textContent = Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's';
+      const el = $('.dtimer', body); if (el && G) el.lastChild.textContent = Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's';
     }, 500);
   }
 

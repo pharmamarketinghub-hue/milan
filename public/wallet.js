@@ -248,7 +248,7 @@
       const APK = 'https://github.com/pharmamarketinghub-hue/milan/releases/latest/download/Hoomie.apk';
       const el = document.createElement('div');
       el.className = 'updbar';
-      el.innerHTML = '<span><b>New Hoomie update</b><small>Fixes: landscape screen share shows the full screen, faces & chat stay with you</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>';
+      el.innerHTML = '<span><b>New Hoomie update</b><small>Safer app + new features. If Android says “App not installed”, sign in with Google first (keeps your tokens), uninstall old Hoomie, then install.</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>';
       el.querySelector('.upgo').onclick = () => {
         const NS = C.Plugins?.ScreenShare;
         if (NS?.openBrowser) NS.openBrowser({ url: APK }).catch(() => window.open(APK, '_blank'));

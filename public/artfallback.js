@@ -8,7 +8,8 @@
     const d = document.createElement('div');
     d.className = 'artfb ' + (img.className || '');
     const IMG = { movie: 'movie', screen: 'screen', games: 'games' };
-    d.innerHTML = IMG[m[1]] ? `<i class="ic img i-${IMG[m[1]]}"></i>` : `<svg class="ic"><use href="/icons.svg#i-${MAP[m[1]] || 'sparkles'}"/></svg>`;
+    const EMOJI = { memorygame: '🃏', snakes: '🐍', rps: '✊', wordchain: '🔤' };
+    d.innerHTML = EMOJI[m[1]] ? `<span class="artemoji">${EMOJI[m[1]]}</span>` : IMG[m[1]] ? `<i class="ic img i-${IMG[m[1]]}"></i>` : `<svg class="ic"><use href="/icons.svg#i-${MAP[m[1]] || 'sparkles'}"/></svg>`;
     img.replaceWith(d);
   }
   const check = (img) => { if (img.complete && !img.naturalWidth && img.getAttribute('src')?.includes('/art/')) swap(img); };

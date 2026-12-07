@@ -313,7 +313,9 @@
     $('#meetCount').textContent = days > 0 ? `${days} day${days > 1 ? 's' : ''} to go ❤️` : days === 0 ? 'You meet today! 🥳' : 'Met already? Set a new date';
     $('#meetSub').textContent = new Date(d + 'T00:00').toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   }
-  $('#meetDate').onchange = (e) => { S('meet', e.target.value); renderMeet(); };
+  $('#meetDate').onchange = (e) => { S('meet', e.target.value); renderMeet(); window.HW?.api('/api/prefs', { meet: e.target.value }).catch(() => {}); };
+  // next-meet date follows your account (Google sign-in) to every phone and laptop
+  window.HW?.onChange((m) => { if (m && m.meet && m.meet !== L('meet', '')) { S('meet', m.meet); renderMeet(); } });
   $('#meetCard').onclick = (e) => { if (e.target.id !== 'meetDate') { try { $('#meetDate').showPicker(); } catch { $('#meetDate').click(); } } };
   function roomUrl(id, key) { return '/r/' + id + (key ? '?k=' + key : ''); }
 

@@ -63,7 +63,8 @@
   const local = { cam: new MediaStream(), mic: null, camTrack: null, screen: null, file: null, native: null };
   const serverNow = () => Date.now() + S.offset;
   const canControl = () => !S.hostOnly || S.me === S.hostId;
-  const lockedToast = () => toast('The host has locked the controls.');
+  let lockT = 0;
+  const lockedToast = () => { if (Date.now() - lockT < 1500) return; lockT = Date.now(); toast('🔒 Only the host can play, pause or skip right now.'); };
 
   /* ---------------- socket ---------------- */
   let socket;
@@ -99,13 +100,21 @@
     socket.on('toast', (t) => toast(String(t)));
     socket.on('watchlist', renderWatchlist);
     socket.on('nudge', onNudge);
+    socket.on('kicked', () => {
+      if (document.querySelector('.endedscreen')) return;
+      const el = h('div', { class: 'endedscreen' }, h('div', {}, h('b', {}, 'You were removed from this room'), h('p', {}, 'The host removed you. You can start your own room from home.'), h('a', { class: 'btn primary big', href: '/' }, 'Go to Home')));
+      document.body.append(el);
+    });
     socket.on('ott:countdown', ottCountdown);
     socket.on('doodle', (st) => doodleDraw(st, true));
   }
 
   function doJoin() {
-    socket.emit('join', { roomId, name: S.name, key: roomKey }, async (res) => {
+    let uid = ''; try { uid = JSON.parse(localStorage.getItem('hoomie.acct') || 'null')?.id || ''; } catch {}
+    socket.emit('join', { roomId, name: S.name, key: roomKey, uid }, async (res) => {
       if (res?.error) {
+        socket.disconnect();
+        if (res.ended) { $('#joinModal').classList.add('hidden'); return roomEnded(true); }
         toast(res.error, 'err');
         $('#joinModal').classList.remove('hidden');
         $('#joinTitle').textContent = 'Could not join';
@@ -437,7 +446,9 @@
       $('#ottSvc').textContent = m.service;
       $('#ottTitle').textContent = m.title;
       const HOME = { Netflix: 'https://www.netflix.com', 'Prime Video': 'https://www.primevideo.com', JioHotstar: 'https://www.hotstar.com', SonyLIV: 'https://www.sonyliv.com', ZEE5: 'https://www.zee5.com', 'Disney+': 'https://www.disneyplus.com', 'Apple TV+': 'https://tv.apple.com', YouTube: 'https://www.youtube.com' };
-      const url = m.url || HOME[m.service];
+      const q = encodeURIComponent(m.title || '');
+      const SEARCH = { Netflix: 'https://www.netflix.com/search?q=' + q, 'Prime Video': 'https://www.primevideo.com/search/?phrase=' + q, YouTube: 'https://www.youtube.com/results?search_query=' + q };
+      const url = m.url || (m.title && SEARCH[m.service]) || HOME[m.service];
       $('#ottOpen').classList.toggle('hidden', !url);
       if (url) { $('#ottOpen').href = url; $('#ottOpen').textContent = 'Open ' + m.service; }
       return;
@@ -1056,7 +1067,8 @@
           h('div', { class: 't' }, u.id === S.me ? 'You' : u.name),
           h('div', { class: 'c' }, [u.id === S.hostId ? 'Host' : 'Joined', u.mic ? '🎤' : null, u.cam ? '📷' : null, u.lowData ? '🐢' : null].filter(Boolean).join(' · '))),
         u.id === S.hostId ? h('span', { class: 'crown' }, '👑') : null,
-        iAmHost && u.id !== S.me ? h('button', { class: 'small', onclick: () => socket.emit('host:transfer', u.id) }, 'Make host') : null)));
+        iAmHost && u.id !== S.me ? h('button', { class: 'small', onclick: () => socket.emit('host:transfer', u.id) }, 'Make host') : null,
+        iAmHost && u.id !== S.me ? h('button', { class: 'small danger', title: 'Remove from room', onclick: async () => { if (await window.HMConfirm(`Remove ${u.name} from this room? They won't be able to join again.`, 'Remove', { danger: true })) socket.emit('host:remove', u.id); } }, 'Remove') : null)));
     $('#userCount').textContent = S.users.size;
     renderInvite();
   }
@@ -1105,7 +1117,7 @@
 
   function renderControls() {
     const ok = canControl();
-    for (const id of ['btnPlay', 'btnNext', 'btnBack10', 'btnFwd10', 'seek', 'rate', 'playNow', 'addQueue']) $('#' + id).disabled = !ok;
+    for (const id of ['btnPlay', 'btnNext', 'btnBack10', 'btnFwd10', 'seek', 'rate', 'playNow', 'addQueue']) { const el = $('#' + id); el.disabled = false; el.classList.toggle('locked', !ok); el.setAttribute('aria-disabled', String(!ok)); }
     if (S.media) $('#rate').value = String(S.media.rate || 1);
   }
 
@@ -1584,7 +1596,19 @@
     $('#btnVoice').onclick = toggleVoice;
     $('#recCancel').onclick = () => { recCancelled = true; rec?.stop(); };
     $('#watchForm').onsubmit = (e) => { e.preventDefault(); const v = $('#watchInput').value.trim(); if (v) socket.emit('watch:add', { text: v }); $('#watchInput').value = ''; };
-    $('#btnNudge').onclick = () => { socket.emit('nudge'); toast('💓 Sent'); const b = $('#btnNudge'); b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 800); };
+    const sendNudge = (to, name) => { socket.emit('nudge', to ? { to } : {}); toast('💓 Sent' + (name ? ' to ' + name : '')); const b = $('#btnNudge'); b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 800); };
+    $('#btnNudge').onclick = () => {
+      const others = [...S.users.values()].filter((u) => u.id !== S.me);
+      if (others.length <= 1) return sendNudge(others[0]?.id, others[0]?.name);
+      // more than one person: choose who gets the buzz
+      const wrap = h('div', { class: 'hmdlg' });
+      const close = () => wrap.remove();
+      wrap.onclick = (e) => { if (e.target === wrap) close(); };
+      wrap.append(h('div', { class: 'hmdlg-card' }, h('b', {}, '💓 Who are you missing?'),
+        h('div', { class: 'nudgepick' }, ...others.map((u) => h('button', { type: 'button', onclick: () => { close(); sendNudge(u.id, u.name); } }, h('i', { style: `background:${avatarBg(u.name)}` }, (u.name[0] || '?').toUpperCase()), u.name))),
+        h('div', { class: 'hmdlg-row' }, h('button', { type: 'button', class: 'hmdlg-btn ghost', onclick: close }, 'Cancel'))));
+      document.body.append(wrap);
+    };
     $('#btnDoodle').onclick = () => setDoodle(!doodleOn);
     $('#doodleDone').onclick = () => setDoodle(false);
     $$('#doodleBar .swatch').forEach((b) => (b.onclick = () => { dColor = b.dataset.c; $$('#doodleBar .swatch').forEach((x) => x.classList.toggle('on', x === b)); }));
@@ -1677,7 +1701,7 @@
       const d = ready ? P.dur() : 0;
       const c = ready ? P.cur() : expected();
       if (!seeking) { $('#tCur').textContent = fmt(c); seek.value = d ? Math.round((c / d) * 1000) : 0; }
-      $('#tDur').textContent = fmt(d);
+      $('#tDur').textContent = fmt(Math.round(d));
       const want = m?.playing ? 'pause' : 'play';
       if ($('#btnPlay').dataset.i !== want) { $('#btnPlay').dataset.i = want; $('#btnPlay').innerHTML = ic(want); }
       checkBuffering();
