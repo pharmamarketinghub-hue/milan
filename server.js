@@ -248,6 +248,26 @@ app.post('/api/prefs', needAcct(async (req, res, a) => {
   await wallet.setPrefs(a._id, { meet });
   res.json({ ok: true, meet });
 }));
+// Profile shown in rooms (name, emoji avatar, colour, short bio) – follows the account to every device
+const AV_COLORS = ['#e50914', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b', '#f5f5f4'];
+const cleanEmoji = (e) => { const g = [...new Intl.Segmenter().segment(String(e || '').replace(/[<>"'`&\\\s]/g, ''))][0]?.segment || ''; return g.length <= 16 ? g : ''; };
+const cleanColor = (c) => (AV_COLORS.includes(String(c)) ? String(c) : '');
+app.post('/api/profile', needAcct(async (req, res, a) => {
+  const b = req.body || {};
+  const f = {
+    pname: String(b.name || '').trim() ? cleanName(b.name) : '',
+    pemoji: cleanEmoji(b.emoji),
+    pcolor: cleanColor(b.color),
+    pbio: String(b.bio || '').replace(/[<>`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80),
+  };
+  await wallet.setPrefs(a._id, f);
+  res.json({ ok: true, profile: { name: f.pname, emoji: f.pemoji, color: f.pcolor, bio: f.pbio } });
+}));
+// Delete this account (tokens, Google link, profile) – the person asked for it in Settings
+app.post('/api/account/delete', needAcct(async (req, res, a) => {
+  await wallet.removeAcct(a._id);
+  res.json({ ok: true });
+}));
 app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json(wallet.publicAcct(a)); }));
 app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.adStart(a))));
 app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
@@ -282,6 +302,8 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
   room.name = String(b.name || '').replace(/[<>"'`&\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Watch Party';
   room.private = !!b.private;
   room.key = room.private ? crypto.randomBytes(6).toString('hex') : null;
+  room.listed = !room.private && !!b.live;
+  if (room.listed) room.listedAt = Date.now();
   room.chatOn = b.chat !== false;
   room.reactionsOn = b.reactions !== false;
   const sched = Number(b.scheduledAt);
@@ -296,6 +318,27 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
   await wallet.saveRoom(roomRecord(room)).catch(() => {});
   res.json({ id, key: room.key, name: room.name, expiresAt: room.expiresAt, tokens: pay.tokens });
 }));
+
+// Live rooms: public rooms whose host chose "Go Live". Anyone can find and join them.
+const REPORT_LIMIT = 3;
+app.get('/api/live', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const now = Date.now();
+  const list = [...rooms.values()]
+    .filter((r) => r.listed && !r.private && r.users.size > 0 && (!r.expiresAt || r.expiresAt > now) && (r.reports?.size || 0) < REPORT_LIMIT)
+    .map((r) => {
+      const m = r.media || {};
+      const host = r.users.get(r.hostId);
+      let what = 'Hanging out';
+      if (r.live) what = r.live.kind === 'file' ? 'Streaming a movie' : 'Sharing screen';
+      else if (r.game) what = 'Playing ' + (r.game.title || 'a game');
+      else if (m.kind && m.kind !== 'none') what = (m.playing ? '▶ ' : '⏸ ') + (m.title || 'Watching');
+      return { id: r.id, name: r.name, users: r.users.size, max: MAX_USERS, what: String(what).slice(0, 90), thumb: m.kind === 'youtube' ? m.thumb || null : null, kind: r.live ? 'screen' : r.game ? 'game' : m.kind || 'none', host: host ? host.name : '', av: host ? host.av || null : null, since: r.listedAt || now };
+    })
+    .sort((a, b) => b.users - a.users || b.since - a.since)
+    .slice(0, 40);
+  res.json({ rooms: list });
+});
 
 app.get('/api/rooms/:id', wrap(async (req, res) => {
   const r = await getRoom(String(req.params.id).toLowerCase());
@@ -417,7 +460,7 @@ const vbPublic = (room) => (room.vb ? { embedUrl: room.vb.embed_url, by: room.vb
 
 /* ---------------- Rooms ---------------- */
 const rooms = new Map();
-const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner });
+const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner, listed: !!r.listed });
 // Find a live room, or bring a paid one back after a server restart
 async function getRoom(id) {
   const live = rooms.get(id);
@@ -427,7 +470,7 @@ async function getRoom(id) {
   if (!m) return null;
   if (rooms.has(id)) return rooms.get(id);
   const r = makeRoom(id);
-  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner });
+  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner, listed: !!m.listed && !m.private, listedAt: m.listed ? Date.now() : null });
   rooms.set(id, r);
   return r;
 }
@@ -577,7 +620,7 @@ async function normalizeItem(item) {
   return null;
 }
 
-const roomMeta = (r) => ({ name: r.name, private: r.private, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS });
+const roomMeta = (r) => ({ name: r.name, private: r.private, listed: !!r.listed, hidden: (r.reports?.size || 0) >= REPORT_LIMIT, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS });
 
 /* ---------- games ---------- */
 function gameView(room, uid) {
@@ -617,7 +660,7 @@ function autoResume(room) {
 }
 
 function publicUser(u) {
-  return { id: u.id, name: u.name, mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData };
+  return { id: u.id, name: u.name, mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData, av: u.av || null };
 }
 
 /* ---------------- Sockets ---------------- */
@@ -637,7 +680,7 @@ io.on('connection', (socket) => {
 
   socket.on('time', (cb) => typeof cb === 'function' && cb(Date.now()));
 
-  socket.on('join', async ({ roomId, name, key, uid } = {}, cb) => {
+  socket.on('join', async ({ roomId, name, key, uid, av } = {}, cb) => {
     if (typeof cb !== 'function') cb = () => {};
     if (room) return cb({ error: 'Already joined' });
     roomId = String(roomId || '').toLowerCase();
@@ -655,7 +698,7 @@ io.on('connection', (socket) => {
       r.cleanup = null;
     }
     room = r;
-    const user = { id: socket.id, name: cleanName(name), mic: false, cam: false, streams: {}, lowData: false, did };
+    const user = { id: socket.id, name: cleanName(name), mic: false, cam: false, streams: {}, lowData: false, did, av: av && typeof av === 'object' ? { e: cleanEmoji(av.e), c: cleanColor(av.c) } : null };
     room.users.set(socket.id, user);
     if (!room.hostId || !room.users.has(room.hostId)) room.hostId = socket.id;
     socket.join(roomId);
@@ -835,6 +878,32 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('react', r);
   });
 
+  // Live rooms: anyone inside can report; after REPORT_LIMIT different people report, the room leaves the Live list
+  socket.on('room:report', ({ reason } = {}, cb) => {
+    if (typeof cb !== 'function') cb = () => {};
+    if (!room || !room.listed) return cb({ error: 'Only Live rooms can be reported' });
+    const me = room.users.get(socket.id);
+    const who = (me && me.did) || socket.handshake.address || socket.id;
+    (room.reports ||= new Set()).add(who);
+    const why = String(reason || '').replace(/[<>]/g, '').slice(0, 120);
+    console.warn(`[report] room=${room.id} name="${room.name}" count=${room.reports.size} reason="${why}"`);
+    if (room.reports.size >= REPORT_LIMIT && room.listed) {
+      room.listed = false;
+      sys(room, 'This room was removed from Live after several reports.');
+      io.to(room.id).emit('meta', roomMeta(room));
+      wallet.saveRoom(roomRecord(room)).catch(() => {});
+    }
+    cb({ ok: true });
+  });
+  socket.on('host:live', ({ on } = {}) => {
+    if (!room || socket.id !== room.hostId || room.private) return;
+    if ((room.reports?.size || 0) >= REPORT_LIMIT) return socket.emit('toast', 'This room was reported and cannot go Live again.');
+    room.listed = !!on;
+    if (room.listed && !room.listedAt) room.listedAt = Date.now();
+    io.to(room.id).emit('meta', roomMeta(room));
+    sys(room, room.listed ? 'The host made this room Live 🔴 – anyone can find and join it.' : 'The host took this room off Live.');
+    wallet.saveRoom(roomRecord(room)).catch(() => {});
+  });
   socket.on('host:set', ({ hostOnly } = {}) => {
     if (!room || socket.id !== room.hostId) return;
     room.hostOnly = !!hostOnly;
