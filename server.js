@@ -352,7 +352,7 @@ app.get('/r/:id', wrap(async (req, res) => {
     if (r && (!r.private || String(req.query.k || '') === r.key)) title = `Join “${r.name}” on Hoomie 🍿`;
   } catch {}
   const desc = 'Watch together in sync, video call, chat and play games. Tap to join – no signup needed.';
-  const img = 'https://hoomie.in/site/img/tour-poster.jpg';
+  const img = 'https://hoomie.in/site/img/og.jpg';
   const tags = `<meta property="og:type" content="website"><meta property="og:site_name" content="Hoomie"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:image" content="${img}"><meta name="twitter:card" content="summary_large_image"><meta name="description" content="${escHtml(desc)}">`;
   res.set('Cache-Control', 'no-store');
   res.type('html').send(ROOM_HTML.replace('</title>', '</title>\n' + tags));
