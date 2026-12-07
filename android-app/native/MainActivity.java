@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
 
     void setPipWanted(boolean on) {
         pipWanted = on;
+        if (!on) secureWindow(false);
         if (Build.VERSION.SDK_INT >= 31) {
             try { setPictureInPictureParams(pipParams().setAutoEnterEnabled(on).build()); } catch (Exception ignored) {}
         }
@@ -63,6 +64,13 @@ public class MainActivity extends BridgeActivity {
         backNotice(false);
     }
 
+    private void secureWindow(boolean on) {
+        try {
+            if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        } catch (Exception ignored) {}
+    }
+
     // Fallback when the phone refused the floating window: a heads-up "tap to see faces & chat".
     private void backNotice(boolean show) {
         try {
@@ -94,6 +102,9 @@ public class MainActivity extends BridgeActivity {
     public void onPictureInPictureModeChanged(boolean inPip, Configuration cfg) {
         super.onPictureInPictureModeChanged(inPip, cfg);
         if (inPip) backNotice(false);
+        // While sharing, keep the floating window (faces + chat) out of the shared screen:
+        // a secure window is left out of screen recordings, so only you see it.
+        secureWindow(inPip && pipWanted);
         if (getBridge() == null) return;
         final String js = "window.dispatchEvent(new CustomEvent('hoomie-pip',{detail:" + inPip + "}))";
         getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
