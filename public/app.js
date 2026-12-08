@@ -1453,6 +1453,7 @@
       if (bu && S.config?.vbrowser) { const q = new URLSearchParams(location.search); q.delete('tool'); q.delete('bu'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); return vbStart(bu); }
       $('#optBrowser').click(); if (bu) $('#brUrl').value = bu; return;
     }
+    if (tool === 'file') { $('#addSheet').classList.remove('hidden'); const t = $('#pickStreamFile')?.closest('label'); if (t) { t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 2400); } return toast('Tap “My movie file” and pick a video – everyone in the room will see it'); }
     if (tool === 'memory') return alone ? (toast('Memories work best together – invite your person, turn cameras on, then tap 📷'), flash($('#btnMemory'))) : makeMemory();
     if (tool === 'nudge') { flash($('#btnNudge')); return toast(alone ? 'Invite your person – then tap 💓 any time to buzz their phone' : 'Tap 💓 to buzz their phone'); }
     if (tool === 'voice') { document.querySelector('[data-tab="chat"]')?.click(); flash($('#btnVoice')); return toast('Tap 🎤 to record, tap again to send'); }

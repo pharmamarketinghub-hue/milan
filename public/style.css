@@ -1546,3 +1546,5 @@ html[data-look="neon"] .chips button.on { box-shadow: 0 0 14px rgb(var(--acc-rgb
 .look { align-items: stretch !important; justify-content: flex-start !important; }
 .look .lp { width: 100%; box-sizing: border-box; flex: none; }
 .look b, .look small { text-align: left; }
+
+.livebanner .danger, #stopLive { color: #fff !important; }

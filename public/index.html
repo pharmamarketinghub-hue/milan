@@ -219,7 +219,7 @@
       </div>
       <p class="hint" id="linkHint">Optional – you can also add it inside the room.</p>
     </div>
-    <p class="hint hidden" id="fileHint">Inside the room choose <b>File sync</b> (everyone has the same movie) or <b>File stream</b> (only you have it).</p>
+    <p class="hint hidden" id="fileHint">Inside the room tap <b>+</b> → <b>My movie file</b> and pick a video from your phone or PC. It plays for you and everyone in the room sees it live. Works best in Chrome or the Hoomie app; MP4 files work best.</p>
     <p class="hint hidden" id="screenHint">Inside the room tap <b>Share</b>. To share from a phone you need the Hoomie Android app.</p>
 
     <p class="hint hidden" id="gamesHint">Create the room – <b>Games</b> opens inside: Ludo, Chess, Draw &amp; Guess, Couple Quiz…</p>
@@ -1021,6 +1021,7 @@
       if (j.error) { if (j.status === 402) window.HW.openWallet(j.error); else toast(j.error); return; }
       const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲', browser: '🌐' }[type];
       if (type === 'browser') { pendingTool = 'browser'; pendingBu = $('#linkIn').value.trim(); }
+      if (type === 'file') pendingTool = 'file';
       remember({ id: j.id, key: j.key, name: j.name, icon });
       openCreated(j.id, j.key, j.name, type === 'games');
     } catch (e) { toast(e?.message && !/fetch/i.test(e.message) ? e.message : 'Could not reach the server, please try again'); }
