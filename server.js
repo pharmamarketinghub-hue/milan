@@ -937,6 +937,14 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('react', r);
   });
 
+  // Cinema hall mode: throw popcorn / tomatoes / hearts / confetti at the screen
+  const THROWS = new Set(['popcorn', 'tomato', 'heart', 'confetti', 'rose']);
+  socket.on('cinema:throw', (item) => {
+    const self = me();
+    if (!self || !THROWS.has(item) || limited(20) || !room.reactionsOn) return;
+    io.to(room.id).emit('cinema:throw', { item, from: socket.id, name: self.name, x: Math.random() });
+  });
+
   // Live rooms: anyone inside can report; after REPORT_LIMIT different people report, the room leaves the Live list
   socket.on('room:report', ({ reason } = {}, cb) => {
     if (typeof cb !== 'function') cb = () => {};
