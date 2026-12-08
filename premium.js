@@ -19,7 +19,8 @@ module.exports = function setupPremium({ app, wallet, needAcct }) {
   // everything that used to be Premium-only is now open to everyone.
   const PLANS_OFF = true;
   async function status(a) {
-    if (PLANS_OFF) return { active: false, off: true };
+    // the admin can still switch Premium on for a single account (free 24h rooms, 25 people)
+    if (PLANS_OFF) return a && (a.premAdminUntil || 0) > Date.now() ? { active: true, via: 'admin', until: a.premAdminUntil, plan: 'gift' } : { active: false, off: true };
     if (!a) return { active: false };
     if (own(a)) return { active: true, via: 'self', until: a.premiumUntil, plan: a.premiumPlan || 'trial' };
     if (a.partner) {

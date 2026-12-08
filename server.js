@@ -24,7 +24,9 @@ const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, maxHttpBufferSize: 8e5 });
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '20kb' }));
+const jsonSmall = express.json({ limit: '20kb' }), jsonBig = express.json({ limit: '250kb' });
+// only the admin web-app editor sends pictures; everything else stays small
+app.use((req, res, next) => (req.path === '/api/admin/webapps' ? jsonBig : jsonSmall)(req, res, next));
 app.set('trust proxy', 1);
 // Behind Cloudflare -> Render the real visitor IP is in CF-Connecting-IP (req.ip would be a Cloudflare edge)
 app.use((req, res, next) => {
@@ -237,6 +239,7 @@ const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e);
 const needAcct = (fn) => wrap(async (req, res) => {
   const a = await wallet.auth(req);
   if (!a) return res.status(401).json({ error: 'Please sign in again', relogin: true });
+  if (a.banned && !req.path.startsWith('/api/me')) return res.status(403).json({ error: 'This account has been blocked. Contact teamhoomie@gmail.com', banned: true });
   return fn(req, res, a);
 });
 app.post('/api/account', wrap(async (req, res) => {
@@ -251,6 +254,7 @@ app.post('/api/prefs', needAcct(async (req, res, a) => {
   res.json({ ok: true, meet });
 }));
 const premium = require('./premium')({ app, wallet, needAcct });
+const adminApi = require('./admin')({ app, wallet, needAcct, wrap });
 const social = require('./social')({ app, io, wallet, needAcct, wrap, cleanName: (n) => cleanName(n) });
 // Profile shown in rooms (name, emoji avatar, colour, short bio) – follows the account to every device
 const AV_COLORS = ['#e50914', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b', '#f5f5f4'];
@@ -275,7 +279,7 @@ app.post('/api/account/delete', needAcct(async (req, res, a) => {
   await wallet.removeAcct(a._id);
   res.json({ ok: true });
 }));
-app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json({ ...wallet.publicAcct(a), premium: await premium.status(a) }); }));
+app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json({ ...wallet.publicAcct(a), premium: await premium.status(a), admin: adminApi.isAdmin(a), banned: !!a.banned }); }));
 app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.adStart(a))));
 app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
 app.get('/api/ads-config', (req, res) => res.json({
