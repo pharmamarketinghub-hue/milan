@@ -1548,3 +1548,56 @@ html[data-look="neon"] .chips button.on { box-shadow: 0 0 14px rgb(var(--acc-rgb
 .look b, .look small { text-align: left; }
 
 .livebanner .danger, #stopLive { color: #fff !important; }
+
+/* ===================== Full-screen theatre: 80% movie + 20% hall panel (landscape) ===================== */
+.fshall-panel, .fh-show, .fh-lock { display: none; }
+.stage.fshall { --fhw: 20%; }
+.stage.fshall > video, .stage.fshall #ytWrap, .stage.fshall #vbWrap, .stage.fshall .stage-empty, .stage.fshall .ottstage, .stage.fshall .ovl,
+.stage.fshall #tapPlay, .stage.fshall #needFile, .stage.fshall .doodle, .stage.fshall .throwlayer, .stage.fshall .reactlayer {
+  left: 0 !important; right: auto !important; width: calc(100% - var(--fhw)) !important; }
+.stage.fshall .livebanner { right: calc(var(--fhw) + 10px) !important; max-width: calc(100% - var(--fhw) - 70px); }
+.stage.fshall .tiles, .stage.fshall .chatfab, .stage.fshall .stagechat { display: none !important; }
+.stage.fshall .exitfs { display: none !important; }
+.stage.fshall .fshall-panel {
+  display: flex; flex-direction: column; position: absolute; top: 0; right: 0; bottom: 0; width: var(--fhw); z-index: 9; overflow: hidden;
+  background: radial-gradient(120% 60% at 0% 50%, rgb(var(--acc-rgb) / .16), transparent 60%), linear-gradient(180deg, #2a0b12 0%, #160a10 22%, #0c0a0f 100%);
+  border-left: 1px solid rgba(255,255,255,.08); box-shadow: -18px 0 40px rgba(0,0,0,.55); padding: calc(6px + env(safe-area-inset-top, 0px)) 6px calc(6px + env(safe-area-inset-bottom, 0px)); padding-right: max(6px, env(safe-area-inset-right, 0px));
+}
+/* little velvet curtain valance on top */
+.fshall-panel::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 14px; background: repeating-radial-gradient(circle at 10px -6px, #7a1022 0 12px, #4d0915 12px 13px); background-size: 20px 14px; opacity: .9; pointer-events: none; }
+.fh-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 10px; }
+.fh-title { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #ffd9a8; text-shadow: 0 0 10px rgba(255,180,90,.4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fh-mini { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.35); color: #fff; font-size: 13px; padding: 0; }
+.fh-screenglow { height: 3px; margin: 6px 4px 4px; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); box-shadow: 0 0 14px rgba(255,255,255,.4); }
+.fh-seats { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px 6px; align-content: start; padding: 4px 2px; perspective: 400px; }
+.fh-seats::-webkit-scrollbar { display: none; }
+.fh-seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.fh-seat .fh-av { position: relative; width: 100%; max-width: 64px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.12); z-index: 2; }
+.fh-seat .fh-av video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.fh-seat:not(.me) .fh-av video { transform: none; }
+.fh-seat.talk .fh-av { box-shadow: 0 0 0 2px var(--acc), 0 0 14px rgb(var(--acc-rgb) / .6); }
+.fh-seat .fh-chair { width: 86%; height: 14px; margin-top: -10px; border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, #8d1a2b, #4b0b16); box-shadow: inset 0 2px 0 rgba(255,255,255,.12), 0 4px 8px rgba(0,0,0,.5); transform: rotateX(28deg); z-index: 1; }
+.fh-seat small { font-size: 9.5px; color: #d9cfd2; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fh-seat.threw .fh-av { animation: fhpop .5s ease; }
+@keyframes fhpop { 40% { transform: translateY(-6px) scale(1.08); } }
+.fh-feed { flex: none; display: flex; flex-direction: column; gap: 4px; max-height: 34%; overflow: hidden; justify-content: flex-end; padding: 4px 0; pointer-events: none; }
+.fh-feed div { background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.07); border-radius: 9px; padding: 4px 6px; font-size: 10.5px; line-height: 1.3; color: #eee; animation: tin .2s ease-out; word-break: break-word; }
+.fh-feed div b { color: var(--acc); font-weight: 700; }
+.fh-feed div.out { opacity: 0; transition: opacity .6s; }
+.fh-chat { flex: none; display: flex; gap: 4px; margin-bottom: 6px; }
+.fh-chat.hidden { display: none; }
+.fh-chat input { flex: 1; min-width: 0; font-size: 12px; padding: 6px 8px; border-radius: 9px; border: 1px solid rgba(255,255,255,.15); background: rgba(0,0,0,.5); color: #fff; }
+.fh-chat button { flex: none; width: 30px; border-radius: 9px; border: none; background: var(--acc); color: #0a0a0c; font-size: 12px; padding: 0; }
+.fh-btns { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; }
+.fh-btns button { height: 30px; min-width: 0; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.06); font-size: 15px; padding: 0; color: #fff; }
+.fh-btns button:active { transform: scale(.92); }
+.fh-btns button.off { opacity: .45; }
+.fh-btns button.on { background: rgb(var(--acc-rgb) / .25); border-color: rgb(var(--acc-rgb) / .6); }
+/* lock + show buttons */
+.stage.fsmode .fh-lock { display: grid; place-items: center; position: absolute; z-index: 12; left: 12px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.5); font-size: 17px; padding: 0; backdrop-filter: blur(6px); }
+.stage.fsmode:not(.ctl-on):not(.fs-locked) .fh-lock { opacity: .35; }
+.stage.fsmode.fsh-hidden .fh-show { display: grid; place-items: center; position: absolute; z-index: 12; right: 12px; top: 12px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.5); font-size: 17px; padding: 0; }
+/* locked: no buttons, no video controls, taps do nothing – only the lock stays */
+.stage.fs-locked .ovl, .stage.fs-locked .fh-btns, .stage.fs-locked .fh-mini, .stage.fs-locked .fh-chat, .stage.fs-locked .fh-show, .stage.fs-locked .exitfs, .stage.fs-locked .chatfab, .stage.fs-locked #streamVideo::-webkit-media-controls { display: none !important; }
+.stage.fs-locked .fh-lock { opacity: .55 !important; }
+.stage.fs-locked #stopLive, .stage.fs-locked .livebanner { display: none !important; }

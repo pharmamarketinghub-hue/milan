@@ -35,6 +35,7 @@
   const load = (k, d) => { try { const v = localStorage.getItem('hoomie.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem('hoomie.' + k, JSON.stringify(v)); } catch {} };
   function toast(msg, type) {
+    if (typeof msg === 'string' && document.getElementById('stage')?.classList.contains('fshall')) { try { fhFeed(msg); } catch {} if (type !== 'err') return; }
     const el = h('div', { class: 'toast ' + (type || '') }, msg);
     $('#toasts').append(el);
     setTimeout(() => el.remove(), type === 'err' ? 7000 : 5000);
@@ -1062,6 +1063,7 @@
       watchLevel(id, stream, el);
     }
     $('#userCount').textContent = S.users.size;
+    renderFsHall();
   }
 
   function applyMeta(meta) {
@@ -1199,7 +1201,15 @@
     b.querySelector('.lb').textContent = sharing ? 'Stop' : 'Share';
   }
 
+  function fhFeed(text, who) {
+    const box = $('#fhFeed'); if (!box || !$('#stage').classList.contains('fshall')) return;
+    const el = who ? h('div', {}, h('b', {}, who + ' '), text) : h('div', {}, text);
+    box.append(el);
+    while (box.children.length > 5) box.firstChild.remove();
+    setTimeout(() => el.classList.add('out'), 7000); setTimeout(() => el.remove(), 7700);
+  }
   function stageChat(text) {
+    { const i = text.indexOf(': '); if (i > 0 && i < 40) fhFeed(text.slice(i + 2), text.slice(0, i)); else fhFeed(text); }
     const box = $('#stageChat');
     const el = h('div', {}, text);
     box.append(el);
@@ -1286,9 +1296,10 @@
   }
   function throwFx({ item, from, name, x }) {
     const emoji = THROW_EMOJI[item]; if (!emoji) return;
-    if (!cinemaOn) return floatReact(emoji, name);
-    const layer = $('#throwLayer'), stage = $('#stage').getBoundingClientRect();
-    const seat = document.querySelector(`#hallSeats .seat[data-id="${CSS.escape(from)}"]`);
+    const fsh = $('#stage').classList.contains('fshall');
+    if (!cinemaOn && !fsh) return floatReact(emoji, name);
+    const layer = $('#throwLayer'), stage = layer.getBoundingClientRect();
+    const seat = document.querySelector(fsh ? `#fhSeats .fh-seat[data-id="${CSS.escape(from)}"] .fh-av` : `#hallSeats .seat[data-id="${CSS.escape(from)}"]`);
     const sr = seat ? seat.getBoundingClientRect() : { left: stage.left + stage.width / 2, top: stage.bottom + 120, width: 0, height: 0 };
     const sx = sr.left + sr.width / 2 - stage.left, sy = sr.top + sr.height / 2 - stage.top;
     const tx = stage.width * (0.18 + 0.64 * (x ?? Math.random())), ty = stage.height * (0.22 + 0.4 * Math.random());
@@ -1304,7 +1315,8 @@
       ], { duration: 750 + k * 60, easing: 'cubic-bezier(.3,.7,.5,1)', fill: 'forwards' });
       anim.onfinish = () => { el.remove(); if (!k) landFx(item, tx, ty); };
     }
-    if (from !== S.me && seat) { seat.classList.remove('threw'); void seat.offsetWidth; seat.classList.add('threw'); }
+    const seatEl = fsh ? seat?.closest('.fh-seat') : seat;
+    if (from !== S.me && seatEl) { seatEl.classList.remove('threw'); void seatEl.offsetWidth; seatEl.classList.add('threw'); }
   }
   function landFx(item, x, y) {
     const layer = $('#throwLayer');
@@ -1337,8 +1349,93 @@
     cinemaAllowed = c.cinema !== false;
     ['#btnCinemaTop'].forEach((s) => $(s)?.classList.toggle('hidden', !cinemaAllowed));
     if (!cinemaAllowed && cinemaOn) setCinema(false);
+    syncFsHall();
   });
   if ($('#btnCinemaTop')) $('#btnCinemaTop').onclick = () => setCinema(!cinemaOn);
+
+  /* ---------------- full-screen theatre: movie 80% + hall panel 20% (landscape) ---------------- */
+  let fsHallOff = (() => { try { return localStorage.getItem('hoomie.fshall') === 'off'; } catch { return false; } })();
+  let fsLocked = false;
+  const inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || $('#stage').classList.contains('pseudo-fs');
+  function syncFsHall() {
+    const st = $('#stage'); if (!st) return;
+    const fs = inFs(), land = innerWidth > innerHeight, can = fs && land && cinemaAllowed;
+    st.classList.toggle('fsmode', fs);
+    st.classList.toggle('fshall', can && !fsHallOff);
+    st.classList.toggle('fsh-hidden', can && fsHallOff);
+    if (!fs && fsLocked) setFsLock(false);
+    if (can && !fsHallOff) renderFsHall();
+  }
+  function renderFsHall() {
+    const wrap = $('#fhSeats'); if (!wrap || !$('#stage').classList.contains('fshall')) return;
+    const ids = [...S.users.keys()].sort((x, y) => (y === S.me) - (x === S.me));
+    for (const el of [...wrap.children]) if (!S.users.has(el.dataset.id)) el.remove();
+    ids.forEach((id, i) => {
+      const u = S.users.get(id); const me = id === S.me;
+      let el = [...wrap.children].find((x) => x.dataset.id === id);
+      if (!el) el = h('div', { class: 'fh-seat', 'data-id': id }, h('div', { class: 'fh-av' }, h('span', { class: 'fh-ch' })), h('i', { class: 'fh-chair' }), h('small'));
+      if (wrap.children[i] !== el) wrap.insertBefore(el, wrap.children[i] || null);
+      el.classList.toggle('me', me);
+      const stream = me ? local.cam : remoteStream(id, 'cam');
+      const hasVideo = me ? !!local.camTrack : !!(u.cam && stream && stream.getVideoTracks().some((t) => t.readyState === 'live'));
+      const av = el.querySelector('.fh-av'), ao = avOf(u);
+      let v = av.querySelector('video');
+      if (hasVideo) {
+        if (!v) { v = h('video', { autoplay: true, playsinline: true }); av.append(v); }
+        v.muted = true; // the sound already plays from the normal call tile
+        if (v.srcObject !== stream) v.srcObject = stream;
+        if (v.paused) v.play().catch(() => {});
+      } else if (v) { v.srcObject = null; v.remove(); }
+      av.style.background = hasVideo ? '#000' : ao.bg;
+      av.querySelector('.fh-ch').textContent = hasVideo ? '' : ao.ch;
+      el.querySelector('small').textContent = (me ? 'You' : (u.name || '').split(' ')[0].slice(0, 10)) + (u.mic ? '' : ' 🔇');
+    });
+    const meU = S.users.get(S.me);
+    $('#fhBtns [data-f="mic"]')?.classList.toggle('off', !meU?.mic);
+    $('#fhBtns [data-f="cam"]')?.classList.toggle('off', !local.camTrack);
+  }
+  function setFsLock(on) {
+    fsLocked = !!on;
+    const st = $('#stage');
+    st.classList.toggle('fs-locked', fsLocked);
+    if (fsLocked) st.classList.remove('ctl-on');
+    $('#fhLock').textContent = fsLocked ? '🔒' : '🔓';
+    $('#fhLock').title = fsLocked ? 'Unlock' : 'Lock screen';
+    const sv = $('#streamVideo'); if (sv) sv.controls = !fsLocked;
+    $('#fhChat')?.classList.add('hidden');
+    if (fsLocked) fhFeed('🔒 Screen locked – tap 🔒 to unlock'); else fhFeed('🔓 Unlocked');
+  }
+  // while locked, taps on the movie do nothing (no accidental pause / seek / exit)
+  ['click', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'dblclick'].forEach((ev) => $('#stage').addEventListener(ev, (e) => {
+    if (!fsLocked || e.target.closest('#fhLock')) return;
+    e.stopPropagation(); if (e.cancelable && ev !== 'touchstart') e.preventDefault();
+  }, true));
+  $('#fhLock').onclick = (e) => { e.stopPropagation(); setFsLock(!fsLocked); };
+  $('#fhHide').onclick = (e) => { e.stopPropagation(); fsHallOff = true; try { localStorage.setItem('hoomie.fshall', 'off'); } catch {} syncFsHall(); };
+  $('#fhShow').onclick = (e) => { e.stopPropagation(); fsHallOff = false; try { localStorage.setItem('hoomie.fshall', ''); } catch {} syncFsHall(); };
+  $$('#fhBtns button').forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    if (b.dataset.t) {
+      if (S.meta && !S.meta.reactions) return toast('Reactions are turned off in this room');
+      if (Date.now() - lastThrow < 350) return; lastThrow = Date.now();
+      return socket?.emit('cinema:throw', b.dataset.t);
+    }
+    const f = b.dataset.f;
+    if (f === 'mic') $('#btnMic').click();
+    else if (f === 'cam') $('#btnCam').click();
+    else if (f === 'exit') toggleFullscreen();
+    else if (f === 'chat') { const c = $('#fhChat'); c.classList.toggle('hidden'); if (!c.classList.contains('hidden')) $('#fhChatIn').focus(); }
+    setTimeout(renderFsHall, 400);
+  }));
+  $('#fhChat').onsubmit = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const t = $('#fhChatIn').value.trim(); if (!t) return;
+    $('#chatInput').value = t; $('#chatForm').requestSubmit ? $('#chatForm').requestSubmit() : $('#chatForm').dispatchEvent(new Event('submit', { cancelable: true }));
+    $('#fhChatIn').value = '';
+  };
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => setTimeout(syncFsHall, 60)));
+  addEventListener('resize', () => syncFsHall());
+  addEventListener('orientationchange', () => setTimeout(syncFsHall, 300));
 
   function floatReact(emoji, name) {
     const el = h('div', { class: 'floater', style: `left:${8 + Math.random() * 80}%` }, emoji, h('small', {}, name));
@@ -1429,11 +1526,13 @@
     if (pseudoFs) {
       pseudoFs = false; st.classList.remove('pseudo-fs');
       NS?.immersive?.({ on: false }).catch(() => {});
+      setTimeout(syncFsHall, 60); setTimeout(syncFsHall, 700);
       return;
     }
     if (NS || !(st.requestFullscreen || st.webkitRequestFullscreen)) {
       pseudoFs = true; st.classList.add('pseudo-fs');
       NS?.immersive?.({ on: true, landscape: true }).catch(() => {});
+      setTimeout(syncFsHall, 60); setTimeout(syncFsHall, 700);
       return;
     }
     const p = (st.requestFullscreen || st.webkitRequestFullscreen).call(st);
@@ -1849,6 +1948,7 @@
     const stage = $('#stage');
     let hideT = null;
     const showCtl = () => {
+      if (stage.classList.contains('fs-locked')) return;
       stage.classList.add('ctl-on');
       clearTimeout(hideT);
       hideT = setTimeout(() => { if (S.media?.playing && !seekingNow()) stage.classList.remove('ctl-on'); }, 3500);

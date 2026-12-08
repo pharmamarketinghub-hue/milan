@@ -108,6 +108,26 @@
       <div id="stageChat" class="stagechat"></div>
       <div id="reactLayer" class="reactlayer"></div>
       <div id="throwLayer" class="throwlayer"></div>
+      <aside id="fsHall" class="fshall-panel" aria-label="Theatre">
+        <div class="fh-top"><span class="fh-title">🎬 Hoomie Hall</span><button type="button" id="fhHide" class="fh-mini" title="Hide hall – full movie">⇥</button></div>
+        <div class="fh-screenglow"></div>
+        <div class="fh-seats" id="fhSeats"></div>
+        <div class="fh-feed" id="fhFeed"></div>
+        <form id="fhChat" class="fh-chat hidden" autocomplete="off"><input id="fhChatIn" maxlength="300" placeholder="Message…" enterkeyhint="send"><button type="submit" aria-label="Send">➤</button></form>
+        <div class="fh-btns" id="fhBtns">
+          <button type="button" data-f="mic" title="Mic">🎤</button>
+          <button type="button" data-f="cam" title="Camera">📷</button>
+          <button type="button" data-f="chat" title="Chat">💬</button>
+          <button type="button" data-t="popcorn" title="Throw popcorn">🍿</button>
+          <button type="button" data-t="tomato" title="Throw a tomato">🍅</button>
+          <button type="button" data-t="heart" title="Send hearts">❤️</button>
+          <button type="button" data-t="rose" title="Throw a rose">🌹</button>
+          <button type="button" data-t="confetti" title="Confetti">🎉</button>
+          <button type="button" data-f="exit" title="Exit full screen">✕</button>
+        </div>
+      </aside>
+      <button type="button" id="fhShow" class="fh-show" title="Show the hall">🎬</button>
+      <button type="button" id="fhLock" class="fh-lock" title="Lock screen">🔓</button>
       <button id="exitFs" class="icon-btn exitfs" title="Close"><svg class="ic"><use href="/icons.svg#i-x"/></svg></button>
     </div>
 
