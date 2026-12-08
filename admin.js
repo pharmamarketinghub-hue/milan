@@ -180,7 +180,7 @@ module.exports = function admin({ app, wallet, needAcct, wrap, getRooms, endRoom
   /* ---------------- users ---------------- */
   const view = (u) => u && ({
     id: u._id, uname: u.uname || '', name: u.pname || u.name || '', email: u.email || '', google: !!u.googleSub,
-    tokens: u.tokens || 0, created: u.created || 0, lastLogin: u.lastLogin || 0, premUntil: u.premAdminUntil || 0,
+    tokens: u.tokens || 0, created: u.created || 0, lastLogin: u.lastLogin || 0, 
     banned: !!u.banned, pic: u.ppic || '', emoji: u.pemoji || '',
   });
   async function findUser(q) {
@@ -204,14 +204,6 @@ module.exports = function admin({ app, wallet, needAcct, wrap, getRooms, endRoom
     const tokens = Math.max(0, (u.tokens || 0) + delta);
     await wallet.setFields(u._id, { tokens });
     res.json({ user: view({ ...u, tokens }) });
-  }));
-  app.post('/api/admin/premium', needAdmin(async (req, res) => {
-    const u = await wallet.get(String(req.body?.id || ''));
-    if (!u) return res.status(404).json({ error: 'User not found' });
-    const days = Math.max(0, Math.min(3650, Math.trunc(Number(req.body?.days) || 0)));
-    const premAdminUntil = days ? Math.max(Date.now(), u.premAdminUntil || 0) + days * 86400000 : 0;
-    await wallet.setFields(u._id, { premAdminUntil });
-    res.json({ user: view({ ...u, premAdminUntil }) });
   }));
   app.post('/api/admin/ban', needAdmin(async (req, res) => {
     const u = await wallet.get(String(req.body?.id || ''));
