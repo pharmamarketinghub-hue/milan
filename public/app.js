@@ -168,7 +168,7 @@
       if (new URLSearchParams(location.search).get('games') && !doJoin.opened) { doJoin.opened = true; setTimeout(() => window.HM.openGames?.(), 400); }
       const tool = new URLSearchParams(location.search).get('tool');
       if (tool && !doJoin.toolDone) { doJoin.toolDone = true; setTimeout(() => openTool(tool), 600); }
-      try { if (localStorage.getItem('hoomie.cinema') && !cinemaOn) setCinema(true); } catch {}
+      try { if (localStorage.getItem('hoomie.cinema') && !cinemaOn && cinemaAllowed) setCinema(true); } catch {}
       applyMeta(res.meta);
       setVb(res.vb || null);
       $('#reactList').replaceChildren();
@@ -1333,6 +1333,13 @@
     socket?.emit('cinema:throw', b.dataset.t);
   }));
   $('#btnCinema').onclick = () => setCinema(!cinemaOn);
+  // the admin can switch the 3D hall off for everyone
+  let cinemaAllowed = true;
+  window.HW?.cfgReady?.then((c) => {
+    cinemaAllowed = c.cinema !== false;
+    ['#btnCinema', '#btnCinemaTop'].forEach((s) => $(s)?.classList.toggle('hidden', !cinemaAllowed));
+    if (!cinemaAllowed && cinemaOn) setCinema(false);
+  });
   if ($('#btnCinemaTop')) $('#btnCinemaTop').onclick = () => setCinema(!cinemaOn);
 
   function floatReact(emoji, name) {

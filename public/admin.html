@@ -154,6 +154,7 @@
       <h3>App switches</h3>
       <div class="sw"><div class="t"><b>Token system</b><small>Off = every room is free, no token chip in the app</small></div><label class="tg"><input type="checkbox" id="sTokens"><i></i></label></div>
       <div class="sw"><div class="t"><b>Watch ads to earn tokens</b><small>Off = the "Watch ad · +1 token" button is hidden</small></div><label class="tg"><input type="checkbox" id="sAds"><i></i></label></div>
+      <div class="sw"><div class="t"><b>3D Cinema hall</b><small>Off = the 🎬 theatre mode is hidden for everyone</small></div><label class="tg"><input type="checkbox" id="sCinema"><i></i></label></div>
       <div class="sw"><div class="t"><b>Live rooms</b><small>Off = nobody can Go Live, the Live section is hidden</small></div><label class="tg"><input type="checkbox" id="sLive"><i></i></label></div>
     </div>
     <div class="card">
@@ -369,7 +370,7 @@
   async function loadSettings() {
     try {
       const { settings: s } = await get('/api/admin/settings');
-      $('#sTokens').checked = s.tokens; $('#sAds').checked = s.rewardAds; $('#sLive').checked = s.liveRooms !== false;
+      $('#sTokens').checked = s.tokens; $('#sAds').checked = s.rewardAds; $('#sLive').checked = s.liveRooms !== false; $('#sCinema').checked = s.cinema !== false;
       $('#sAnn').value = s.announce || ''; $('#sAnnL').value = s.announceLink || '';
     } catch (e) { toast(e.message); }
   }
@@ -377,6 +378,7 @@
   sw('#sTokens', 'tokens', 'Token system is on', 'Token system is off – rooms are free');
   sw('#sAds', 'rewardAds', 'Ads for tokens are on', 'Ads for tokens are off');
   sw('#sLive', 'liveRooms', 'Live rooms are on', 'Live rooms are off');
+  sw('#sCinema', 'cinema', '3D Cinema hall is on', '3D Cinema hall is off for everyone');
   $('#bAnn').onclick = async () => { try { await post('/api/admin/settings', { announce: $('#sAnn').value, announceLink: $('#sAnnL').value }); toast($('#sAnn').value.trim() ? 'Announcement is live' : 'Announcement removed'); } catch (e) { toast(e.message); } };
   $('#bPw').onclick = async () => {
     try { const r = await post('/api/admin/password', { old: $('#cpO').value, user: $('#cpU').value, pass: $('#cpN').value }); toast('Login changed. Please log in again.'); $('#cpO').value = $('#cpN').value = ''; TOKEN = ''; try { localStorage.removeItem('hoomie.adminToken'); } catch {} $('#lu').value = r.user; showLogin(); }
