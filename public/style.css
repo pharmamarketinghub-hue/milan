@@ -1404,3 +1404,22 @@ button.primary, .primary { background: var(--grad); }
 .mywa button { border-color: rgb(var(--acc-rgb) / .45); }
 #sHome .waic.full { background: center/cover no-repeat; border: none; }
 a.prrow { text-decoration: none; color: inherit; }
+/* admin-controlled: tokens / ads switches */
+html.no-tokens .tokchip, html.no-tokens .gbtn em { display: none !important; }
+html.no-tokens .srow:has(#acctTokens) { display: none !important; }
+html.no-adearn #wsAd, html.no-adearn #wsLeft, html.no-adearn .wsinfo li:nth-child(2) { display: none !important; }
+/* announcement + banner ads + offer slides */
+#sHome .annbar { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: rgb(var(--acc-rgb) / .10); border: 1px solid rgb(var(--acc-rgb) / .30); color: #f4f2ef; font-size: 13.5px; text-decoration: none; }
+#sHome .annbar::before { content: "📣"; }
+#sHome .promos { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin-top: 12px; }
+#sHome .promos::-webkit-scrollbar { display: none; }
+#sHome .promo { position: relative; flex: 0 0 100%; display: flex; align-items: center; gap: 12px; min-height: 84px; border-radius: 18px; overflow: hidden; background: var(--s1); border: 1px solid var(--hl); text-decoration: none; color: #f4f2ef; }
+#sHome .promos:has(.promo + .promo) .promo { flex-basis: 88%; }
+#sHome .promo.hasimg img { width: 100%; aspect-ratio: 3 / 1; object-fit: cover; display: block; }
+#sHome .promo.hasimg .ptx { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 14px 10px; background: linear-gradient(180deg, transparent, rgba(0,0,0,.75)); }
+#sHome .promo .ptx { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+#sHome .promo .ptx small { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,.6); }
+#sHome .promo .ptx b { font-size: 15px; }
+#sHome .promo .ptx span { font-size: 12.5px; color: rgba(255,255,255,.75); }
+#sHome .h3img.promo { cursor: pointer; }
+#sHome .htag { position: absolute; z-index: 3; left: 14px; top: 12px; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; font-weight: 700; background: var(--acc); color: #fff; padding: 4px 9px; border-radius: 99px; }

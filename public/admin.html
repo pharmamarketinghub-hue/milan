@@ -1,124 +1,251 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script>try{var k=JSON.parse(localStorage.getItem('hoomie.skin')||'""');if(k)document.documentElement.dataset.skin=k}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a0a0c">
 <title>Hoomie Admin</title>
-<link rel="stylesheet" href="/style.css">
-<script src="/wallet.js"></script>
 <style>
-  body { margin: 0; background: var(--sk-bg); color: #f4f2ef; font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: left; }
-  .adm, .adm * { text-align: left; }
-  .adm .btn, .adm .tabs button { text-align: center; font-family: inherit; }
-  .adm input { font-family: inherit; }
-  .adm { max-width: 640px; margin: 0 auto; padding: 16px 16px 80px; }
-  .adm header { display: flex; align-items: center; gap: 12px; margin: 4px 0 18px; }
-  .adm header a { color: #a3a3ad; text-decoration: none; font-size: 22px; }
-  .adm h1 { font-size: 22px; margin: 0; letter-spacing: -.3px; }
-  .adm h1 small { display: block; font-size: 12px; color: #a3a3ad; font-weight: 500; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-  .tabs button { flex: 1; height: 42px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: var(--sk-s1); color: #a3a3ad; font: 650 14px inherit; }
-  .tabs button.on { background: #f4f2ef; color: #0a0a0c; border-color: #f4f2ef; }
-  .card { background: var(--sk-s1); border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
-  .card h3 { margin: 0 0 10px; font-size: 16px; }
-  .in { width: 100%; box-sizing: border-box; height: 46px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: var(--sk-s2); color: #f4f2ef; padding: 0 14px; font: 15px inherit; }
-  .row2 { display: flex; gap: 8px; align-items: center; }
-  .row2 .in { flex: 1; }
-  .btn { height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: var(--sk-s2); color: #f4f2ef; font: 650 14px inherit; white-space: nowrap; }
+  :root { --bg: #0a0a0c; --s1: #131316; --s2: #1a1a1f; --hl: rgba(255,255,255,.08); --hl2: rgba(255,255,255,.13); --tx: #f4f2ef; --tx2: #a3a3ad; --acc: #ff5466; --ok: #2fd39a; --bad: #ff7a7a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--tx); font: 15px/1.45 Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px 16px 90px; }
+  header { display: flex; align-items: center; gap: 12px; margin: 4px 0 16px; }
+  header .logo { width: 38px; height: 38px; border-radius: 11px; background: var(--acc); display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: -.3px; flex: 1; }
+  header h1 small { display: block; font-size: 12px; color: var(--tx2); font-weight: 500; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 16px; padding: 0 16px; position: sticky; top: 0; background: var(--bg); z-index: 5; padding-bottom: 8px; padding-top: 6px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; height: 38px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--hl2); background: var(--s1); color: var(--tx2); font: 600 13.5px inherit; }
+  .tabs button.on { background: var(--tx); color: var(--bg); border-color: var(--tx); }
+  .card { background: var(--s1); border: 1px solid var(--hl); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .card > p.muted { margin: 0 0 10px; }
+  .in, select.in, textarea.in { width: 100%; height: 46px; border-radius: 12px; border: 1px solid var(--hl2); background: var(--s2); color: var(--tx); padding: 0 14px; font: 15px inherit; }
+  textarea.in { height: 80px; padding: 12px 14px; resize: vertical; }
+  label.lb { display: block; font-size: 13px; color: var(--tx2); margin: 12px 0 6px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row .in { flex: 1; min-width: 140px; }
+  .btn { height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--hl2); background: var(--s2); color: var(--tx); font: 650 14px inherit; white-space: nowrap; cursor: pointer; }
   .btn.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
-  .btn.warn { border-color: #ff5a5a66; color: #ff8a8a; }
+  .btn.warn { border-color: #ff5a5a66; color: var(--bad); }
   .btn.sm { height: 34px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
-  .muted { color: #a3a3ad; font-size: 13px; }
+  .btn.block { width: 100%; }
+  .btn:disabled { opacity: .4; }
+  .muted { color: var(--tx2); font-size: 13px; }
+  .hidden { display: none !important; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+  .stat { background: var(--s1); border: 1px solid var(--hl); border-radius: 16px; padding: 14px; }
+  .stat b { display: block; font-size: 26px; letter-spacing: -.5px; }
+  .stat span { color: var(--tx2); font-size: 12.5px; }
+  .li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--hl); flex-wrap: wrap; }
+  .li:first-child { border-top: none; }
+  .li .t { flex: 1; min-width: 0; }
+  .li .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .li .t small { color: var(--tx2); display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .li .ico { width: 48px; height: 48px; border-radius: 13px; background: var(--s2) center/cover no-repeat; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .li .ico.wide { width: 96px; height: 48px; border-radius: 10px; }
+  .li .ab { display: flex; gap: 6px; width: 100%; padding-left: 60px; }
+  .li .ab.w { padding-left: 108px; }
+  .li.hid { opacity: .45; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 650; background: var(--s2); color: var(--tx2); }
+  .pill.on { background: rgb(255 84 102 / .15); color: var(--acc); }
+  .pill.ok { background: rgb(47 211 154 / .13); color: var(--ok); }
+  .pill.bad { background: rgb(255 90 90 / .14); color: var(--bad); }
   .urow { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
   .uav { width: 56px; height: 56px; border-radius: 50%; background: #2a2a30 center/cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 24px; flex: none; }
-  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; margin-bottom: 14px; }
-  .kv span:nth-child(odd) { color: #a3a3ad; }
-  .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 650; }
-  .pill.on { background: rgb(var(--acc-rgb) / .15); color: var(--acc); }
-  .pill.bad { background: #ff5a5a22; color: #ff8a8a; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; margin-bottom: 8px; }
+  .kv span:nth-child(odd) { color: var(--tx2); }
   .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .acts .in { width: 110px; flex: none; height: 34px; border-radius: 10px; }
-  .wa { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.06); }
-  .wa:first-child { border-top: none; }
-  .wa .ico { width: 48px; height: 48px; border-radius: 14px; background: var(--sk-s2) center/cover no-repeat; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 700; }
-  .wa .t { flex: 1; min-width: 0; }
-  .wa .t b { display: block; }
-  .wa .t small { color: #a3a3ad; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-  .wa .ab { display: flex; gap: 6px; width: 100%; padding-left: 60px; box-sizing: border-box; }
-  .wa.hid { opacity: .45; }
-  .imgpick { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
-  .imgpick .ico { width: 64px; height: 64px; border-radius: 16px; background: var(--sk-s2) center/cover no-repeat; border: 1px dashed rgba(255,255,255,.2); }
-  .gate { text-align: center; padding: 60px 20px; }
-  .toastx { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1d1d22; border: 1px solid rgba(255,255,255,.12); padding: 12px 18px; border-radius: 14px; font-size: 14px; z-index: 9; }
-  .hidden { display: none !important; }
-  label.lb { display: block; font-size: 13px; color: #a3a3ad; margin: 10px 0 6px; }
+  h4 { margin: 16px 0 2px; font-size: 14px; }
+  .sw { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--hl); }
+  .sw:first-of-type { border-top: none; }
+  .sw .t { flex: 1; } .sw .t b { display: block; } .sw .t small { color: var(--tx2); font-size: 12.5px; }
+  .tg { position: relative; width: 50px; height: 30px; flex: none; }
+  .tg input { opacity: 0; width: 0; height: 0; }
+  .tg i { position: absolute; inset: 0; border-radius: 99px; background: #34343b; transition: .2s; cursor: pointer; }
+  .tg i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: .2s; }
+  .tg input:checked + i { background: var(--ok); }
+  .tg input:checked + i::after { transform: translateX(20px); }
+  .imgpick { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+  .imgpick .pv { width: 64px; height: 64px; border-radius: 14px; background: var(--s2) center/cover no-repeat; border: 1px dashed var(--hl2); flex: none; }
+  .imgpick .pv.wide { width: 120px; height: 60px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--hl2); background: var(--s2); color: var(--tx2); font: 600 13px inherit; }
+  .seg button.on { border-color: var(--acc); color: var(--tx); background: rgb(255 84 102 / .12); }
+  .login { max-width: 380px; margin: 12vh auto 0; }
+  .login .logo { width: 56px; height: 56px; border-radius: 16px; background: var(--acc); display: flex; align-items: center; justify-content: center; font: 800 24px inherit; margin-bottom: 16px; }
+  .login h1 { margin: 0 0 4px; font-size: 24px; }
+  .toastx { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1d1d22; border: 1px solid var(--hl2); padding: 12px 18px; border-radius: 14px; font-size: 14px; z-index: 50; max-width: 90vw; }
 </style>
 </head>
 <body>
-<div class="adm">
-  <header><a href="/" aria-label="Back">‹</a><h1>Hoomie Admin<small id="who">Checking…</small></h1></header>
-
-  <div class="gate hidden" id="gate">
-    <h3>Admins only</h3>
-    <p class="muted">Sign in with the admin Google account (teamhoomie@gmail.com) in Hoomie, then open this page again.</p>
-    <a class="btn pri" href="/" style="display:inline-flex;align-items:center;text-decoration:none">Go to Hoomie</a>
-  </div>
-
-  <div id="panel" class="hidden">
-    <div class="tabs"><button class="on" data-t="users">Users</button><button data-t="apps">Web apps</button></div>
-
-    <section id="tUsers">
-      <div class="card">
-        <h3>Find a user</h3>
-        <form class="row2" id="fFind"><input class="in" id="q" placeholder="@username, Gmail or account ID" autocomplete="off"><button class="btn pri">Search</button></form>
-      </div>
-      <div class="card hidden" id="ucard"></div>
-    </section>
-
-    <section id="tApps" class="hidden">
-      <div class="card">
-        <h3 id="waTitle">Add a web app for everyone</h3>
-        <p class="muted" style="margin:0 0 6px">Shows on every user's home screen and in the room's shared browser.</p>
-        <label class="lb" for="wn">Name</label><input class="in" id="wn" maxlength="24" placeholder="e.g. Free Movies">
-        <label class="lb" for="wu">Website link</label><input class="in" id="wu" inputmode="url" maxlength="500" placeholder="https://…">
-        <div class="imgpick"><span class="ico" id="wimgPrev"></span><div><button class="btn sm" type="button" id="wimgBtn">Choose image</button> <button class="btn sm hidden" type="button" id="wimgClear">Remove</button><div class="muted" style="margin-top:6px">Square works best. It is resized for you.</div></div><input type="file" id="wimg" accept="image/*" class="hidden"></div>
-        <div class="row2"><button class="btn hidden" type="button" id="wCancel">Cancel</button><button class="btn pri" type="button" id="wSave" style="flex:1">Add web app</button></div>
-      </div>
-      <div class="card"><h3>Web apps</h3><div id="waList"><p class="muted">Loading…</p></div></div>
-    </section>
-  </div>
+<!-- ============ login ============ -->
+<div class="wrap hidden" id="loginBox">
+  <form class="login" id="fLogin">
+    <div class="logo">H</div>
+    <h1>Hoomie Admin</h1>
+    <p class="muted">Sign in to manage Hoomie.</p>
+    <label class="lb" for="lu">Username</label><input class="in" id="lu" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <label class="lb" for="lp">Password</label><input class="in" id="lp" type="password" autocomplete="current-password">
+    <button class="btn pri block" style="margin-top:16px">Log in</button>
+  </form>
 </div>
+
+<!-- ============ panel ============ -->
+<div class="wrap hidden" id="panel">
+  <header><span class="logo">H</span><h1>Hoomie Admin<small id="who"></small></h1><button class="btn sm" id="bLogout">Log out</button></header>
+  <nav class="tabs" id="tabs">
+    <button class="on" data-t="dash">Dashboard</button><button data-t="users">Users</button><button data-t="ads">Ads &amp; Offers</button><button data-t="apps">Web apps</button><button data-t="set">Settings</button>
+  </nav>
+
+  <!-- dashboard -->
+  <section data-p="dash">
+    <div class="stats">
+      <div class="stat"><b id="stUsers">–</b><span>Accounts</span></div>
+      <div class="stat"><b id="stOnline">–</b><span>People in rooms now</span></div>
+      <div class="stat"><b id="stRooms">–</b><span>Open rooms</span></div>
+      <div class="stat"><b id="stLive">–</b><span>Live rooms</span></div>
+    </div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h3>Open rooms</h3><button class="btn sm" id="bRefresh">Refresh</button></div><div id="roomList"><p class="muted">Loading…</p></div></div>
+  </section>
+
+  <!-- users -->
+  <section data-p="users" class="hidden">
+    <div class="card"><h3>Find a user</h3><p class="muted">Search by @username, Gmail or account ID.</p>
+      <form class="row" id="fFind"><input class="in" id="q" placeholder="@username" autocomplete="off" autocapitalize="off"><button class="btn pri">Search</button></form></div>
+    <div class="card hidden" id="ucard"></div>
+  </section>
+
+  <!-- ads & offers -->
+  <section data-p="ads" class="hidden">
+    <div class="card">
+      <h3 id="prTitle">New ad or offer</h3>
+      <p class="muted">Your own collab ads and offers. Every user sees them on the home screen.</p>
+      <label class="lb">Where to show</label>
+      <div class="seg" id="prPlace"><button type="button" class="on" data-v="banner">Banner on home</button><button type="button" data-v="hero">Slide in top slider</button></div>
+      <div class="imgpick"><span class="pv wide" id="prPrev"></span><div><button class="btn sm" type="button" id="prImgBtn">Choose image</button> <button class="btn sm hidden" type="button" id="prImgClear">Remove</button><div class="muted" id="prImgHint" style="margin-top:6px">Wide image, 3:1 works best.</div></div><input type="file" id="prImg" accept="image/*" class="hidden"></div>
+      <label class="lb" for="prT">Title</label><input class="in" id="prT" maxlength="60" placeholder="e.g. 50% off on Pizza Hut">
+      <label class="lb" for="prS">Small text (optional)</label><input class="in" id="prS" maxlength="100" placeholder="e.g. Use code HOOMIE50">
+      <label class="lb" for="prL">Link when tapped (optional)</label><input class="in" id="prL" inputmode="url" maxlength="500" placeholder="https://…">
+      <div class="row" style="margin-top:14px"><button class="btn hidden" type="button" id="prCancel">Cancel</button><button class="btn pri" type="button" id="prSave" style="flex:1">Publish</button></div>
+    </div>
+    <div class="card"><h3>Your ads &amp; offers</h3><div id="prList"><p class="muted">Loading…</p></div></div>
+  </section>
+
+  <!-- web apps -->
+  <section data-p="apps" class="hidden">
+    <div class="card">
+      <h3 id="waTitle">Add a web app for everyone</h3>
+      <p class="muted">Shows on every user's home screen and in the room's shared browser.</p>
+      <label class="lb" for="wn">Name</label><input class="in" id="wn" maxlength="24" placeholder="e.g. Cricbuzz">
+      <label class="lb" for="wu">Website link</label><input class="in" id="wu" inputmode="url" maxlength="500" placeholder="https://…">
+      <div class="imgpick"><span class="pv" id="wPrev"></span><div><button class="btn sm" type="button" id="wImgBtn">Choose image</button> <button class="btn sm hidden" type="button" id="wImgClear">Remove</button><div class="muted" style="margin-top:6px">Square works best.</div></div><input type="file" id="wImg" accept="image/*" class="hidden"></div>
+      <div class="row"><button class="btn hidden" type="button" id="wCancel">Cancel</button><button class="btn pri" type="button" id="wSave" style="flex:1">Add web app</button></div>
+    </div>
+    <div class="card"><h3>Web apps</h3><div id="waList"><p class="muted">Loading…</p></div></div>
+  </section>
+
+  <!-- settings -->
+  <section data-p="set" class="hidden">
+    <div class="card">
+      <h3>App switches</h3>
+      <div class="sw"><div class="t"><b>Token system</b><small>Off = every room is free, no token chip in the app</small></div><label class="tg"><input type="checkbox" id="sTokens"><i></i></label></div>
+      <div class="sw"><div class="t"><b>Watch ads to earn tokens</b><small>Off = the "Watch ad · +1 token" button is hidden</small></div><label class="tg"><input type="checkbox" id="sAds"><i></i></label></div>
+      <div class="sw"><div class="t"><b>Live rooms</b><small>Off = nobody can Go Live, the Live section is hidden</small></div><label class="tg"><input type="checkbox" id="sLive"><i></i></label></div>
+    </div>
+    <div class="card">
+      <h3>Announcement</h3>
+      <p class="muted">A short message at the top of everyone's home screen. Leave empty to hide it.</p>
+      <input class="in" id="sAnn" maxlength="140" placeholder="e.g. New: play Tambola with friends tonight!">
+      <label class="lb" for="sAnnL">Link (optional)</label><input class="in" id="sAnnL" inputmode="url" placeholder="https://…">
+      <button class="btn pri block" style="margin-top:12px" id="bAnn">Save announcement</button>
+    </div>
+    <div class="card">
+      <h3>Admin login</h3>
+      <p class="muted">Change the username or password. You'll be logged out everywhere.</p>
+      <label class="lb" for="cpO">Current password</label><input class="in" id="cpO" type="password" autocomplete="current-password">
+      <label class="lb" for="cpU">Username</label><input class="in" id="cpU" autocomplete="username" autocapitalize="off">
+      <label class="lb" for="cpN">New password (8+ characters)</label><input class="in" id="cpN" type="password" autocomplete="new-password">
+      <button class="btn pri block" style="margin-top:12px" id="bPw">Change login</button>
+    </div>
+  </section>
+</div>
+
 <script>
 (() => {
-  const $ = (s) => document.querySelector(s);
-  const toast = (m) => { const t = document.createElement('div'); t.className = 'toastx'; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2600); };
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const toast = (m) => { $$('.toastx').forEach((t) => t.remove()); const t = document.createElement('div'); t.className = 'toastx'; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2800); };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  async function get(url) { await HW.ensure(); const r = await fetch(url, { headers: HW.headers(), cache: 'no-store' }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; }
-  async function post(url, body) { const r = await HW.api(url, body); if (r.error) throw new Error(r.error); return r; }
+  const fmt = (t) => (t ? new Date(t).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '–');
+  let TOKEN = ''; try { TOKEN = localStorage.getItem('hoomie.adminToken') || ''; } catch {}
+  const hdr = () => ({ 'content-type': 'application/json', 'x-admin-token': TOKEN });
+  async function call(method, url, body) {
+    const r = await fetch(url, { method, headers: hdr(), body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    const j = await r.json().catch(() => ({ error: 'Server error' }));
+    if (r.status === 401 && j.login) { showLogin(); throw new Error('Please log in again'); }
+    if (!r.ok || j.error) throw new Error(j.error || 'Something went wrong');
+    return j;
+  }
+  const get = (u) => call('GET', u), post = (u, b) => call('POST', u, b || {});
 
-  // ---------- gate ----------
-  (async () => {
-    const r = await get('/api/admin/me').catch(() => ({}));
-    const me = HW.me;
-    if (!r.admin) { $('#who').textContent = me?.google?.email ? 'Signed in as ' + me.google.email : 'Not signed in with Google'; $('#gate').classList.remove('hidden'); return; }
-    $('#who').textContent = me?.google?.email || 'Admin';
-    $('#panel').classList.remove('hidden');
-    loadApps();
-  })();
-  document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => {
-    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    $('#tUsers').classList.toggle('hidden', b.dataset.t !== 'users');
-    $('#tApps').classList.toggle('hidden', b.dataset.t !== 'apps');
-  }));
+  // ---------- login ----------
+  function showLogin() { $('#panel').classList.add('hidden'); $('#loginBox').classList.remove('hidden'); setTimeout(() => $('#lu').focus(), 50); }
+  async function showPanel() {
+    try { const r = await get('/api/admin/check'); $('#who').textContent = 'Signed in as ' + r.user; $('#cpU').value = r.user; } catch { return; }
+    $('#loginBox').classList.add('hidden'); $('#panel').classList.remove('hidden');
+    openTab('dash');
+  }
+  $('#fLogin').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: $('#lu').value, pass: $('#lp').value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return toast(j.error || 'Could not log in');
+      TOKEN = j.token; try { localStorage.setItem('hoomie.adminToken', TOKEN); } catch {}
+      $('#lp').value = ''; showPanel();
+    } catch { toast('Could not reach the server'); }
+  };
+  $('#bLogout').onclick = async () => { try { await post('/api/admin/logout'); } catch {} TOKEN = ''; try { localStorage.removeItem('hoomie.adminToken'); } catch {} showLogin(); };
+  TOKEN ? showPanel().then(() => { if ($('#panel').classList.contains('hidden')) showLogin(); }) : showLogin();
+
+  // ---------- tabs ----------
+  const loaders = { dash: loadDash, ads: loadPromos, apps: loadApps, set: loadSettings };
+  function openTab(t) {
+    $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+    $$('section[data-p]').forEach((s) => s.classList.toggle('hidden', s.dataset.p !== t));
+    loaders[t]?.();
+  }
+  $$('#tabs button').forEach((b) => (b.onclick = () => openTab(b.dataset.t)));
+
+  // ---------- image helper ----------
+  async function pickImage(file, w, h) {
+    const bm = await createImageBitmap(file);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const r = Math.max(w / bm.width, h / bm.height), sw = w / r, sh = h / r;
+    c.getContext('2d').drawImage(bm, (bm.width - sw) / 2, (bm.height - sh) / 2, sw, sh, 0, 0, w, h);
+    let d = c.toDataURL('image/webp', 0.82); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', 0.82);
+    return d;
+  }
+  const armed = (btn, label) => { if (btn.dataset.armed) return true; btn.dataset.armed = 1; const old = btn.textContent; btn.textContent = label; setTimeout(() => { delete btn.dataset.armed; btn.textContent = old; }, 3000); return false; };
+
+  // ---------- dashboard ----------
+  async function loadDash() {
+    try {
+      const s = await get('/api/admin/stats');
+      $('#stUsers').textContent = s.users; $('#stOnline').textContent = s.online; $('#stRooms').textContent = s.rooms; $('#stLive').textContent = s.live;
+      $('#roomList').innerHTML = s.list.length ? s.list.map((r) => `<div class="li" data-id="${esc(r.id)}"><div class="t"><b>${esc(r.name)}</b><small>${r.people} people · ${r.live ? 'Live' : r.private ? 'Private' : 'Public'}${r.prem ? ' · Premium' : ''}${r.what ? ' · ' + esc(r.what) : ''} · ends ${fmt(r.expiresAt)}</small></div><button class="btn sm warn" data-end>Close room</button></div>`).join('') : '<p class="muted">No rooms open right now.</p>';
+      $$('#roomList [data-end]').forEach((b) => (b.onclick = async () => { if (!armed(b, 'Sure?')) return; try { await post('/api/admin/room/end', { id: b.closest('.li').dataset.id }); toast('Room closed'); loadDash(); } catch (e) { toast(e.message); } }));
+    } catch (e) { toast(e.message); }
+  }
+  $('#bRefresh').onclick = loadDash;
 
   // ---------- users ----------
   let cur = null;
-  const fmt = (t) => (t ? new Date(t).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '–');
   function renderUser() {
-    const u = cur, c = $('#ucard');
-    const prem = u.premUntil > Date.now();
+    const u = cur, c = $('#ucard'), prem = u.premUntil > Date.now();
     c.innerHTML = `
       <div class="urow"><span class="uav" style="${u.pic ? `background-image:url(/art/av/${esc(u.pic)}.webp)` : ''}">${u.pic ? '' : esc(u.emoji || (u.name || '?')[0] || '?')}</span>
         <div><b style="font-size:17px">${esc(u.name || 'No name')}</b><div class="muted">${u.uname ? '@' + esc(u.uname) : 'no username'}</div></div></div>
@@ -126,112 +253,134 @@
         <span>Gmail</span><span>${u.google ? esc(u.email) : 'Guest (not signed in with Google)'}</span>
         <span>Tokens</span><span><b>${u.tokens}</b></span>
         <span>Premium</span><span>${prem ? `<span class="pill on">On till ${fmt(u.premUntil)}</span>` : 'Off'}</span>
-        <span>Status</span><span>${u.banned ? '<span class="pill bad">Blocked</span>' : 'Active'}</span>
+        <span>Status</span><span>${u.banned ? '<span class="pill bad">Blocked</span>' : '<span class="pill ok">Active</span>'}</span>
         <span>Joined</span><span>${fmt(u.created)}</span>
         <span>Last Google login</span><span>${fmt(u.lastLogin)}</span>
         <span>Account ID</span><span class="muted" style="word-break:break-all">${esc(u.id)}</span>
       </div>
-      <h3>Tokens</h3>
+      <h4>Tokens</h4>
       <div class="acts"><input class="in" id="tokN" type="number" inputmode="numeric" placeholder="e.g. 50"><button class="btn sm pri" data-a="tok+">Give</button><button class="btn sm" data-a="tok-">Take away</button></div>
-      <h3 style="margin-top:16px">Premium</h3>
-      <p class="muted" style="margin:0">Free 24-hour rooms for up to 25 people, no tokens needed.</p>
+      <h4>Premium</h4><p class="muted" style="margin:0">Free 24-hour rooms for up to 25 people, no tokens needed.</p>
       <div class="acts"><button class="btn sm" data-a="p7">+7 days</button><button class="btn sm" data-a="p30">+30 days</button><button class="btn sm" data-a="p365">+1 year</button>${prem ? '<button class="btn sm warn" data-a="p0">Turn off</button>' : ''}</div>
-      <h3 style="margin-top:16px">Access</h3>
+      <h4>Access</h4>
       <div class="acts">${u.banned ? '<button class="btn sm pri" data-a="unban">Unblock user</button>' : '<button class="btn sm warn" data-a="ban">Block user</button>'}</div>`;
     c.classList.remove('hidden');
-    c.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => act(b.dataset.a)));
+    $$('[data-a]', c).forEach((b) => (b.onclick = () => act(b.dataset.a, b)));
   }
-  async function act(a) {
+  async function act(a, btn) {
     try {
       let r;
       if (a === 'tok+' || a === 'tok-') {
         const n = Math.abs(parseInt($('#tokN').value, 10) || 0); if (!n) return toast('Enter a number of tokens');
         r = await post('/api/admin/tokens', { id: cur.id, delta: a === 'tok+' ? n : -n }); toast(a === 'tok+' ? `Gave ${n} tokens` : `Took ${n} tokens`);
       } else if (a[0] === 'p') {
-        const d = parseInt(a.slice(1), 10);
-        r = await post('/api/admin/premium', { id: cur.id, days: d }); toast(d ? `Premium +${d} days` : 'Premium turned off');
+        const d = parseInt(a.slice(1), 10); r = await post('/api/admin/premium', { id: cur.id, days: d }); toast(d ? `Premium +${d} days` : 'Premium turned off');
       } else {
-        if (a === 'ban' && !confirmBan()) return;
+        if (a === 'ban' && !armed(btn, 'Tap again to block')) return;
         r = await post('/api/admin/ban', { id: cur.id, ban: a === 'ban' }); toast(a === 'ban' ? 'User blocked' : 'User unblocked');
       }
       cur = r.user; renderUser();
     } catch (e) { toast(e.message); }
   }
-  let banArm = 0;
-  function confirmBan() { if (Date.now() - banArm < 4000) return true; banArm = Date.now(); toast('Tap "Block user" again to confirm'); return false; }
   $('#fFind').onsubmit = async (e) => {
-    e.preventDefault();
-    const q = $('#q').value.trim(); if (!q) return;
-    const r = await get('/api/admin/user?q=' + encodeURIComponent(q));
-    if (r.error) { $('#ucard').classList.add('hidden'); return toast(r.error); }
-    cur = r.user; renderUser();
+    e.preventDefault(); const q = $('#q').value.trim(); if (!q) return;
+    try { cur = (await get('/api/admin/user?q=' + encodeURIComponent(q))).user; renderUser(); } catch (e2) { $('#ucard').classList.add('hidden'); toast(e2.message); }
   };
 
-  // ---------- web apps ----------
-  let apps = [], editId = null, img; // img: undefined = unchanged, '' = removed, data URL = new
-  function resetForm() {
-    editId = null; img = undefined; $('#wn').value = ''; $('#wu').value = ''; $('#wimg').value = '';
-    $('#wimgPrev').style.backgroundImage = ''; $('#wimgClear').classList.add('hidden');
-    $('#waTitle').textContent = 'Add a web app for everyone'; $('#wSave').textContent = 'Add web app'; $('#wCancel').classList.add('hidden');
-  }
-  async function loadApps() {
-    const r = await get('/api/admin/webapps');
-    apps = r.apps || [];
-    const box = $('#waList');
-    if (!apps.length) { box.innerHTML = '<p class="muted">No web apps yet. Add the first one above.</p>'; return; }
-    box.innerHTML = apps.map((w, i) => `
-      <div class="wa ${w.hidden ? 'hid' : ''}" data-id="${esc(w.id)}">
-        <span class="ico" style="${w.img ? `background-image:url(${esc(w.img)})` : ''}">${w.img ? '' : esc((w.n || '?')[0])}</span>
-        <div class="t"><b>${esc(w.n)}${w.hidden ? ' · hidden' : ''}</b><small>${esc(w.u)}</small></div>
-        <div class="ab">
+  // ---------- generic list editor (web apps + promos) ----------
+  function listView(box, items, opts) {
+    box.innerHTML = items.length ? items.map((w, i) => `
+      <div class="li ${w.hidden ? 'hid' : ''}" data-id="${esc(w.id)}">
+        <span class="ico ${opts.wide ? 'wide' : ''}" style="${w.img ? `background-image:url(${esc(w.img)})` : ''}">${w.img ? '' : esc((opts.title(w) || '?')[0])}</span>
+        <div class="t"><b>${esc(opts.title(w))}${w.hidden ? ' · hidden' : ''}</b><small>${esc(opts.sub(w))}</small></div>
+        <div class="ab ${opts.wide ? 'w' : ''}">
           <button class="btn sm" data-m="up" ${i ? '' : 'disabled'} aria-label="Move up">↑</button>
-          <button class="btn sm" data-m="down" ${i < apps.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button>
+          <button class="btn sm" data-m="down" ${i < items.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button>
           <button class="btn sm" data-m="edit">Edit</button>
           <button class="btn sm" data-m="hide">${w.hidden ? 'Show' : 'Hide'}</button>
           <button class="btn sm warn" data-m="del" aria-label="Delete">✕</button>
         </div>
-      </div>`).join('');
-    box.querySelectorAll('.wa').forEach((row) => row.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => appAct(row.dataset.id, b.dataset.m, b))));
+      </div>`).join('') : `<p class="muted">${opts.empty}</p>`;
+    $$('.li', box).forEach((row) => $$('[data-m]', row).forEach((b) => (b.onclick = async () => {
+      const id = row.dataset.id, w = items.find((x) => x.id === id), m = b.dataset.m;
+      try {
+        if (m === 'edit') return opts.edit(w);
+        if (m === 'del') { if (!armed(b, 'Sure?')) return; await post(opts.url, { action: 'delete', id }); toast('Deleted'); }
+        if (m === 'hide') await post(opts.url, { action: 'hide', id, hidden: !w.hidden });
+        if (m === 'up' || m === 'down') await post(opts.url, { action: 'move', id, dir: m === 'up' ? -1 : 1 });
+        opts.reload();
+      } catch (e) { toast(e.message); }
+    })));
   }
-  async function appAct(id, m, btn) {
-    const w = apps.find((x) => x.id === id); if (!w) return;
+
+  // ---------- ads & offers ----------
+  let prEdit = null, prImg, prPlace = 'banner';
+  const prSize = () => (prPlace === 'hero' ? [1280, 720] : [1200, 400]);
+  function setPlace(v) { prPlace = v; $$('#prPlace button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); $('#prImgHint').textContent = v === 'hero' ? 'Image needed. 16:9 works best (like the other slides).' : 'Wide image, 3:1 works best. Or just a title.'; }
+  $$('#prPlace button').forEach((b) => (b.onclick = () => setPlace(b.dataset.v)));
+  function prReset() { prEdit = null; prImg = undefined; ['#prT', '#prS', '#prL'].forEach((s) => ($(s).value = '')); $('#prImg').value = ''; $('#prPrev').style.backgroundImage = ''; $('#prImgClear').classList.add('hidden'); setPlace('banner'); $('#prTitle').textContent = 'New ad or offer'; $('#prSave').textContent = 'Publish'; $('#prCancel').classList.add('hidden'); }
+  async function loadPromos() {
     try {
-      if (m === 'edit') {
-        editId = id; img = undefined; $('#wn').value = w.n; $('#wu').value = w.u;
-        $('#wimgPrev').style.backgroundImage = w.img ? `url(${w.img})` : ''; $('#wimgClear').classList.toggle('hidden', !w.img);
-        $('#waTitle').textContent = 'Edit ' + w.n; $('#wSave').textContent = 'Save changes'; $('#wCancel').classList.remove('hidden');
-        window.scrollTo({ top: 0, behavior: 'smooth' }); return;
-      }
-      if (m === 'del') { if (btn.dataset.armed) { await post('/api/admin/webapps', { action: 'delete', id }); toast('Deleted'); } else { btn.dataset.armed = 1; btn.textContent = 'Sure?'; setTimeout(() => { delete btn.dataset.armed; btn.textContent = '✕'; }, 3000); return; } }
-      if (m === 'hide') await post('/api/admin/webapps', { action: 'hide', id, hidden: !w.hidden });
-      if (m === 'up' || m === 'down') await post('/api/admin/webapps', { action: 'move', id, dir: m === 'up' ? -1 : 1 });
-      loadApps();
+      const r = await get('/api/admin/promos');
+      listView($('#prList'), r.promos, {
+        url: '/api/admin/promos', wide: true, empty: 'No ads or offers yet.', reload: loadPromos,
+        title: (p) => p.title || '(image only)', sub: (p) => (p.place === 'hero' ? 'Top slider' : 'Home banner') + (p.link ? ' · ' + p.link : ''),
+        edit: (p) => { prEdit = p.id; prImg = undefined; $('#prT').value = p.title || ''; $('#prS').value = p.sub || ''; $('#prL').value = p.link || ''; setPlace(p.place); $('#prPrev').style.backgroundImage = p.img ? `url(${p.img})` : ''; $('#prImgClear').classList.toggle('hidden', !p.img); $('#prTitle').textContent = 'Edit ad'; $('#prSave').textContent = 'Save changes'; $('#prCancel').classList.remove('hidden'); scrollTo({ top: 0, behavior: 'smooth' }); },
+      });
     } catch (e) { toast(e.message); }
   }
-  $('#wimgBtn').onclick = () => $('#wimg').click();
-  $('#wimgClear').onclick = () => { img = ''; $('#wimgPrev').style.backgroundImage = ''; $('#wimgClear').classList.add('hidden'); };
-  $('#wimg').onchange = async () => {
-    const f = $('#wimg').files[0]; if (!f) return;
-    try {
-      const bm = await createImageBitmap(f);
-      const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
-      const s = Math.min(bm.width, bm.height); c.getContext('2d').drawImage(bm, (bm.width - s) / 2, (bm.height - s) / 2, s, s, 0, 0, S, S);
-      let d = c.toDataURL('image/webp', 0.85); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', 0.85);
-      img = d; $('#wimgPrev').style.backgroundImage = `url(${d})`; $('#wimgClear').classList.remove('hidden');
-    } catch { toast('Could not read that image'); }
+  $('#prImgBtn').onclick = () => $('#prImg').click();
+  $('#prImgClear').onclick = () => { prImg = ''; $('#prPrev').style.backgroundImage = ''; $('#prImgClear').classList.add('hidden'); };
+  $('#prImg').onchange = async () => { const f = $('#prImg').files[0]; if (!f) return; try { const [w, h] = prSize(); prImg = await pickImage(f, w, h); $('#prPrev').style.backgroundImage = `url(${prImg})`; $('#prImgClear').classList.remove('hidden'); } catch { toast('Could not read that image'); } };
+  $('#prCancel').onclick = prReset;
+  $('#prSave').onclick = async () => {
+    if (prPlace === 'hero' && !prImg && !prEdit) return toast('A slider offer needs an image');
+    $('#prSave').disabled = true;
+    try { await post('/api/admin/promos', { title: $('#prT').value, sub: $('#prS').value, link: $('#prL').value, place: prPlace, ...(prEdit ? { id: prEdit } : {}), ...(prImg !== undefined ? { img: prImg } : {}) }); toast(prEdit ? 'Saved' : 'Published – everyone sees it now'); prReset(); loadPromos(); }
+    catch (e) { toast(e.message); }
+    $('#prSave').disabled = false;
   };
-  $('#wCancel').onclick = resetForm;
-  $('#wSave').onclick = async () => {
-    const n = $('#wn').value.trim(), u = $('#wu').value.trim();
-    if (!n || !u) return toast('Enter a name and a website link');
-    $('#wSave').disabled = true;
+
+  // ---------- web apps ----------
+  let waEdit = null, waImg;
+  function waReset() { waEdit = null; waImg = undefined; $('#wn').value = ''; $('#wu').value = ''; $('#wImg').value = ''; $('#wPrev').style.backgroundImage = ''; $('#wImgClear').classList.add('hidden'); $('#waTitle').textContent = 'Add a web app for everyone'; $('#wSave').textContent = 'Add web app'; $('#wCancel').classList.add('hidden'); }
+  async function loadApps() {
     try {
-      const body = { n, u, ...(editId ? { id: editId } : {}), ...(img !== undefined ? { img } : {}) };
-      await post('/api/admin/webapps', body);
-      toast(editId ? 'Saved' : 'Added – everyone can see it now');
-      resetForm(); loadApps();
+      const r = await get('/api/admin/webapps');
+      listView($('#waList'), r.apps, {
+        url: '/api/admin/webapps', empty: 'No web apps yet.', reload: loadApps, title: (w) => w.n, sub: (w) => w.u,
+        edit: (w) => { waEdit = w.id; waImg = undefined; $('#wn').value = w.n; $('#wu').value = w.u; $('#wPrev').style.backgroundImage = w.img ? `url(${w.img})` : ''; $('#wImgClear').classList.toggle('hidden', !w.img); $('#waTitle').textContent = 'Edit ' + w.n; $('#wSave').textContent = 'Save changes'; $('#wCancel').classList.remove('hidden'); scrollTo({ top: 0, behavior: 'smooth' }); },
+      });
     } catch (e) { toast(e.message); }
+  }
+  $('#wImgBtn').onclick = () => $('#wImg').click();
+  $('#wImgClear').onclick = () => { waImg = ''; $('#wPrev').style.backgroundImage = ''; $('#wImgClear').classList.add('hidden'); };
+  $('#wImg').onchange = async () => { const f = $('#wImg').files[0]; if (!f) return; try { waImg = await pickImage(f, 256, 256); $('#wPrev').style.backgroundImage = `url(${waImg})`; $('#wImgClear').classList.remove('hidden'); } catch { toast('Could not read that image'); } };
+  $('#wCancel').onclick = waReset;
+  $('#wSave').onclick = async () => {
+    const n = $('#wn').value.trim(), u = $('#wu').value.trim(); if (!n || !u) return toast('Enter a name and a website link');
+    $('#wSave').disabled = true;
+    try { await post('/api/admin/webapps', { n, u, ...(waEdit ? { id: waEdit } : {}), ...(waImg !== undefined ? { img: waImg } : {}) }); toast(waEdit ? 'Saved' : 'Added – everyone can see it now'); waReset(); loadApps(); }
+    catch (e) { toast(e.message); }
     $('#wSave').disabled = false;
+  };
+
+  // ---------- settings ----------
+  async function loadSettings() {
+    try {
+      const { settings: s } = await get('/api/admin/settings');
+      $('#sTokens').checked = s.tokens; $('#sAds').checked = s.rewardAds; $('#sLive').checked = s.liveRooms !== false;
+      $('#sAnn').value = s.announce || ''; $('#sAnnL').value = s.announceLink || '';
+    } catch (e) { toast(e.message); }
+  }
+  const sw = (id, key, on, off) => ($(id).onchange = async (e) => { try { await post('/api/admin/settings', { [key]: e.target.checked }); toast(e.target.checked ? on : off); } catch (er) { e.target.checked = !e.target.checked; toast(er.message); } });
+  sw('#sTokens', 'tokens', 'Token system is on', 'Token system is off – rooms are free');
+  sw('#sAds', 'rewardAds', 'Ads for tokens are on', 'Ads for tokens are off');
+  sw('#sLive', 'liveRooms', 'Live rooms are on', 'Live rooms are off');
+  $('#bAnn').onclick = async () => { try { await post('/api/admin/settings', { announce: $('#sAnn').value, announceLink: $('#sAnnL').value }); toast($('#sAnn').value.trim() ? 'Announcement is live' : 'Announcement removed'); } catch (e) { toast(e.message); } };
+  $('#bPw').onclick = async () => {
+    try { const r = await post('/api/admin/password', { old: $('#cpO').value, user: $('#cpU').value, pass: $('#cpN').value }); toast('Login changed. Please log in again.'); $('#cpO').value = $('#cpN').value = ''; TOKEN = ''; try { localStorage.removeItem('hoomie.adminToken'); } catch {} $('#lu').value = r.user; showLogin(); }
+    catch (e) { toast(e.message); }
   };
 })();
 </script>

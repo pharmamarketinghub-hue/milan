@@ -191,6 +191,7 @@
 
   /* ---------- wallet sheet ---------- */
   function openWallet(reason) {
+    if (cfg.tokens === false) return; // admin switched tokens off – rooms are free
     document.querySelector('.walletsheet')?.remove();
     const el = document.createElement('div');
     el.className = 'walletsheet';
@@ -236,7 +237,16 @@
     return b;
   }
 
-  window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; } };
+  // settings the Hoomie admin controls (tokens on/off, ads for tokens on/off, offers)
+  let cfg = { tokens: true, rewardAds: true, liveRooms: true, promos: [] };
+  const cfgReady = fetch('/api/app-config', { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+    cfg = { ...cfg, ...j };
+    document.documentElement.classList.toggle('no-tokens', cfg.tokens === false);
+    document.documentElement.classList.toggle('no-adearn', cfg.rewardAds === false);
+    if (me) emit();
+    return cfg;
+  }).catch(() => cfg);
+  window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; }, get cfg() { return cfg; }, cfgReady };
   // Android app older than the floating-window build: offer a one-tap update
   const APP_BUILD = 26;
   async function updateBanner() {
