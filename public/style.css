@@ -1613,3 +1613,12 @@ html[data-look="neon"] .chips button.on { box-shadow: 0 0 14px rgb(var(--acc-rgb
 /* in full screen the hall panel has ✕; show this one only when the hall is hidden or in portrait */
 .stage.fshall .fsbtn, .stage.fs-locked .fsbtn { display: none !important; }
 .stage.fsmode .fsbtn { bottom: 14px; right: 14px; }
+
+/* app full screen (pseudo): the player must sit above everything – the dock, header, hall and sheets */
+body.pfs .main, body.pfs .layout { z-index: 100 !important; position: relative; transform: none !important; filter: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.pfs .stage.pseudo-fs { z-index: 1000 !important; }
+body.pfs .dock, body.pfs .topbar, body.pfs .roomhead, body.pfs .rhead, body.pfs > header, body.pfs .hall, body.pfs .nowplaying, body.pfs .curtain, body.pfs .side, body.pfs #side { visibility: hidden !important; }
+body.pfs { overflow: hidden !important; }
+/* lock button easy to see */
+.stage.fsmode .fh-lock { opacity: .85 !important; }
+.stage.fsmode.fs-locked .fh-lock { opacity: .6 !important; }

@@ -1528,19 +1528,19 @@
     const NS = isNativeApp() ? nativePlugin('ScreenShare') : null;
     if (document.fullscreenElement) { document.exitFullscreen(); return; }
     if (pseudoFs) {
-      pseudoFs = false; st.classList.remove('pseudo-fs');
+      pseudoFs = false; st.classList.remove('pseudo-fs'); document.body.classList.remove('pfs');
       NS?.immersive?.({ on: false }).catch(() => {});
       setTimeout(syncFsHall, 60); setTimeout(syncFsHall, 700);
       return;
     }
     if (NS || !(st.requestFullscreen || st.webkitRequestFullscreen)) {
-      pseudoFs = true; st.classList.add('pseudo-fs');
+      pseudoFs = true; st.classList.add('pseudo-fs'); document.body.classList.add('pfs');
       NS?.immersive?.({ on: true, landscape: true }).catch(() => {});
       setTimeout(syncFsHall, 60); setTimeout(syncFsHall, 700);
       return;
     }
     const p = (st.requestFullscreen || st.webkitRequestFullscreen).call(st);
-    Promise.resolve(p).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => { pseudoFs = true; st.classList.add('pseudo-fs'); });
+    Promise.resolve(p).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => { pseudoFs = true; st.classList.add('pseudo-fs'); document.body.classList.add('pfs'); setTimeout(syncFsHall, 60); });
   }
 
   /* ---------------- toolkit shortcuts from the home screen ---------------- */
