@@ -140,6 +140,9 @@
   <div class="chips livecats" id="liveCats"></div>
   <div class="liverow" id="liveRow"><div class="empty-card">Loading live rooms…</div></div>
 
+  <div class="sect"><h3>My web apps</h3><button class="linkbtn" id="waEdit" type="button">Edit</button></div>
+  <div class="warow" id="waRow"></div>
+
   <div class="sect"><h3>Play together</h3><button class="linkbtn" data-go="create" data-type="games" type="button">See all</button></div>
   <div class="gamerow">
     <button class="gtile" data-go="create" data-type="games"><img data-art="ludo" alt=""><b>Ludo</b></button>
@@ -296,6 +299,19 @@
   </div>
 </section>
 
+<div class="sheet-wrap hidden" id="waSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>Add a web app</h3>
+    <p class="muted small">Any website you watch or use together. It opens in the room's shared browser for everyone.</p>
+    <label class="lbl" for="waName">Name</label>
+    <input id="waName" type="text" maxlength="24" placeholder="e.g. My movies" autocomplete="off">
+    <label class="lbl" for="waUrl">Website link</label>
+    <input id="waUrl" type="text" inputmode="url" maxlength="400" placeholder="https://…" autocomplete="off">
+    <div class="row" style="margin-top:14px;gap:10px"><button class="ghost-btn" type="button" id="waCancel">Cancel</button><button class="primary" type="button" id="waSave" style="flex:1">Add</button></div>
+  </div>
+</div>
+
 <div class="sheet-wrap hidden" id="notifSheet">
   <div class="sheet">
     <div class="grab"></div>
@@ -387,6 +403,43 @@
   const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 3500); };
   window.hoomieToast = toast;
   $('#tokSlot').replaceWith(window.HW.chip());
+  // ---------- My web apps (saved on this device) ----------
+  (() => {
+    const row = $('#waRow'); if (!row) return;
+    let editing = false;
+    const get = () => { try { return (L('webapps', []) || []).filter((w) => w && /^https?:\/\//.test(w.u)); } catch { return []; } };
+    const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+    const norm = (v) => { v = String(v || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : ''; } catch { return ''; } };
+    const open = (w) => { setType('browser'); $('#linkIn').value = w.u; show('sCreate'); };
+    function render() {
+      const list = get();
+      row.replaceChildren(...list.map((w, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'watile';
+        const ic = document.createElement('span'); ic.className = 'waic';
+        const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(host(w.u));
+        im.onerror = () => { im.remove(); ic.textContent = ((w.n || '?').trim()[0] || '?').toUpperCase(); };
+        ic.append(im);
+        const t = document.createElement('b'); t.textContent = w.n;
+        b.append(ic, t);
+        if (editing) { const x = document.createElement('i'); x.className = 'wax'; x.textContent = '×'; b.append(x); b.onclick = () => { const l = get(); l.splice(i, 1); S('webapps', l); render(); }; }
+        else b.onclick = () => open(w);
+        return b;
+      }), (() => { const a = document.createElement('button'); a.type = 'button'; a.className = 'watile add'; a.innerHTML = '<span class="waic">+</span><b>Add</b>'; a.onclick = () => { $('#waName').value = ''; $('#waUrl').value = ''; $('#waSheet').classList.remove('hidden'); setTimeout(() => $('#waUrl').focus(), 50); }; return a; })());
+      $('#waEdit').classList.toggle('hidden', !list.length);
+      $('#waEdit').textContent = editing ? 'Done' : 'Edit';
+    }
+    $('#waEdit').onclick = () => { editing = !editing; render(); };
+    $('#waCancel').onclick = () => $('#waSheet').classList.add('hidden');
+    $('#waSheet').onclick = (e) => { if (e.target.id === 'waSheet') $('#waSheet').classList.add('hidden'); };
+    $('#waSave').onclick = () => {
+      const u = norm($('#waUrl').value); if (!u) return toast('Please enter a valid website link');
+      const n = ($('#waName').value.trim() || host(u)).slice(0, 24);
+      const l = get().filter((w) => w.u !== u); l.push({ n, u }); S('webapps', l.slice(-24));
+      $('#waSheet').classList.add('hidden'); render(); toast('Added ' + n);
+    };
+    render();
+  })();
+
   // ---------- hero slider ----------
   (() => {
     const box = $('#heroSlides'); if (!box) return;

@@ -1380,3 +1380,25 @@ button.primary, .primary { background: var(--grad); }
 #sHome .hdots button { width: 6px; height: 6px; padding: 0; border-radius: 99px; border: none; background: rgba(255,255,255,.35); transition: width .3s, background .3s; }
 #sHome .hdots button.on { width: 18px; background: #fff; }
 #heroKick { transition: opacity .3s; }
+/* My web apps */
+#sHome .warow { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+#sHome .warow::-webkit-scrollbar { display: none; }
+#sHome .watile { position: relative; flex: none; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 7px; background: none; border: none; padding: 0; color: #dcdad6; }
+#sHome .waic { width: 64px; height: 64px; border-radius: 18px; background: var(--s1); border: 1px solid var(--hl); display: flex; align-items: center; justify-content: center; font: 700 22px inherit; color: #f4f2ef; overflow: hidden; }
+#sHome .waic img { width: 34px; height: 34px; border-radius: 8px; }
+#sHome .watile.add .waic { border-style: dashed; color: var(--tx2); font-weight: 400; font-size: 28px; }
+#sHome .watile b { font-size: 12px; font-weight: 550; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sHome .wax { position: absolute; top: -4px; right: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); color: #fff; font: 700 15px/22px inherit; font-style: normal; text-align: center; }
+#waSheet input { width: 100%; box-sizing: border-box; }
+.mywa button { border-color: rgb(var(--acc-rgb) / .45); }
+/* My web apps */
+#sHome .warow { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+#sHome .warow::-webkit-scrollbar { display: none; }
+#sHome .watile { position: relative; flex: none; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 7px; background: none; border: none; padding: 0; color: #dcdad6; }
+#sHome .waic { width: 64px; height: 64px; border-radius: 18px; background: var(--s1); border: 1px solid var(--hl); display: flex; align-items: center; justify-content: center; font: 700 22px inherit; color: #f4f2ef; overflow: hidden; }
+#sHome .waic img { width: 34px; height: 34px; border-radius: 8px; }
+#sHome .watile.add .waic { border-style: dashed; color: var(--tx2); font-weight: 400; font-size: 28px; }
+#sHome .watile b { font-size: 12px; font-weight: 550; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sHome .wax { position: absolute; top: -4px; right: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); color: #fff; font: 700 15px/22px inherit; font-style: normal; text-align: center; }
+#waSheet input { width: 100%; box-sizing: border-box; }
+.mywa button { border-color: rgb(var(--acc-rgb) / .45); }

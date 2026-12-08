@@ -1849,6 +1849,12 @@
     const vbOn = () => !!S.config?.vbrowser;
     let brOwnMode = false;
     $('#brForm').onsubmit = (e) => { e.preventDefault(); const v = $('#brUrl').value; if (vbOn() && !brOwnMode) vbStart(v.trim()); else brOpen(brToUrl(v)); };
+    // "My web apps" saved on the home screen show up here too
+    try {
+      const mine = JSON.parse(localStorage.getItem('hoomie.webapps') || '[]').filter((w) => w && /^https?:\/\//.test(w.u)).slice(0, 24);
+      const box = $('#myWebApps');
+      if (box && mine.length) { box.replaceChildren(...mine.map((w) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.u = w.u; b.textContent = '★ ' + w.n; return b; })); box.classList.remove('hidden'); }
+    } catch {}
     $$('#browserSheet .brchips button').forEach((b) => (b.onclick = () => (vbOn() && !brOwnMode ? vbStart(b.dataset.u) : brOpen(b.dataset.u))));
     $('#brOwn').onclick = () => { brOwnMode = true; $('#brOwn').classList.add('hidden'); $('#brHintVb').classList.add('hidden'); $('#brHint').classList.remove('hidden'); };
     $('#vbClose').onclick = async () => { if (await window.HMConfirm('Close the shared browser for everyone?', 'Close', { danger: true })) socket.emit('vb:stop'); };
