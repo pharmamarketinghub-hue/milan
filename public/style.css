@@ -1423,3 +1423,46 @@ html.no-adearn #wsAd, html.no-adearn #wsLeft, html.no-adearn .wsinfo li:nth-chil
 #sHome .promo .ptx span { font-size: 12.5px; color: rgba(255,255,255,.75); }
 #sHome .h3img.promo { cursor: pointer; }
 #sHome .htag { position: absolute; z-index: 3; left: 14px; top: 12px; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; font-weight: 700; background: var(--acc); color: #fff; padding: 4px 9px; border-radius: 99px; }
+
+/* ================= Cinema hall mode ================= */
+.curtain { display: none; }
+body.cinema { background: radial-gradient(120% 60% at 50% 0%, #1a0f12 0%, #070506 55%, #030203 100%) fixed; }
+body.cinema .curtain { display: block; position: fixed; top: 0; bottom: 0; width: 7vw; max-width: 70px; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #5a0d16 0 9px, #7a1420 9px 16px, #4a0a12 16px 22px); box-shadow: inset -14px 0 24px rgba(0,0,0,.6); }
+body.cinema .curtain.l { left: 0; border-radius: 0 0 60% 0 / 0 0 8% 0; }
+body.cinema .curtain.r { right: 0; transform: scaleX(-1); border-radius: 0 0 60% 0 / 0 0 8% 0; }
+body.cinema .main { position: relative; z-index: 2; }
+body.cinema .stage { box-shadow: 0 0 0 2px rgba(255,240,220,.06), 0 30px 90px rgb(var(--acc-rgb) / .18), 0 0 140px rgba(255,220,180,.12); border-radius: 6px; }
+body.cinema .stage::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: -46px; height: 40px; background: radial-gradient(50% 100% at 50% 0%, rgba(255,230,200,.16), transparent 70%); pointer-events: none; }
+.throwlayer { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: visible; }
+.thrown { position: absolute; left: 0; top: 0; font-size: 30px; line-height: 1; margin: -15px 0 0 -15px; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); will-change: transform; }
+.throwlayer .mini { position: absolute; font-size: 16px; }
+.throwlayer .bit { position: absolute; width: 7px; height: 11px; border-radius: 2px; }
+.splat { position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%;
+  background: radial-gradient(circle at 45% 40%, #ff6b5b 0 22%, #d9291c 23% 48%, transparent 49%),
+              radial-gradient(circle at 18% 70%, #d9291c 0 10%, transparent 11%), radial-gradient(circle at 80% 25%, #d9291c 0 9%, transparent 10%),
+              radial-gradient(circle at 75% 78%, #d9291c 0 8%, transparent 9%), radial-gradient(circle at 25% 20%, #d9291c 0 7%, transparent 8%);
+  transform: scale(.3); opacity: 0; transition: transform .18s cubic-bezier(.3,1.6,.5,1), opacity .15s; }
+.splat.drip { transform: scale(1); opacity: .92; animation: splatdrip 2.5s ease-in forwards .4s; }
+@keyframes splatdrip { to { transform: scale(1) translateY(26px); opacity: 0; } }
+
+.hall { margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 14px; perspective: 700px; }
+.hall-seats { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; transform: rotateX(18deg); transform-origin: 50% 0; }
+.hrow { display: flex; justify-content: center; gap: 8px; transform: scale(calc(1 + var(--ri) * .06)); }
+.seat { position: relative; width: 58px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.seat .back { position: absolute; left: 2px; right: 2px; bottom: 0; height: 40px; border-radius: 14px 14px 8px 8px; background: linear-gradient(180deg, #8a1826, #5a0d16); box-shadow: inset 0 3px 0 rgba(255,255,255,.08), 0 6px 10px rgba(0,0,0,.5); }
+.seat.empty .back { opacity: .55; }
+.seat .sav { position: relative; z-index: 2; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 700 16px inherit; color: #fff; margin-bottom: 18px; border: 2px solid rgba(255,255,255,.85); box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+.seat small { position: absolute; z-index: 3; bottom: 4px; font-size: 10px; color: #ffe9d6; max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat.me .sav { border-color: var(--acc); box-shadow: 0 0 0 3px rgb(var(--acc-rgb) / .35); }
+.seat.threw .sav { animation: seathop .45s ease; }
+@keyframes seathop { 40% { transform: translateY(-9px); } }
+.hall-throw { display: flex; gap: 8px; background: rgba(20,14,16,.8); border: 1px solid rgba(255,255,255,.08); border-radius: 99px; padding: 6px; }
+.hall-throw button { width: 46px; height: 46px; border-radius: 50%; border: none; background: rgba(255,255,255,.06); font-size: 22px; cursor: pointer; transition: transform .12s; }
+.hall-throw button:active { transform: scale(.85); }
+#btnCinema.on { background: rgb(var(--acc-rgb) / .18); border-color: var(--acc); }
+@media (min-width: 900px) { body.cinema .curtain { width: 5vw; max-width: 90px; } }
+.cinemabtn { font-size: 18px; }
+.cinemabtn.on { background: rgb(var(--acc-rgb) / .18); }
+body.cinema .reactbar .emojis { display: none; }
+@media (max-width: 899px) { body.cinema .main { padding-bottom: 150px; } body.cinema .hall { margin-top: 26px; } }

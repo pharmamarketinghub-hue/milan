@@ -117,6 +117,7 @@
     socket.on('vb', (d) => setVb(d));
     socket.on('chat', (m) => addChat(m));
     socket.on('react', (r) => { floatReact(r.emoji, r.name); addReact(r); });
+    socket.on('cinema:throw', throwFx);
     socket.on('meta', applyMeta);
     socket.on('room:ended', () => roomEnded());
     socket.on('room:warn', () => { toast('⏳ 10 minutes left – tap the timer to extend'); $('#timeLeft')?.classList.add('warn'); });
@@ -167,6 +168,7 @@
       if (new URLSearchParams(location.search).get('games') && !doJoin.opened) { doJoin.opened = true; setTimeout(() => window.HM.openGames?.(), 400); }
       const tool = new URLSearchParams(location.search).get('tool');
       if (tool && !doJoin.toolDone) { doJoin.toolDone = true; setTimeout(() => openTool(tool), 600); }
+      try { if (localStorage.getItem('hoomie.cinema') && !cinemaOn) setCinema(true); } catch {}
       applyMeta(res.meta);
       setVb(res.vb || null);
       $('#reactList').replaceChildren();
@@ -1099,6 +1101,7 @@
   }
 
   function renderPeople() {
+    renderHall();
     const list = $('#peopleList');
     const iAmHost = S.me === S.hostId;
     $('#hostSettings').classList.toggle('hidden', !iAmHost);
@@ -1248,6 +1251,89 @@
   function fabUnread(n) { const b = $('#fabUnread'); if (!b) return; b.textContent = n; b.classList.toggle('hidden', !n); }
   function clearUnread() { fabUnread(0); unread = 0; $('#unread').classList.add('hidden'); document.title = (S.meta?.name || 'Hoomie') + ' · Hoomie'; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#tab-chat').classList.contains('hidden')) clearUnread(); });
+
+  /* ---------------- cinema hall mode ---------------- */
+  const THROW_EMOJI = { popcorn: '🍿', tomato: '🍅', heart: '❤️', rose: '🌹', confetti: '🎉' };
+  let cinemaOn = false;
+  function setCinema(on) {
+    cinemaOn = !!on;
+    // the theatre needs the full-height layout (seats sit under the screen)
+    if (cinemaOn) { setCinema.split = document.body.classList.contains('split'); document.body.classList.remove('split'); }
+    else if (setCinema.split) document.body.classList.add('split');
+    document.body.classList.toggle('cinema', cinemaOn);
+    $('#btnCinemaTop')?.classList.toggle('on', cinemaOn);
+    $('#hall').classList.toggle('hidden', !cinemaOn);
+    $('#btnCinema')?.classList.toggle('on', cinemaOn);
+    try { localStorage.setItem('hoomie.cinema', cinemaOn ? '1' : ''); } catch {}
+    if (cinemaOn) { renderHall(); toast('🎬 Cinema hall – tap 🍿 🍅 ❤️ to throw at the screen'); }
+  }
+  function renderHall() {
+    if (!cinemaOn) return;
+    const users = [...S.users.values()];
+    // fill from the middle of the front row outwards, like a real hall
+    const perRow = users.length <= 4 ? 4 : users.length <= 10 ? 5 : 6;
+    const rows = Math.max(2, Math.ceil(users.length / perRow));
+    const order = []; for (let i = 0; i < perRow; i++) order.push(Math.floor(perRow / 2) + (i % 2 ? -1 : 1) * Math.ceil(i / 2));
+    const grid = Array.from({ length: rows }, () => Array(perRow).fill(null));
+    users.forEach((u, i) => { const r = Math.floor(i / perRow), c = order[i % perRow]; if (grid[r]) grid[r][Math.min(perRow - 1, Math.max(0, c))] = u; });
+    $('#hallSeats').replaceChildren(...grid.map((row, ri) => h('div', { class: 'hrow', style: `--ri:${ri}` }, ...row.map((u) => {
+      if (!u) return h('div', { class: 'seat empty' }, h('i', { class: 'back' }));
+      const av = avOf(u);
+      return h('div', { class: 'seat' + (u.id === S.me ? ' me' : ''), 'data-id': u.id },
+        h('span', { class: 'sav', style: `background:${av.bg}` }, av.ch),
+        h('i', { class: 'back' }),
+        h('small', {}, u.id === S.me ? 'You' : (u.name || '').split(' ')[0].slice(0, 10)));
+    }))));
+  }
+  function throwFx({ item, from, name, x }) {
+    const emoji = THROW_EMOJI[item]; if (!emoji) return;
+    if (!cinemaOn) return floatReact(emoji, name);
+    const layer = $('#throwLayer'), stage = $('#stage').getBoundingClientRect();
+    const seat = document.querySelector(`#hallSeats .seat[data-id="${CSS.escape(from)}"]`);
+    const sr = seat ? seat.getBoundingClientRect() : { left: stage.left + stage.width / 2, top: stage.bottom + 120, width: 0, height: 0 };
+    const sx = sr.left + sr.width / 2 - stage.left, sy = sr.top + sr.height / 2 - stage.top;
+    const tx = stage.width * (0.18 + 0.64 * (x ?? Math.random())), ty = stage.height * (0.22 + 0.4 * Math.random());
+    const n = item === 'popcorn' ? 4 : item === 'confetti' || item === 'heart' ? 1 : 1;
+    for (let k = 0; k < n; k++) {
+      const el = h('span', { class: 'thrown' }, emoji);
+      layer.append(el);
+      const jx = (k - n / 2) * 14, peak = Math.min(sy, ty) - 60 - Math.random() * 40;
+      const anim = el.animate([
+        { transform: `translate(${sx}px, ${sy}px) scale(.6) rotate(0deg)`, opacity: 1 },
+        { transform: `translate(${(sx + tx) / 2 + jx}px, ${peak}px) scale(1.1) rotate(${180 + k * 40}deg)`, opacity: 1, offset: 0.5 },
+        { transform: `translate(${tx + jx}px, ${ty}px) scale(1) rotate(${360 + k * 60}deg)`, opacity: 1 },
+      ], { duration: 750 + k * 60, easing: 'cubic-bezier(.3,.7,.5,1)', fill: 'forwards' });
+      anim.onfinish = () => { el.remove(); if (!k) landFx(item, tx, ty); };
+    }
+    if (from !== S.me && seat) { seat.classList.remove('threw'); void seat.offsetWidth; seat.classList.add('threw'); }
+  }
+  function landFx(item, x, y) {
+    const layer = $('#throwLayer');
+    if (item === 'tomato') {
+      const sp = h('span', { class: 'splat', style: `left:${x}px;top:${y}px` });
+      layer.append(sp); setTimeout(() => sp.classList.add('drip'), 50); setTimeout(() => sp.remove(), 2600);
+      navigator.vibrate?.(30);
+      return;
+    }
+    const bits = item === 'confetti' ? ['#ff5466', '#ffd166', '#4f8cff', '#2fd39a', '#f4f2ef', '#a07bff'] : null;
+    const count = item === 'confetti' ? 26 : item === 'popcorn' ? 7 : 6;
+    for (let i = 0; i < count; i++) {
+      const p = bits ? h('i', { class: 'bit', style: `background:${bits[i % bits.length]}` }) : h('span', { class: 'mini' }, item === 'heart' ? '❤️' : item === 'rose' ? '🌸' : '🍿');
+      p.style.left = x + 'px'; p.style.top = y + 'px';
+      layer.append(p);
+      const ang = Math.random() * Math.PI * 2, dist = 30 + Math.random() * (bits ? 110 : 60);
+      p.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist + (bits ? 60 : 20)}px)) scale(${bits ? 1 : 0.6}) rotate(${Math.random() * 360}deg)`, opacity: 0 }],
+        { duration: 900 + Math.random() * 500, easing: 'cubic-bezier(.2,.8,.4,1)', fill: 'forwards' }).onfinish = () => p.remove();
+    }
+  }
+  let lastThrow = 0;
+  $$('#hallThrow button').forEach((b) => (b.onclick = () => {
+    if (S.meta && !S.meta.reactions) return toast('Reactions are turned off in this room');
+    if (Date.now() - lastThrow < 350) return; lastThrow = Date.now();
+    socket?.emit('cinema:throw', b.dataset.t);
+  }));
+  $('#btnCinema').onclick = () => setCinema(!cinemaOn);
+  if ($('#btnCinemaTop')) $('#btnCinemaTop').onclick = () => setCinema(!cinemaOn);
 
   function floatReact(emoji, name) {
     const el = h('div', { class: 'floater', style: `left:${8 + Math.random() * 80}%` }, emoji, h('small', {}, name));
