@@ -1601,3 +1601,5 @@ html[data-look="neon"] .chips button.on { box-shadow: 0 0 14px rgb(var(--acc-rgb
 .stage.fs-locked .ovl, .stage.fs-locked .fh-btns, .stage.fs-locked .fh-mini, .stage.fs-locked .fh-chat, .stage.fs-locked .fh-show, .stage.fs-locked .exitfs, .stage.fs-locked .chatfab, .stage.fs-locked #streamVideo::-webkit-media-controls { display: none !important; }
 .stage.fs-locked .fh-lock { opacity: .55 !important; }
 .stage.fs-locked #stopLive, .stage.fs-locked .livebanner { display: none !important; }
+.stage.fsmode .livebanner { display: none !important; }
+.fh-btns .fh-stop.hidden { display: none; }

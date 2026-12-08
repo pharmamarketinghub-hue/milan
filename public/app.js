@@ -744,7 +744,7 @@
     publishTracks(s, 'screen');
     updateMe();
     socket.emit('live:start', { kind: 'screen' });
-    renderActions(); renderStage();
+    renderActions(); renderStage(); renderFsHall();
   }
 
   function stopScreen(silent) {
@@ -754,7 +754,7 @@
     unpublishStream(s);
     updateMe();
     if (!silent) socket.emit('live:stop');
-    renderActions(); renderStage();
+    renderActions(); renderStage(); renderFsHall();
   }
 
   /* Android app: phone screen + app audio.
@@ -960,7 +960,7 @@
     publishTracks(cap, 'file');
     updateMe();
     socket.emit('live:start', { kind: 'file', label: f.name });
-    renderActions(); renderStage();
+    renderActions(); renderStage(); renderFsHall();
   }
   function stopFileStream(silent) {
     if (!local.file) return;
@@ -972,7 +972,7 @@
     if (src) { URL.revokeObjectURL(src); el.removeAttribute('src'); el.load(); }
     updateMe();
     if (!silent) socket.emit('live:stop');
-    renderActions(); renderStage();
+    renderActions(); renderStage(); renderFsHall();
   }
 
   /* ---------------- speaking indicator ---------------- */
@@ -1393,6 +1393,7 @@
     const meU = S.users.get(S.me);
     $('#fhBtns [data-f="mic"]')?.classList.toggle('off', !meU?.mic);
     $('#fhBtns [data-f="cam"]')?.classList.toggle('off', !local.camTrack);
+    $('#fhBtns [data-f="stop"]')?.classList.toggle('hidden', !(local.file || local.screen));
   }
   function setFsLock(on) {
     fsLocked = !!on;
@@ -1424,6 +1425,7 @@
     if (f === 'mic') $('#btnMic').click();
     else if (f === 'cam') $('#btnCam').click();
     else if (f === 'exit') toggleFullscreen();
+    else if (f === 'stop') $('#stopLive').click();
     else if (f === 'chat') { const c = $('#fhChat'); c.classList.toggle('hidden'); if (!c.classList.contains('hidden')) $('#fhChatIn').focus(); }
     setTimeout(renderFsHall, 400);
   }));
