@@ -1622,3 +1622,8 @@ body.pfs { overflow: hidden !important; }
 /* lock button easy to see */
 .stage.fsmode .fh-lock { opacity: .85 !important; }
 .stage.fsmode.fs-locked .fh-lock { opacity: .6 !important; }
+
+/* only our own full screen button – hide the phone player's small one */
+.stage video::-webkit-media-controls-fullscreen-button { display: none !important; }
+body:not(.split) .stage:has(> #streamVideo:not(.hidden)) .fsbtn { bottom: 64px; }
+.stage .fsbtn { z-index: 20; }
