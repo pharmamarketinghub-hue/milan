@@ -72,7 +72,9 @@ app.post('/api/auth/google/begin', async (req, res) => {
   if (!GOOGLE_CLIENT_ID) return res.status(503).json({ error: 'Google login is not set up yet' });
   const guest = await wallet.auth(req).catch(() => null);
   const state = rnd();
-  const ret = String(req.body?.ret || '/').startsWith('/') ? String(req.body.ret) : '/';
+  // only same-site paths ('/x'), never '//host' or '/\host' (those would send the login code to another site)
+  const r0 = String(req.body?.ret || '/');
+  const ret = /^\/(?![\/\\])[^\s]*$/.test(r0) ? r0.slice(0, 300) : '/';
   gPending.set(state, { guest: guest?._id || null, app: !!req.body?.app, ret, nonce: rnd(), at: Date.now() });
   // the app opens this on the main domain so it leaves the WebView (Google blocks sign-in inside WebViews)
   const site = (process.env.SITE_ORIGIN || appBase(req).replace('://app.', '://'));
