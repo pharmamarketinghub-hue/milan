@@ -1058,7 +1058,7 @@
       const ao = avOf(u);
       av.textContent = ao.ch;
       av.style.background = ao.bg;
-      el.querySelector('.tname').textContent = (id === S.hostId ? '👑 ' : '') + u.name + (u.prem ? ' ✦' : '') + (me ? ' (You)' : '') + (u.mic ? ' 🎤' : ' 🔇');
+      el.querySelector('.tname').textContent = (id === S.hostId ? '👑 ' : '') + u.name + (me ? ' (You)' : '') + (u.mic ? ' 🎤' : ' 🔇');
       watchLevel(id, stream, el);
     }
     $('#userCount').textContent = S.users.size;
@@ -1112,7 +1112,7 @@
       h('div', { class: 'row' },
         h('div', { class: 'av', style: `background:${avOf(u).bg}` }, avOf(u).ch),
         h('div', { class: 'grow' },
-          h('div', { class: 't' }, u.id === S.me ? 'You' : u.name, u.prem ? h('span', { class: 'pbadge', title: 'Hoomie Premium' }, '👑') : null, u.uname ? h('small', { class: 'uname' }, ' @' + u.uname) : null, u.hand ? ' ✋' : ''),
+          h('div', { class: 't' }, u.id === S.me ? 'You' : u.name, u.uname ? h('small', { class: 'uname' }, ' @' + u.uname) : null, u.hand ? ' ✋' : ''),
           h('div', { class: 'c' }, [u.id === S.hostId ? 'Host' : 'Joined', u.mic ? '🎤' : null, u.cam ? '📷' : null, u.lowData ? '🐢' : null].filter(Boolean).join(' · '))),
         u.id === S.hostId ? h('span', { class: 'crown' }, '👑') : null,
         S.meta?.listed && S.me === S.hostId && u.id !== S.me && (u.hand || u.speak)
@@ -1263,7 +1263,6 @@
     document.body.classList.toggle('cinema', cinemaOn);
     $('#btnCinemaTop')?.classList.toggle('on', cinemaOn);
     $('#hall').classList.toggle('hidden', !cinemaOn);
-    $('#btnCinema')?.classList.toggle('on', cinemaOn);
     try { localStorage.setItem('hoomie.cinema', cinemaOn ? '1' : ''); } catch {}
     if (cinemaOn) { renderHall(); toast('🎬 Cinema hall – tap 🍿 🍅 ❤️ to throw at the screen'); }
   }
@@ -1332,12 +1331,11 @@
     if (Date.now() - lastThrow < 350) return; lastThrow = Date.now();
     socket?.emit('cinema:throw', b.dataset.t);
   }));
-  $('#btnCinema').onclick = () => setCinema(!cinemaOn);
   // the admin can switch the 3D hall off for everyone
   let cinemaAllowed = true;
   window.HW?.cfgReady?.then((c) => {
     cinemaAllowed = c.cinema !== false;
-    ['#btnCinema', '#btnCinemaTop'].forEach((s) => $(s)?.classList.toggle('hidden', !cinemaAllowed));
+    ['#btnCinemaTop'].forEach((s) => $(s)?.classList.toggle('hidden', !cinemaAllowed));
     if (!cinemaAllowed && cinemaOn) setCinema(false);
   });
   if ($('#btnCinemaTop')) $('#btnCinemaTop').onclick = () => setCinema(!cinemaOn);

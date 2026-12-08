@@ -127,27 +127,13 @@
 
   <div class="promos hidden" id="promoRow"></div>
 
-  <div class="meet" id="meetCard">
-    <span class="mi"><img class="cimg" src="/art/ic/meet.webp?v=1" alt="" decoding="async" width="240" height="240"></span>
-    <div class="meet-l">
-      <small>NEXT MEET</small>
-      <b id="meetCount">When do you meet next?</b>
-      <span id="meetSub" class="muted small">Set a date – the countdown shows here</span>
-    </div>
-    <label class="icon-btn" title="Set date"><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
-  </div>
-
-  <button class="prcard hidden" id="prCard" type="button" style="display:none"><span class="pc-crown">👑</span><span class="pc-txt"><b>Go Premium</b><small>Unlimited rooms, no ads, couple packs · ₹99/month</small></span><span class="pc-go">Try free</span></button>
   <div class="dqcard" id="dqCard"></div>
 
   <div class="sect"><h3><span class="livedot"></span> Live now</h3><button class="linkbtn" id="liveRefresh" type="button">Refresh</button></div>
   <div class="chips livecats" id="liveCats"></div>
   <div class="liverow" id="liveRow"><div class="empty-card">Loading live rooms…</div></div>
 
-  <div class="sect fa-sect hidden" id="faSect"><h3>Featured apps</h3></div>
-  <div class="warow hidden" id="faRow"></div>
-
-  <div class="sect"><h3>My web apps</h3><button class="linkbtn" id="waEdit" type="button">Edit</button></div>
+  <div class="sect"><h3>Web apps</h3><button class="linkbtn" id="waEdit" type="button">Edit</button></div>
   <div class="warow" id="waRow"></div>
 
   <div class="sect"><h3>Play together</h3><button class="linkbtn" data-go="create" data-type="games" type="button">See all</button></div>
@@ -168,6 +154,18 @@
   </div>
 
 
+  <button class="morebtn" id="homeMoreBtn" type="button"><span>More – meet countdown, couple tools</span><b>▾</b></button>
+  <div class="homemore hidden" id="homeMore">
+  <div class="meet" id="meetCard">
+    <span class="mi"><img class="cimg" src="/art/ic/meet.webp?v=1" alt="" decoding="async" width="240" height="240"></span>
+    <div class="meet-l">
+      <small>NEXT MEET</small>
+      <b id="meetCount">When do you meet next?</b>
+      <span id="meetSub" class="muted small">Set a date – the countdown shows here</span>
+    </div>
+    <label class="icon-btn" title="Set date"><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
+  </div>
+
   <div class="sect"><h3>For the two of you</h3></div>
   <div class="feat f3">
     <button type="button" data-tool="dq"><span class="ti"><img class="cimg" src="/art/ic/dq.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Daily question</b></button>
@@ -182,6 +180,8 @@
 
   <div class="sect"><h3>Continue watching</h3></div>
   <div class="recent" id="recent"></div>
+
+  </div>
 
   <a class="appcta" href="/app" id="appCta">
     <img src="/icons/icon-192.png" alt="">
@@ -258,34 +258,11 @@
   </div>
 </section>
 
-<!-- 9. Premium -->
+<!-- 9. Our Story -->
 <section class="screen premium-scr allfree hidden" id="sPremium">
   <header class="navhead"><button class="back" data-back><svg class="ic "><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Our Story</h2><span></span></header>
   <div class="pad">
-    <div class="prhero">
-      <div class="prcrown">👑</div>
-      <h2>Hoomie Premium</h2>
-      <p>Unlimited rooms, no ads, and more love – for both of you.</p>
-    </div>
-    <div class="prstatus hidden" id="prStatus"></div>
-    <div class="prperks">
-      <div><span>♾️</span><b>Unlimited rooms</b><small>No tokens needed</small></div>
-      <div><span>⏳</span><b>24-hour rooms</b><small>Instead of 5 hours</small></div>
-      <div><span>👥</span><b>25 people</b><small>Instead of 12</small></div>
-      <div><span>🚫</span><b>No ads</b><small>Ever</small></div>
-      <div><span>💞</span><b>Premium question packs</b><small>Deep Talk, Long Distance, Cute &amp; Flirty</small></div>
-      <div><span>📖</span><b>Our Story</b><small>Every daily answer, saved</small></div>
-      <div><span>🎞️</span><b>Watch history</b><small>What you watched, with whom</small></div>
-      <div><span>🎨</span><b>Room themes</b><small>Diwali, Holi, Valentine, Night</small></div>
-      <div><span>✨</span><b>Premium avatars</b><small>And a 👑 badge in rooms</small></div>
-      <div><span>⭐</span><b>Featured in Live</b><small>Your Live rooms show first</small></div>
-      <div class="wide"><span>❤️</span><b>Share with your partner</b><small>One Premium – both of you get it</small></div>
-    </div>
-    <div class="prplans" id="prPlans"></div>
-    <button class="primary big block" id="prBuy">Continue</button>
-    <button class="ghost-btn big block hidden" id="prTrial">Start 7-day free trial</button>
-    <p class="muted small center" id="prNote">Secure payment with UPI, cards or net banking via Razorpay. Cancel any time – Premium simply ends when the period is over.</p>
-    <div id="prExtras" class="hidden">
+    <div id="prExtras">
       <div class="sect"><h3>📖 Our Story</h3></div>
       <div id="prArchive" class="prlist"></div>
       <div class="sect"><h3>🎞️ Watch history</h3></div>
@@ -351,7 +328,7 @@
     <label class="lbl">App theme</label>
     <div class="skins" id="skins"></div>
 
-    <a class="prrow storyrow hidden" id="setAdmin" href="/hoomie-admin"><span>🛠️</span><span class="st"><b>Admin panel</b><small>Users, tokens, Premium and web apps</small></span><span>›</span></a>
+    <a class="prrow storyrow hidden" id="setAdmin" href="/hoomie-admin"><span>🛠️</span><span class="st"><b>Admin panel</b><small>Users, tokens, ads and web apps</small></span><span>›</span></a>
     <button class="prrow storyrow" id="setPremium" type="button"><span>📖</span><span class="st"><b>Our Story &amp; watch history</b><small id="setPremSub">Every daily answer and everything you watched together</small></span><span>›</span></button>
 
     <label class="lbl">Account</label>
@@ -419,9 +396,18 @@
     const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
     const norm = (v) => { v = String(v || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : ''; } catch { return ''; } };
     const open = (w) => { setType('browser'); $('#linkIn').value = w.u; if (w.n) $('#roomName').value = w.n.slice(0, 40); show('sCreate'); };
+    let feat = []; // apps the Hoomie team adds for everyone (admin panel)
+    const featTile = (w) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'watile fa';
+      const ic = document.createElement('span'); ic.className = 'waic';
+      if (w.img) { ic.classList.add('full'); ic.style.backgroundImage = `url(${w.img})`; }
+      else { const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(host(w.u)); im.onerror = () => { im.remove(); ic.textContent = ((w.n || '?').trim()[0] || '?').toUpperCase(); }; ic.append(im); }
+      const t = document.createElement('b'); t.textContent = w.n;
+      b.append(ic, t); b.onclick = () => open(w); return b;
+    };
     function render() {
       const list = get();
-      row.replaceChildren(...list.map((w, i) => {
+      row.replaceChildren(...(editing ? [] : feat.map(featTile)), ...list.map((w, i) => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'watile';
         const ic = document.createElement('span'); ic.className = 'waic';
         const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(host(w.u));
@@ -446,20 +432,15 @@
       $('#waSheet').classList.add('hidden'); render(); toast('Added ' + n);
     };
     render();
-    // apps the Hoomie team adds for everyone (admin panel)
-    fetch('/api/webapps').then((r) => r.json()).then((j) => {
-      const list = (j.apps || []).filter((w) => w && /^https?:\/\//.test(w.u));
-      if (!list.length) return;
-      $('#faRow').replaceChildren(...list.map((w) => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'watile fa';
-        const ic = document.createElement('span'); ic.className = 'waic';
-        if (w.img) { ic.classList.add('full'); ic.style.backgroundImage = `url(${w.img})`; }
-        else { const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(host(w.u)); im.onerror = () => { im.remove(); ic.textContent = (w.n || '?')[0].toUpperCase(); }; ic.append(im); }
-        const t = document.createElement('b'); t.textContent = w.n;
-        b.append(ic, t); b.onclick = () => open(w); return b;
-      }));
-      $('#faSect').classList.remove('hidden'); $('#faRow').classList.remove('hidden');
-    }).catch(() => {});
+    fetch('/api/webapps').then((r) => r.json()).then((j) => { feat = (j.apps || []).filter((w) => w && /^https?:\/\//.test(w.u)); if (feat.length) render(); }).catch(() => {});
+  })();
+
+  // ---------- "More" on home (less-used sections stay folded) ----------
+  (() => {
+    const btn = $('#homeMoreBtn'), box = $('#homeMore'); if (!btn || !box) return;
+    const set = (on) => { box.classList.toggle('hidden', !on); btn.classList.toggle('open', on); btn.querySelector('b').textContent = on ? '▴' : '▾'; };
+    set(!!L('homeMore', false));
+    btn.onclick = () => { const on = box.classList.contains('hidden'); S('homeMore', on); set(on); };
   })();
 
   // ---------- hero slider ----------
@@ -513,7 +494,7 @@
     if (c.liveRooms === false) { $$('.livecats, #liveRow').forEach((e) => e.classList.add('hidden')); $('#liveRefresh')?.closest('.sect')?.classList.add('hidden'); $('#optLive')?.closest('label')?.classList.add('hidden'); }
     createLabel();
   });
-  const createLabel = () => { const m = window.HW.me; if (window.HW.cfg?.tokens === false && !m?.premium?.active) { $('#createBtn').textContent = 'Create Room'; $('#costNote').textContent = `Free · ${m?.roomHours || 5}-hour room`; return; } if (m?.premium?.active) { $('#createBtn').textContent = 'Create Room'; $('#costNote').textContent = 'Free · 24-hour room · up to 25 people'; return; } const c = m?.roomCost || 5; $('#createBtn').textContent = `Create Room · ◎ ${c}`; $('#costNote').textContent = m ? `${c} tokens = ${m.roomHours} hours · you have ${m.tokens} tokens` : `${c} tokens = 5 hours of watching together`; };
+  const createLabel = () => { const m = window.HW.me; if (window.HW.cfg?.tokens === false) { $('#createBtn').textContent = 'Create Room'; $('#costNote').textContent = `Free · ${m?.roomHours || 5}-hour room`; return; } const c = m?.roomCost || 5; $('#createBtn').textContent = `Create Room · ◎ ${c}`; $('#costNote').textContent = m ? `${c} tokens = ${m.roomHours} hours · you have ${m.tokens} tokens` : `${c} tokens = 5 hours of watching together`; };
   window.HW.onChange(createLabel);
   const isApp = !!window.Capacitor?.isNativePlatform?.();
   const hist = [];
@@ -621,8 +602,8 @@
     draft = { emoji: p.emoji || '', color: p.color || '', pic: p.pic || '' };
     $('#pfName').value = L('name', '');
     $('#pfBio').value = p.bio || '';
-    const allE = [...EMOJIS, ...PREMIUM_EMOJIS];
-    $('#pfEmoji').replaceChildren(...allE.map((e) => { const b = document.createElement('button'); b.type = 'button'; const locked = false; b.className = 'emo' + (e === draft.emoji ? ' on' : '') + (locked ? ' locked' : ''); b.textContent = e || initials($('#pfName').value || L('name', '')); b.title = locked ? 'Premium avatar' : e ? 'Use ' + e : 'Use your initial'; b.onclick = () => { if (locked) { toast('👑 Premium avatar'); return openPremium(); } draft.emoji = e; draft.pic = ''; renderDraft(); }; return b; }));
+    const allE = [...EMOJIS, ...EXTRA_EMOJIS];
+    $('#pfEmoji').replaceChildren(...allE.map((e) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo' + (e === draft.emoji ? ' on' : ''); b.textContent = e || initials($('#pfName').value || L('name', '')); b.title = e ? 'Use ' + e : 'Use your initial'; b.onclick = () => { draft.emoji = e; draft.pic = ''; renderDraft(); }; return b; }));
     $('#pfColor').replaceChildren(...COLORS.map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (c === draft.color ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); b.onclick = () => { draft.color = c; draft.pic = ''; renderDraft(); }; return b; }));
     $('#pfPic').replaceChildren(...PICS.map((k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pic' + (k === draft.pic ? ' on' : '') + (k ? '' : ' none'); if (k) b.style.backgroundImage = `url(/art/av/${k}.webp)`; else b.textContent = 'Aa'; b.setAttribute('aria-label', k ? 'Picture ' + k.slice(1) : 'No picture'); b.onclick = () => { draft.pic = k; renderDraft(); }; return b; }));
     const sk = L('skin', '');
@@ -639,7 +620,7 @@
     paintAv($('#pfAv'), name, { ...draft });
     $('#pfShowName').textContent = name;
     $('#pfShowBio').textContent = $('#pfBio').value.trim() || 'Add a short bio';
-    $$('#pfEmoji .emo').forEach((b, i) => b.classList.toggle('on', [...EMOJIS, ...PREMIUM_EMOJIS][i] === draft.emoji));
+    $$('#pfEmoji .emo').forEach((b, i) => b.classList.toggle('on', [...EMOJIS, ...EXTRA_EMOJIS][i] === draft.emoji));
     $$('#pfColor .sw').forEach((b, i) => b.classList.toggle('on', COLORS[i] === draft.color));
     $$('#pfPic .pic').forEach((b, i) => b.classList.toggle('on', PICS[i] === draft.pic));
   }
@@ -919,28 +900,9 @@
   $('#liveCats').replaceChildren(...LCATS.map(([k, t]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (k === liveCat ? ' on' : ''); b.textContent = t; b.onclick = () => { liveCat = k; $$('#liveCats .chip').forEach((c) => c.classList.toggle('on', c === b)); loadLive(); }; return b; }));
 
 
-  // ---------- Premium ----------
-  let PR = null, prPlan = 'yearly';
-  const isPrem = () => !!window.HW?.me?.premium?.active;
-  const PREMIUM_EMOJIS = ['👑', '💎', '✨', '🦋', '🌹', '🪐', '🎀', '🐉'];
-  async function renderPremium() {
-    try { PR = await GET('/api/premium'); } catch { return; }
-    const st = $('#prStatus');
-    if (PR.active) {
-      const till = new Date(PR.until).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
-      st.innerHTML = PR.via === 'partner' ? `<b>👑 Premium is on</b><small>Shared by your partner ${esc(PR.partnerName)} · till ${till}</small>` : `<b>👑 Premium is on</b><small>${PR.plan === 'trial' ? 'Free trial' : PR.plan === 'yearly' ? 'Yearly plan' : 'Monthly plan'} · till ${till}</small>`;
-      st.classList.remove('hidden');
-    } else st.classList.add('hidden');
-    $('#prPlans').innerHTML = PR.plans.map((p) => `<button class="prplan${p.id === prPlan ? ' on' : ''}" data-plan="${p.id}" type="button">${p.id === 'yearly' ? '<span class="save">Save 33%</span>' : ''}<b>${p.label}</b><span class="price">₹${p.price}</span><small>${p.id === 'yearly' ? '₹67 / month' : 'per month'}</small></button>`).join('');
-    $$('#prPlans .prplan').forEach((b) => (b.onclick = () => { prPlan = b.dataset.plan; renderPremium(); }));
-    const price = PR.plans.find((p) => p.id === prPlan)?.price;
-    $('#prBuy').textContent = PR.active ? (PR.via === 'self' ? `Extend · ₹${price}` : `Get my own · ₹${price}`) : `Get Premium · ₹${price}`;
-    $('#prTrial').classList.toggle('hidden', PR.active || PR.trialUsed);
-    $('#prNote').textContent = PR.payments ? 'Secure payment with UPI, cards or net banking via Razorpay. Premium simply ends when the period is over – no auto-charge.' : 'Payments are being set up. Start your free trial now – you can buy when payments open.';
-    $('#prExtras').classList.toggle('hidden', !PR.active);
-    if (PR.active) loadPremiumExtras();
-  }
-  async function loadPremiumExtras() {
+  // ---------- Our Story (daily answers + watch history) ----------
+  const EXTRA_EMOJIS = ['👑', '💎', '✨', '🦋', '🌹', '🪐', '🎀', '🐉'];
+  async function loadStory() {
     try {
       const ar = await GET('/api/premium/dq-archive');
       $('#prArchive').innerHTML = ar.items?.length ? ar.items.map((x) => `<div class="pritem"><small>${new Date(x.d).toLocaleDateString([], { day: 'numeric', month: 'short' })}</small><b>${esc(x.q)}</b><p>You: ${esc(x.mine)}</p>${x.theirs ? `<p class="them">${esc(ar.partner)}: ${esc(x.theirs)}</p>` : ''}</div>`).join('') : '<div class="empty-card">Answer the Daily Couple Question – every answer is saved here.</div>';
@@ -948,43 +910,8 @@
       $('#prHistory').innerHTML = hi.items?.length ? hi.items.slice(0, 40).map((x) => `<div class="pritem row">${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy">` : '<span class="phico">🎬</span>'}<div><b>${esc(x.title)}</b><small>${new Date(x.ts).toLocaleDateString([], { day: 'numeric', month: 'short' })} · ${esc(x.room)}${x.with?.length ? ' · with ' + esc(x.with.join(', ')) : ''}</small></div></div>`).join('') : '<div class="empty-card">Videos you watch together show up here.</div>';
     } catch {}
   }
-  function openPremium() { show('sPremium'); loadPremiumExtras(); }
-  $('#prCard').onclick = openPremium;
-  $('#setPremium').onclick = openPremium;
-  $('#prTrial').onclick = async () => {
-    try { await P('/api/premium/trial', {}); await window.HW.refresh(); toast('👑 Premium trial started – enjoy 7 days!'); renderPremium(); renderHome(); } catch (er) { toast(er.message); }
-  };
-  function loadRazorpay() {
-    return new Promise((ok, no) => {
-      if (window.Razorpay) return ok();
-      const sc = document.createElement('script'); sc.src = 'https://checkout.razorpay.com/v1/checkout.js'; sc.onload = ok; sc.onerror = () => no(new Error('Could not load the payment page')); document.head.append(sc);
-    });
-  }
-  $('#prBuy').onclick = async () => {
-    if (!PR?.payments) { if (!PR?.trialUsed && !PR?.active) return $('#prTrial').click(); return toast('Payments open soon – we will let you know 🔔'); }
-    try {
-      const o = await P('/api/premium/order', { plan: prPlan });
-      await loadRazorpay();
-      const rz = new window.Razorpay({
-        key: o.keyId, order_id: o.orderId, amount: o.amount, currency: 'INR', name: 'Hoomie Premium', description: prPlan === 'yearly' ? '1 year of Premium' : '1 month of Premium',
-        image: location.origin + '/icons/icon-192.png', prefill: { name: o.name || L('name', ''), email: o.email || '' }, theme: { color: '#e50914' },
-        handler: async (resp) => {
-          try { await P('/api/premium/verify', resp); await window.HW.refresh(); toast('👑 Welcome to Hoomie Premium!'); renderPremium(); renderHome(); } catch (er) { toast(er.message + ' – if money was taken, email teamhoomie@gmail.com'); }
-        },
-      });
-      rz.on('payment.failed', () => toast('Payment failed – no money was taken. Please try again.'));
-      rz.open();
-    } catch (er) { toast(er.message); }
-  };
-  function renderPremiumBits() {
-    const on = isPrem();
-    $('#prCard').classList.add('hidden');
-    $('#prCard .pc-go').textContent = window.HW?.me && !PR?.trialUsed ? 'Try free' : 'See plans';
-    $('#meBtn').classList.toggle('prem', on);
-    $('#themeField').classList.remove('locked');
-  }
-  $('#roomTheme').addEventListener('change', (e) => { /* themes are free for everyone */ });
-  window.HW?.onChange(() => renderPremiumBits());
+  function openStory() { show('sPremium'); loadStory(); }
+  $('#setPremium').onclick = openStory;
 
   function renderMeet() {
     const d = L('meet', '');

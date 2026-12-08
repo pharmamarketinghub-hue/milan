@@ -237,7 +237,7 @@
     try {
       const s = await get('/api/admin/stats');
       $('#stUsers').textContent = s.users; $('#stOnline').textContent = s.online; $('#stRooms').textContent = s.rooms; $('#stLive').textContent = s.live;
-      $('#roomList').innerHTML = s.list.length ? s.list.map((r) => `<div class="li" data-id="${esc(r.id)}"><div class="t"><b>${esc(r.name)}</b><small>${r.people} people · ${r.live ? 'Live' : r.private ? 'Private' : 'Public'}${r.prem ? ' · Premium' : ''}${r.what ? ' · ' + esc(r.what) : ''} · ends ${fmt(r.expiresAt)}</small></div><button class="btn sm warn" data-end>Close room</button></div>`).join('') : '<p class="muted">No rooms open right now.</p>';
+      $('#roomList').innerHTML = s.list.length ? s.list.map((r) => `<div class="li" data-id="${esc(r.id)}"><div class="t"><b>${esc(r.name)}</b><small>${r.people} people · ${r.live ? 'Live' : r.private ? 'Private' : 'Public'}${r.what ? ' · ' + esc(r.what) : ''} · ends ${fmt(r.expiresAt)}</small></div><button class="btn sm warn" data-end>Close room</button></div>`).join('') : '<p class="muted">No rooms open right now.</p>';
       $$('#roomList [data-end]').forEach((b) => (b.onclick = async () => { if (!armed(b, 'Sure?')) return; try { await post('/api/admin/room/end', { id: b.closest('.li').dataset.id }); toast('Room closed'); loadDash(); } catch (e) { toast(e.message); } }));
     } catch (e) { toast(e.message); }
   }
@@ -246,14 +246,13 @@
   // ---------- users ----------
   let cur = null;
   function renderUser() {
-    const u = cur, c = $('#ucard'), prem = u.premUntil > Date.now();
+    const u = cur, c = $('#ucard');
     c.innerHTML = `
       <div class="urow"><span class="uav" style="${u.pic ? `background-image:url(/art/av/${esc(u.pic)}.webp)` : ''}">${u.pic ? '' : esc(u.emoji || (u.name || '?')[0] || '?')}</span>
         <div><b style="font-size:17px">${esc(u.name || 'No name')}</b><div class="muted">${u.uname ? '@' + esc(u.uname) : 'no username'}</div></div></div>
       <div class="kv">
         <span>Gmail</span><span>${u.google ? esc(u.email) : 'Guest (not signed in with Google)'}</span>
         <span>Tokens</span><span><b>${u.tokens}</b></span>
-        <span>Premium</span><span>${prem ? `<span class="pill on">On till ${fmt(u.premUntil)}</span>` : 'Off'}</span>
         <span>Status</span><span>${u.banned ? '<span class="pill bad">Blocked</span>' : '<span class="pill ok">Active</span>'}</span>
         <span>Joined</span><span>${fmt(u.created)}</span>
         <span>Last Google login</span><span>${fmt(u.lastLogin)}</span>
@@ -261,8 +260,6 @@
       </div>
       <h4>Tokens</h4>
       <div class="acts"><input class="in" id="tokN" type="number" inputmode="numeric" placeholder="e.g. 50"><button class="btn sm pri" data-a="tok+">Give</button><button class="btn sm" data-a="tok-">Take away</button></div>
-      <h4>Premium</h4><p class="muted" style="margin:0">Free 24-hour rooms for up to 25 people, no tokens needed.</p>
-      <div class="acts"><button class="btn sm" data-a="p7">+7 days</button><button class="btn sm" data-a="p30">+30 days</button><button class="btn sm" data-a="p365">+1 year</button>${prem ? '<button class="btn sm warn" data-a="p0">Turn off</button>' : ''}</div>
       <h4>Access</h4>
       <div class="acts">${u.banned ? '<button class="btn sm pri" data-a="unban">Unblock user</button>' : '<button class="btn sm warn" data-a="ban">Block user</button>'}</div>`;
     c.classList.remove('hidden');
@@ -274,8 +271,6 @@
       if (a === 'tok+' || a === 'tok-') {
         const n = Math.abs(parseInt($('#tokN').value, 10) || 0); if (!n) return toast('Enter a number of tokens');
         r = await post('/api/admin/tokens', { id: cur.id, delta: a === 'tok+' ? n : -n }); toast(a === 'tok+' ? `Gave ${n} tokens` : `Took ${n} tokens`);
-      } else if (a[0] === 'p') {
-        const d = parseInt(a.slice(1), 10); r = await post('/api/admin/premium', { id: cur.id, days: d }); toast(d ? `Premium +${d} days` : 'Premium turned off');
       } else {
         if (a === 'ban' && !armed(btn, 'Tap again to block')) return;
         r = await post('/api/admin/ban', { id: cur.id, ban: a === 'ban' }); toast(a === 'ban' ? 'User blocked' : 'User unblocked');
