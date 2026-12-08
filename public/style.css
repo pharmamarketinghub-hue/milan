@@ -1603,3 +1603,13 @@ html[data-look="neon"] .chips button.on { box-shadow: 0 0 14px rgb(var(--acc-rgb
 .stage.fs-locked #stopLive, .stage.fs-locked .livebanner { display: none !important; }
 .stage.fsmode .livebanner { display: none !important; }
 .fh-btns .fh-stop.hidden { display: none; }
+
+/* always-there full screen button (movie, file stream, screen share, browser…) */
+.fsbtn { position: absolute; right: 10px; bottom: 10px; z-index: 8; width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; padding: 0; backdrop-filter: blur(6px); }
+.fsbtn .ic { width: 20px; height: 20px; }
+.stage:has(> #stageEmpty:not(.hidden)) .fsbtn { display: none; }
+/* when the normal video controls are showing they already have one */
+.stage.ctl-on:has(> #controls:not(.disabled)) .fsbtn { display: none; }
+/* in full screen the hall panel has ✕; show this one only when the hall is hidden or in portrait */
+.stage.fshall .fsbtn, .stage.fs-locked .fsbtn { display: none !important; }
+.stage.fsmode .fsbtn { bottom: 14px; right: 14px; }

@@ -1361,6 +1361,8 @@
     const st = $('#stage'); if (!st) return;
     const fs = inFs(), land = innerWidth > innerHeight, can = fs && land && cinemaAllowed;
     st.classList.toggle('fsmode', fs);
+    $('#fsBtn').title = fs ? 'Exit full screen' : 'Full screen';
+    $('#fsBtn').innerHTML = `<svg class="ic"><use href="/icons.svg#i-${fs ? 'minimize' : 'maximize'}"/></svg>`;
     st.classList.toggle('fshall', can && !fsHallOff);
     st.classList.toggle('fsh-hidden', can && fsHallOff);
     if (!fs && fsLocked) setFsLock(false);
@@ -1990,6 +1992,7 @@
     $('#vol').oninput = (e) => setVolume(e.target.value / 100);
     $('#btnFs').onclick = toggleFullscreen;
     $('#exitFs').onclick = toggleFullscreen;
+    $('#fsBtn').onclick = (e) => { e.stopPropagation(); toggleFullscreen(); };
     $('#ytShield').addEventListener('dblclick', () => $('#btnFs').click());
 
     document.addEventListener('keydown', (e) => {
