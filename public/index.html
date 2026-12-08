@@ -140,6 +140,9 @@
   <div class="chips livecats" id="liveCats"></div>
   <div class="liverow" id="liveRow"><div class="empty-card">Loading live rooms…</div></div>
 
+  <div class="sect fa-sect hidden" id="faSect"><h3>Featured apps</h3></div>
+  <div class="warow hidden" id="faRow"></div>
+
   <div class="sect"><h3>My web apps</h3><button class="linkbtn" id="waEdit" type="button">Edit</button></div>
   <div class="warow" id="waRow"></div>
 
@@ -344,6 +347,7 @@
     <label class="lbl">App theme</label>
     <div class="skins" id="skins"></div>
 
+    <a class="prrow storyrow hidden" id="setAdmin" href="/admin"><span>🛠️</span><span class="st"><b>Admin panel</b><small>Users, tokens, Premium and web apps</small></span><span>›</span></a>
     <button class="prrow storyrow" id="setPremium" type="button"><span>📖</span><span class="st"><b>Our Story &amp; watch history</b><small id="setPremSub">Every daily answer and everything you watched together</small></span><span>›</span></button>
 
     <label class="lbl">Account</label>
@@ -438,6 +442,20 @@
       $('#waSheet').classList.add('hidden'); render(); toast('Added ' + n);
     };
     render();
+    // apps the Hoomie team adds for everyone (admin panel)
+    fetch('/api/webapps').then((r) => r.json()).then((j) => {
+      const list = (j.apps || []).filter((w) => w && /^https?:\/\//.test(w.u));
+      if (!list.length) return;
+      $('#faRow').replaceChildren(...list.map((w) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'watile fa';
+        const ic = document.createElement('span'); ic.className = 'waic';
+        if (w.img) { ic.classList.add('full'); ic.style.backgroundImage = `url(${w.img})`; }
+        else { const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(host(w.u)); im.onerror = () => { im.remove(); ic.textContent = (w.n || '?')[0].toUpperCase(); }; ic.append(im); }
+        const t = document.createElement('b'); t.textContent = w.n;
+        b.append(ic, t); b.onclick = () => open(w); return b;
+      }));
+      $('#faSect').classList.remove('hidden'); $('#faRow').classList.remove('hidden');
+    }).catch(() => {});
   })();
 
   // ---------- hero slider ----------
@@ -453,6 +471,8 @@
     box.addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { go(i + (dx < 0 ? 1 : -1)); play(); } });
     play();
   })();
+  const adminRow = () => { const m = window.HW.me; $('#setAdmin')?.classList.toggle('hidden', !m?.admin); if (m?.banned && !adminRow.told) { adminRow.told = 1; toast('This account has been blocked. Contact teamhoomie@gmail.com'); } };
+  window.HW.onChange(adminRow);
   const createLabel = () => { const m = window.HW.me; if (m?.premium?.active) { $('#createBtn').textContent = 'Create Room'; $('#costNote').textContent = 'Free · 24-hour room · up to 25 people'; return; } const c = m?.roomCost || 5; $('#createBtn').textContent = `Create Room · ◎ ${c}`; $('#costNote').textContent = m ? `${c} tokens = ${m.roomHours} hours · you have ${m.tokens} tokens` : `${c} tokens = 5 hours of watching together`; };
   window.HW.onChange(createLabel);
   const isApp = !!window.Capacitor?.isNativePlatform?.();

@@ -1402,3 +1402,5 @@ button.primary, .primary { background: var(--grad); }
 #sHome .wax { position: absolute; top: -4px; right: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); color: #fff; font: 700 15px/22px inherit; font-style: normal; text-align: center; }
 #waSheet input { width: 100%; box-sizing: border-box; }
 .mywa button { border-color: rgb(var(--acc-rgb) / .45); }
+#sHome .waic.full { background: center/cover no-repeat; border: none; }
+a.prrow { text-decoration: none; color: inherit; }

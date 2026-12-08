@@ -1855,6 +1855,13 @@
       const box = $('#myWebApps');
       if (box && mine.length) { box.replaceChildren(...mine.map((w) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.u = w.u; b.textContent = '★ ' + w.n; return b; })); box.classList.remove('hidden'); }
     } catch {}
+    // featured apps from the Hoomie team
+    fetch('/api/webapps').then((r) => r.json()).then((j) => {
+      const box = $('#myWebApps'); if (!box) return;
+      const go = (u) => (vbOn() && !brOwnMode ? vbStart(u) : brOpen(u));
+      for (const w of (j.apps || []).filter((x) => /^https?:\/\//.test(x.u)).slice(0, 24)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.u = w.u; b.textContent = w.n; b.onclick = () => go(w.u); box.prepend(b); }
+      if (box.children.length) box.classList.remove('hidden');
+    }).catch(() => {});
     $$('#browserSheet .brchips button').forEach((b) => (b.onclick = () => (vbOn() && !brOwnMode ? vbStart(b.dataset.u) : brOpen(b.dataset.u))));
     $('#brOwn').onclick = () => { brOwnMode = true; $('#brOwn').classList.add('hidden'); $('#brHintVb').classList.add('hidden'); $('#brHint').classList.remove('hidden'); };
     $('#vbClose').onclick = async () => { if (await window.HMConfirm('Close the shared browser for everyone?', 'Close', { danger: true })) socket.emit('vb:stop'); };

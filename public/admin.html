@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>try{var k=JSON.parse(localStorage.getItem('hoomie.skin')||'""');if(k)document.documentElement.dataset.skin=k}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Hoomie Admin</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/wallet.js"></script>
+<style>
+  body { margin: 0; background: var(--sk-bg); color: #f4f2ef; font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: left; }
+  .adm, .adm * { text-align: left; }
+  .adm .btn, .adm .tabs button { text-align: center; font-family: inherit; }
+  .adm input { font-family: inherit; }
+  .adm { max-width: 640px; margin: 0 auto; padding: 16px 16px 80px; }
+  .adm header { display: flex; align-items: center; gap: 12px; margin: 4px 0 18px; }
+  .adm header a { color: #a3a3ad; text-decoration: none; font-size: 22px; }
+  .adm h1 { font-size: 22px; margin: 0; letter-spacing: -.3px; }
+  .adm h1 small { display: block; font-size: 12px; color: #a3a3ad; font-weight: 500; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .tabs button { flex: 1; height: 42px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: var(--sk-s1); color: #a3a3ad; font: 650 14px inherit; }
+  .tabs button.on { background: #f4f2ef; color: #0a0a0c; border-color: #f4f2ef; }
+  .card { background: var(--sk-s1); border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 10px; font-size: 16px; }
+  .in { width: 100%; box-sizing: border-box; height: 46px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: var(--sk-s2); color: #f4f2ef; padding: 0 14px; font: 15px inherit; }
+  .row2 { display: flex; gap: 8px; align-items: center; }
+  .row2 .in { flex: 1; }
+  .btn { height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: var(--sk-s2); color: #f4f2ef; font: 650 14px inherit; white-space: nowrap; }
+  .btn.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .btn.warn { border-color: #ff5a5a66; color: #ff8a8a; }
+  .btn.sm { height: 34px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+  .muted { color: #a3a3ad; font-size: 13px; }
+  .urow { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+  .uav { width: 56px; height: 56px; border-radius: 50%; background: #2a2a30 center/cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 24px; flex: none; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; margin-bottom: 14px; }
+  .kv span:nth-child(odd) { color: #a3a3ad; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 650; }
+  .pill.on { background: rgb(var(--acc-rgb) / .15); color: var(--acc); }
+  .pill.bad { background: #ff5a5a22; color: #ff8a8a; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .acts .in { width: 110px; flex: none; height: 34px; border-radius: 10px; }
+  .wa { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.06); }
+  .wa:first-child { border-top: none; }
+  .wa .ico { width: 48px; height: 48px; border-radius: 14px; background: var(--sk-s2) center/cover no-repeat; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .wa .t { flex: 1; min-width: 0; }
+  .wa .t b { display: block; }
+  .wa .t small { color: #a3a3ad; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  .wa .ab { display: flex; gap: 6px; width: 100%; padding-left: 60px; box-sizing: border-box; }
+  .wa.hid { opacity: .45; }
+  .imgpick { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+  .imgpick .ico { width: 64px; height: 64px; border-radius: 16px; background: var(--sk-s2) center/cover no-repeat; border: 1px dashed rgba(255,255,255,.2); }
+  .gate { text-align: center; padding: 60px 20px; }
+  .toastx { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1d1d22; border: 1px solid rgba(255,255,255,.12); padding: 12px 18px; border-radius: 14px; font-size: 14px; z-index: 9; }
+  .hidden { display: none !important; }
+  label.lb { display: block; font-size: 13px; color: #a3a3ad; margin: 10px 0 6px; }
+</style>
+</head>
+<body>
+<div class="adm">
+  <header><a href="/" aria-label="Back">‹</a><h1>Hoomie Admin<small id="who">Checking…</small></h1></header>
+
+  <div class="gate hidden" id="gate">
+    <h3>Admins only</h3>
+    <p class="muted">Sign in with the admin Google account (teamhoomie@gmail.com) in Hoomie, then open this page again.</p>
+    <a class="btn pri" href="/" style="display:inline-flex;align-items:center;text-decoration:none">Go to Hoomie</a>
+  </div>
+
+  <div id="panel" class="hidden">
+    <div class="tabs"><button class="on" data-t="users">Users</button><button data-t="apps">Web apps</button></div>
+
+    <section id="tUsers">
+      <div class="card">
+        <h3>Find a user</h3>
+        <form class="row2" id="fFind"><input class="in" id="q" placeholder="@username, Gmail or account ID" autocomplete="off"><button class="btn pri">Search</button></form>
+      </div>
+      <div class="card hidden" id="ucard"></div>
+    </section>
+
+    <section id="tApps" class="hidden">
+      <div class="card">
+        <h3 id="waTitle">Add a web app for everyone</h3>
+        <p class="muted" style="margin:0 0 6px">Shows on every user's home screen and in the room's shared browser.</p>
+        <label class="lb" for="wn">Name</label><input class="in" id="wn" maxlength="24" placeholder="e.g. Free Movies">
+        <label class="lb" for="wu">Website link</label><input class="in" id="wu" inputmode="url" maxlength="500" placeholder="https://…">
+        <div class="imgpick"><span class="ico" id="wimgPrev"></span><div><button class="btn sm" type="button" id="wimgBtn">Choose image</button> <button class="btn sm hidden" type="button" id="wimgClear">Remove</button><div class="muted" style="margin-top:6px">Square works best. It is resized for you.</div></div><input type="file" id="wimg" accept="image/*" class="hidden"></div>
+        <div class="row2"><button class="btn hidden" type="button" id="wCancel">Cancel</button><button class="btn pri" type="button" id="wSave" style="flex:1">Add web app</button></div>
+      </div>
+      <div class="card"><h3>Web apps</h3><div id="waList"><p class="muted">Loading…</p></div></div>
+    </section>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const toast = (m) => { const t = document.createElement('div'); t.className = 'toastx'; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2600); };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  async function get(url) { await HW.ensure(); const r = await fetch(url, { headers: HW.headers(), cache: 'no-store' }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; }
+  async function post(url, body) { const r = await HW.api(url, body); if (r.error) throw new Error(r.error); return r; }
+
+  // ---------- gate ----------
+  (async () => {
+    const r = await get('/api/admin/me').catch(() => ({}));
+    const me = HW.me;
+    if (!r.admin) { $('#who').textContent = me?.google?.email ? 'Signed in as ' + me.google.email : 'Not signed in with Google'; $('#gate').classList.remove('hidden'); return; }
+    $('#who').textContent = me?.google?.email || 'Admin';
+    $('#panel').classList.remove('hidden');
+    loadApps();
+  })();
+  document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    $('#tUsers').classList.toggle('hidden', b.dataset.t !== 'users');
+    $('#tApps').classList.toggle('hidden', b.dataset.t !== 'apps');
+  }));
+
+  // ---------- users ----------
+  let cur = null;
+  const fmt = (t) => (t ? new Date(t).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '–');
+  function renderUser() {
+    const u = cur, c = $('#ucard');
+    const prem = u.premUntil > Date.now();
+    c.innerHTML = `
+      <div class="urow"><span class="uav" style="${u.pic ? `background-image:url(/art/av/${esc(u.pic)}.webp)` : ''}">${u.pic ? '' : esc(u.emoji || (u.name || '?')[0] || '?')}</span>
+        <div><b style="font-size:17px">${esc(u.name || 'No name')}</b><div class="muted">${u.uname ? '@' + esc(u.uname) : 'no username'}</div></div></div>
+      <div class="kv">
+        <span>Gmail</span><span>${u.google ? esc(u.email) : 'Guest (not signed in with Google)'}</span>
+        <span>Tokens</span><span><b>${u.tokens}</b></span>
+        <span>Premium</span><span>${prem ? `<span class="pill on">On till ${fmt(u.premUntil)}</span>` : 'Off'}</span>
+        <span>Status</span><span>${u.banned ? '<span class="pill bad">Blocked</span>' : 'Active'}</span>
+        <span>Joined</span><span>${fmt(u.created)}</span>
+        <span>Last Google login</span><span>${fmt(u.lastLogin)}</span>
+        <span>Account ID</span><span class="muted" style="word-break:break-all">${esc(u.id)}</span>
+      </div>
+      <h3>Tokens</h3>
+      <div class="acts"><input class="in" id="tokN" type="number" inputmode="numeric" placeholder="e.g. 50"><button class="btn sm pri" data-a="tok+">Give</button><button class="btn sm" data-a="tok-">Take away</button></div>
+      <h3 style="margin-top:16px">Premium</h3>
+      <p class="muted" style="margin:0">Free 24-hour rooms for up to 25 people, no tokens needed.</p>
+      <div class="acts"><button class="btn sm" data-a="p7">+7 days</button><button class="btn sm" data-a="p30">+30 days</button><button class="btn sm" data-a="p365">+1 year</button>${prem ? '<button class="btn sm warn" data-a="p0">Turn off</button>' : ''}</div>
+      <h3 style="margin-top:16px">Access</h3>
+      <div class="acts">${u.banned ? '<button class="btn sm pri" data-a="unban">Unblock user</button>' : '<button class="btn sm warn" data-a="ban">Block user</button>'}</div>`;
+    c.classList.remove('hidden');
+    c.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => act(b.dataset.a)));
+  }
+  async function act(a) {
+    try {
+      let r;
+      if (a === 'tok+' || a === 'tok-') {
+        const n = Math.abs(parseInt($('#tokN').value, 10) || 0); if (!n) return toast('Enter a number of tokens');
+        r = await post('/api/admin/tokens', { id: cur.id, delta: a === 'tok+' ? n : -n }); toast(a === 'tok+' ? `Gave ${n} tokens` : `Took ${n} tokens`);
+      } else if (a[0] === 'p') {
+        const d = parseInt(a.slice(1), 10);
+        r = await post('/api/admin/premium', { id: cur.id, days: d }); toast(d ? `Premium +${d} days` : 'Premium turned off');
+      } else {
+        if (a === 'ban' && !confirmBan()) return;
+        r = await post('/api/admin/ban', { id: cur.id, ban: a === 'ban' }); toast(a === 'ban' ? 'User blocked' : 'User unblocked');
+      }
+      cur = r.user; renderUser();
+    } catch (e) { toast(e.message); }
+  }
+  let banArm = 0;
+  function confirmBan() { if (Date.now() - banArm < 4000) return true; banArm = Date.now(); toast('Tap "Block user" again to confirm'); return false; }
+  $('#fFind').onsubmit = async (e) => {
+    e.preventDefault();
+    const q = $('#q').value.trim(); if (!q) return;
+    const r = await get('/api/admin/user?q=' + encodeURIComponent(q));
+    if (r.error) { $('#ucard').classList.add('hidden'); return toast(r.error); }
+    cur = r.user; renderUser();
+  };
+
+  // ---------- web apps ----------
+  let apps = [], editId = null, img; // img: undefined = unchanged, '' = removed, data URL = new
+  function resetForm() {
+    editId = null; img = undefined; $('#wn').value = ''; $('#wu').value = ''; $('#wimg').value = '';
+    $('#wimgPrev').style.backgroundImage = ''; $('#wimgClear').classList.add('hidden');
+    $('#waTitle').textContent = 'Add a web app for everyone'; $('#wSave').textContent = 'Add web app'; $('#wCancel').classList.add('hidden');
+  }
+  async function loadApps() {
+    const r = await get('/api/admin/webapps');
+    apps = r.apps || [];
+    const box = $('#waList');
+    if (!apps.length) { box.innerHTML = '<p class="muted">No web apps yet. Add the first one above.</p>'; return; }
+    box.innerHTML = apps.map((w, i) => `
+      <div class="wa ${w.hidden ? 'hid' : ''}" data-id="${esc(w.id)}">
+        <span class="ico" style="${w.img ? `background-image:url(${esc(w.img)})` : ''}">${w.img ? '' : esc((w.n || '?')[0])}</span>
+        <div class="t"><b>${esc(w.n)}${w.hidden ? ' · hidden' : ''}</b><small>${esc(w.u)}</small></div>
+        <div class="ab">
+          <button class="btn sm" data-m="up" ${i ? '' : 'disabled'} aria-label="Move up">↑</button>
+          <button class="btn sm" data-m="down" ${i < apps.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button>
+          <button class="btn sm" data-m="edit">Edit</button>
+          <button class="btn sm" data-m="hide">${w.hidden ? 'Show' : 'Hide'}</button>
+          <button class="btn sm warn" data-m="del" aria-label="Delete">✕</button>
+        </div>
+      </div>`).join('');
+    box.querySelectorAll('.wa').forEach((row) => row.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => appAct(row.dataset.id, b.dataset.m, b))));
+  }
+  async function appAct(id, m, btn) {
+    const w = apps.find((x) => x.id === id); if (!w) return;
+    try {
+      if (m === 'edit') {
+        editId = id; img = undefined; $('#wn').value = w.n; $('#wu').value = w.u;
+        $('#wimgPrev').style.backgroundImage = w.img ? `url(${w.img})` : ''; $('#wimgClear').classList.toggle('hidden', !w.img);
+        $('#waTitle').textContent = 'Edit ' + w.n; $('#wSave').textContent = 'Save changes'; $('#wCancel').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+      }
+      if (m === 'del') { if (btn.dataset.armed) { await post('/api/admin/webapps', { action: 'delete', id }); toast('Deleted'); } else { btn.dataset.armed = 1; btn.textContent = 'Sure?'; setTimeout(() => { delete btn.dataset.armed; btn.textContent = '✕'; }, 3000); return; } }
+      if (m === 'hide') await post('/api/admin/webapps', { action: 'hide', id, hidden: !w.hidden });
+      if (m === 'up' || m === 'down') await post('/api/admin/webapps', { action: 'move', id, dir: m === 'up' ? -1 : 1 });
+      loadApps();
+    } catch (e) { toast(e.message); }
+  }
+  $('#wimgBtn').onclick = () => $('#wimg').click();
+  $('#wimgClear').onclick = () => { img = ''; $('#wimgPrev').style.backgroundImage = ''; $('#wimgClear').classList.add('hidden'); };
+  $('#wimg').onchange = async () => {
+    const f = $('#wimg').files[0]; if (!f) return;
+    try {
+      const bm = await createImageBitmap(f);
+      const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+      const s = Math.min(bm.width, bm.height); c.getContext('2d').drawImage(bm, (bm.width - s) / 2, (bm.height - s) / 2, s, s, 0, 0, S, S);
+      let d = c.toDataURL('image/webp', 0.85); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', 0.85);
+      img = d; $('#wimgPrev').style.backgroundImage = `url(${d})`; $('#wimgClear').classList.remove('hidden');
+    } catch { toast('Could not read that image'); }
+  };
+  $('#wCancel').onclick = resetForm;
+  $('#wSave').onclick = async () => {
+    const n = $('#wn').value.trim(), u = $('#wu').value.trim();
+    if (!n || !u) return toast('Enter a name and a website link');
+    $('#wSave').disabled = true;
+    try {
+      const body = { n, u, ...(editId ? { id: editId } : {}), ...(img !== undefined ? { img } : {}) };
+      await post('/api/admin/webapps', body);
+      toast(editId ? 'Saved' : 'Added – everyone can see it now');
+      resetForm(); loadApps();
+    } catch (e) { toast(e.message); }
+    $('#wSave').disabled = false;
+  };
+})();
+</script>
+</body>
+</html>
