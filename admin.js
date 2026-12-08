@@ -67,7 +67,7 @@ module.exports = function admin({ app, wallet, needAcct, wrap, getRooms, endRoom
   app.get('/api/admin/me', needAcct(async (req, res, a) => res.json({ admin: isAdmin(a) })));
 
   /* ---------------- app settings ---------------- */
-  const DEFAULTS = { tokens: true, rewardAds: true, liveRooms: true, announce: '', announceLink: '' };
+  const DEFAULTS = { tokens: true, rewardAds: true, liveRooms: true, cinema: true, announce: '', announceLink: '' };
   let settings = null;
   async function getSettings() {
     if (!settings) settings = { ...DEFAULTS, ...((await wallet.metaGet('appSettings').catch(() => null)) || {}) };
@@ -76,7 +76,7 @@ module.exports = function admin({ app, wallet, needAcct, wrap, getRooms, endRoom
   app.get('/api/admin/settings', needAdmin(async (req, res) => res.json({ settings: await getSettings() })));
   app.post('/api/admin/settings', needAdmin(async (req, res) => {
     const b = req.body || {}, s = { ...(await getSettings()) };
-    for (const k of ['tokens', 'rewardAds', 'liveRooms']) if (typeof b[k] === 'boolean') s[k] = b[k];
+    for (const k of ['tokens', 'rewardAds', 'liveRooms', 'cinema']) if (typeof b[k] === 'boolean') s[k] = b[k];
     if (typeof b.announce === 'string') s.announce = b.announce.replace(/[<>]/g, '').trim().slice(0, 140);
     if (typeof b.announceLink === 'string') s.announceLink = cleanUrl(b.announceLink, true);
     settings = s; await wallet.metaSet('appSettings', s);
@@ -156,7 +156,7 @@ module.exports = function admin({ app, wallet, needAcct, wrap, getRooms, endRoom
   app.get('/api/app-config', wrap(async (req, res) => {
     const s = await getSettings();
     res.set('Cache-Control', 'public, max-age=30');
-    res.json({ tokens: s.tokens, rewardAds: s.rewardAds, liveRooms: s.liveRooms, announce: s.announce, announceLink: s.announceLink, promos: (await promos.all()).filter((p) => !p.hidden).map(pubPromo) });
+    res.json({ tokens: s.tokens, rewardAds: s.rewardAds, liveRooms: s.liveRooms, cinema: s.cinema !== false, announce: s.announce, announceLink: s.announceLink, promos: (await promos.all()).filter((p) => !p.hidden).map(pubPromo) });
   }));
 
   /* ---------------- dashboard & rooms ---------------- */

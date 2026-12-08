@@ -942,7 +942,8 @@ io.on('connection', (socket) => {
   socket.on('cinema:throw', (item) => {
     const self = me();
     if (!self || !THROWS.has(item) || limited(20) || !room.reactionsOn) return;
-    io.to(room.id).emit('cinema:throw', { item, from: socket.id, name: self.name, x: Math.random() });
+    const r = room; // admin can switch the cinema hall off for everyone
+    adminApi.getSettings().then((c) => { if (c.cinema !== false) io.to(r.id).emit('cinema:throw', { item, from: socket.id, name: self.name, x: Math.random() }); }).catch(() => {});
   });
 
   // Live rooms: anyone inside can report; after REPORT_LIMIT different people report, the room leaves the Live list
