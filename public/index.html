@@ -732,10 +732,10 @@
   }
   async function joinLive(r) {
     if (r.users >= r.max) return toast('This room is full');
-    if (!L('liveRulesOk', false)) {
-      const ok = await window.HMConfirm('You are joining a public room with people you may not know.\n\n• Be kind – no hate, bullying or adult content\n• Don’t share your phone number or address\n• Tap ⚑ in the room to report anything wrong', 'I understand');
+    if (!L('liveRulesOk18', false)) {
+      const ok = await window.HMConfirm('Live rooms are for people aged 18 or over. You are joining a public room with people you may not know.\n\n• Be kind – no hate, bullying or adult content\n• Don’t share your phone number or address\n• Tap ⚑ in the room to report anything wrong', 'I am 18+, continue');
       if (!ok) return;
-      S('liveRulesOk', true);
+      S('liveRulesOk18', true);
     }
     location.href = roomUrl(r.id);
   }
@@ -744,6 +744,7 @@
   if ($('#chipLive')) $('#chipLive').onclick = () => { $('#liveRow').scrollIntoView({ behavior: 'smooth', block: 'center' }); loadLive(); };
   $('#optLive').checked = !!L('goLive', false);
   const syncLiveFields = () => $('#liveFields').classList.toggle('hidden', !$('#optLive').checked || $('#optPrivate').checked);
+  $('#optLive').addEventListener('change', async (e) => { if (e.target.checked && !L('liveRulesOk18', false)) { const ok = await window.HMConfirm('Live rooms are public and only for people aged 18 or over. Anyone on Hoomie can find and join.\n\nNo adult content, hate or pirated movies – rooms that get reported are removed.', 'I am 18+, go Live'); if (!ok) { e.target.checked = false; syncLiveFields(); return; } S('liveRulesOk18', true); } });
   $('#optLive').addEventListener('change', syncLiveFields); $('#optPrivate').addEventListener('change', syncLiveFields); syncLiveFields();
   $('#optPrivate').addEventListener('change', (e) => { $('#optLiveRow').classList.toggle('disabled', e.target.checked); if (e.target.checked) $('#optLive').checked = false; });
 
