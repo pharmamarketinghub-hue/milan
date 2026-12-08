@@ -1296,46 +1296,108 @@
   }
   function throwFx({ item, from, name, x }) {
     const emoji = THROW_EMOJI[item]; if (!emoji) return;
-    const fsh = $('#stage').classList.contains('fshall');
+    const st = $('#stage');
+    const fsh = st.classList.contains('fshall');
     if (!cinemaOn && !fsh) return floatReact(emoji, name);
     const layer = $('#throwLayer'), stage = layer.getBoundingClientRect();
     const seat = document.querySelector(fsh ? `#fhSeats .fh-seat[data-id="${CSS.escape(from)}"] .fh-av` : `#hallSeats .seat[data-id="${CSS.escape(from)}"]`);
     const sr = seat ? seat.getBoundingClientRect() : { left: stage.left + stage.width / 2, top: stage.bottom + 120, width: 0, height: 0 };
     const sx = sr.left + sr.width / 2 - stage.left, sy = sr.top + sr.height / 2 - stage.top;
-    const tx = stage.width * (0.18 + 0.64 * (x ?? Math.random())), ty = stage.height * (0.22 + 0.4 * Math.random());
-    const n = item === 'popcorn' ? 4 : item === 'confetti' || item === 'heart' ? 1 : 1;
-    for (let k = 0; k < n; k++) {
-      const el = h('span', { class: 'thrown' }, emoji);
-      layer.append(el);
-      const jx = (k - n / 2) * 14, peak = Math.min(sy, ty) - 60 - Math.random() * 40;
-      const anim = el.animate([
-        { transform: `translate(${sx}px, ${sy}px) scale(.6) rotate(0deg)`, opacity: 1 },
-        { transform: `translate(${(sx + tx) / 2 + jx}px, ${peak}px) scale(1.1) rotate(${180 + k * 40}deg)`, opacity: 1, offset: 0.5 },
-        { transform: `translate(${tx + jx}px, ${ty}px) scale(1) rotate(${360 + k * 60}deg)`, opacity: 1 },
-      ], { duration: 750 + k * 60, easing: 'cubic-bezier(.3,.7,.5,1)', fill: 'forwards' });
-      anim.onfinish = () => { el.remove(); if (!k) landFx(item, tx, ty); };
-    }
+    const tx = stage.width * (0.2 + 0.6 * (x ?? Math.random())), ty = stage.height * (0.25 + 0.38 * Math.random());
     const seatEl = fsh ? seat?.closest('.fh-seat') : seat;
-    if (from !== S.me && seatEl) { seatEl.classList.remove('threw'); void seatEl.offsetWidth; seatEl.classList.add('threw'); }
+    if (seatEl) { seatEl.classList.remove('threw'); void seatEl.offsetWidth; seatEl.classList.add('threw'); }
+    // how many pieces fly, and how they fly
+    const n = item === 'popcorn' ? 6 : item === 'confetti' ? 3 : 1;
+    const dur = item === 'heart' ? 1100 : item === 'rose' ? 1050 : item === 'tomato' ? 820 : 760;
+    for (let k = 0; k < n; k++) {
+      const el = h('span', { class: 'thrown t-' + item }, item === 'confetti' ? '🎉' : emoji);
+      layer.append(el);
+      const jx = (Math.random() - 0.5) * (item === 'popcorn' ? 70 : 24), jy = (Math.random() - 0.5) * (item === 'popcorn' ? 40 : 14);
+      const ex = tx + jx, ey = ty + jy;
+      const peak = Math.min(sy, ey) - 70 - Math.random() * 60; // nice high arc
+      const spin = (item === 'tomato' ? 540 : item === 'rose' ? 200 : item === 'heart' ? 0 : 720) * (Math.random() > 0.5 ? 1 : -1);
+      const s0 = item === 'heart' ? 0.7 : 1.5, s1 = item === 'heart' ? 1.5 : 1.15, s2 = item === 'heart' ? 1.25 : 0.8; // big near you, smaller at the screen
+      const kf = item === 'heart'
+        ? [ // hearts float up and drift, like they are blown
+          { transform: `translate(${sx}px, ${sy}px) scale(${s0})`, opacity: 0 },
+          { transform: `translate(${sx + (ex - sx) * 0.3 - 30}px, ${sy - 40}px) scale(1)`, opacity: 1, offset: 0.2 },
+          { transform: `translate(${(sx + ex) / 2 + 30}px, ${peak}px) scale(${s1})`, opacity: 1, offset: 0.6 },
+          { transform: `translate(${ex}px, ${ey}px) scale(${s2})`, opacity: 1 }]
+        : [
+          { transform: `translate(${sx}px, ${sy}px) scale(${s0}) rotate(0deg)`, opacity: 0.2 },
+          { transform: `translate(${sx + (ex - sx) * 0.12}px, ${sy - 30}px) scale(${s0}) rotate(${spin * 0.15}deg)`, opacity: 1, offset: 0.1 },
+          { transform: `translate(${(sx + ex) / 2}px, ${peak}px) scale(${s1}) rotate(${spin * 0.55}deg)`, opacity: 1, offset: 0.55 },
+          { transform: `translate(${ex}px, ${ey}px) scale(${s2}) rotate(${spin}deg)`, opacity: 1 }];
+      const anim = el.animate(kf, { duration: dur + k * 70, delay: k * 70, easing: 'cubic-bezier(.33,.66,.5,1)', fill: 'forwards' });
+      // a soft shadow under the flying thing
+      const sh = h('i', { class: 'tshadow' }); layer.append(sh);
+      sh.animate([{ transform: `translate(${sx}px, ${sy + 26}px) scale(1.2)`, opacity: 0.35 }, { transform: `translate(${ex}px, ${ey + 22}px) scale(.6)`, opacity: 0.25 }], { duration: dur + k * 70, delay: k * 70, easing: 'cubic-bezier(.33,.66,.5,1)', fill: 'forwards' }).onfinish = () => sh.remove();
+      anim.onfinish = () => impact(el, item, ex, ey, k);
+    }
   }
-  function landFx(item, x, y) {
+  // what happens when it hits the screen
+  function impact(el, item, x, y, k) {
     const layer = $('#throwLayer');
+    const end = () => el.remove();
     if (item === 'tomato') {
+      el.animate([{ transform: `translate(${x}px, ${y}px) scale(.8)` }, { transform: `translate(${x}px, ${y}px) scale(1.5, .45)`, opacity: 1 }, { transform: `translate(${x}px, ${y + 6}px) scale(1.7, .2)`, opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' }).onfinish = end;
       const sp = h('span', { class: 'splat', style: `left:${x}px;top:${y}px` });
-      layer.append(sp); setTimeout(() => sp.classList.add('drip'), 50); setTimeout(() => sp.remove(), 2600);
-      navigator.vibrate?.(30);
+      layer.append(sp); setTimeout(() => sp.classList.add('drip'), 30); setTimeout(() => sp.remove(), 2800);
+      for (let i = 0; i < 9; i++) { // juice drops flying out
+        const d = h('i', { class: 'juice', style: `left:${x}px;top:${y}px` }); layer.append(d);
+        const a = Math.random() * Math.PI * 2, r = 30 + Math.random() * 60;
+        d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * r}px), calc(-50% + ${Math.sin(a) * r * 0.7}px)) scale(.9)`, opacity: 1, offset: 0.5 }, { transform: `translate(calc(-50% + ${Math.cos(a) * r * 1.1}px), calc(-50% + ${Math.sin(a) * r * 0.7 + 60}px)) scale(.4)`, opacity: 0 }], { duration: 700 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.5,1)', fill: 'forwards' }).onfinish = () => d.remove();
+      }
+      shake(7); navigator.vibrate?.(35);
       return;
     }
-    const bits = item === 'confetti' ? ['#ff5466', '#ffd166', '#4f8cff', '#2fd39a', '#f4f2ef', '#a07bff'] : null;
-    const count = item === 'confetti' ? 26 : item === 'popcorn' ? 7 : 6;
-    for (let i = 0; i < count; i++) {
-      const p = bits ? h('i', { class: 'bit', style: `background:${bits[i % bits.length]}` }) : h('span', { class: 'mini' }, item === 'heart' ? '❤️' : item === 'rose' ? '🌸' : '🍿');
-      p.style.left = x + 'px'; p.style.top = y + 'px';
-      layer.append(p);
-      const ang = Math.random() * Math.PI * 2, dist = 30 + Math.random() * (bits ? 110 : 60);
-      p.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist + (bits ? 60 : 20)}px)) scale(${bits ? 1 : 0.6}) rotate(${Math.random() * 360}deg)`, opacity: 0 }],
-        { duration: 900 + Math.random() * 500, easing: 'cubic-bezier(.2,.8,.4,1)', fill: 'forwards' }).onfinish = () => p.remove();
+    if (item === 'popcorn') {
+      // bounce off the screen and fall down
+      el.animate([{ transform: `translate(${x}px, ${y}px) scale(.8)` }, { transform: `translate(${x + (Math.random() - 0.5) * 60}px, ${y - 30}px) scale(.85) rotate(${Math.random() * 300}deg)`, offset: 0.3 }, { transform: `translate(${x + (Math.random() - 0.5) * 90}px, ${y + 140 + Math.random() * 80}px) scale(.7) rotate(${Math.random() * 600}deg)`, opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.3,0,.7,1)', fill: 'forwards' }).onfinish = end;
+      if (!k) { shake(2); burst(x, y, ['🍿'], 4, 50, 70); }
+      return;
     }
+    if (item === 'heart') {
+      el.animate([{ transform: `translate(${x}px, ${y}px) scale(1.25)` }, { transform: `translate(${x}px, ${y}px) scale(2)`, offset: 0.35 }, { transform: `translate(${x}px, ${y}px) scale(2.6)`, opacity: 0 }], { duration: 520, easing: 'ease-out', fill: 'forwards' }).onfinish = end;
+      for (let i = 0; i < 8; i++) { // little hearts rising
+        const p = h('span', { class: 'mini', style: `left:${x}px;top:${y}px` }, ['❤️', '💕', '💖'][i % 3]); layer.append(p);
+        const dx = (Math.random() - 0.5) * 140, up = 80 + Math.random() * 110;
+        p.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% - ${up * 0.5}px)) scale(1)`, opacity: 1, offset: 0.4 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% - ${up}px)) scale(.7)`, opacity: 0 }], { duration: 1300 + Math.random() * 600, easing: 'ease-out', fill: 'forwards' }).onfinish = () => p.remove();
+      }
+      return;
+    }
+    if (item === 'rose') {
+      el.animate([{ transform: `translate(${x}px, ${y}px) scale(.8)` }, { transform: `translate(${x}px, ${y + 10}px) scale(.9) rotate(20deg)`, offset: 0.3 }, { transform: `translate(${x + 20}px, ${y + 170}px) scale(.7) rotate(80deg)`, opacity: 0 }], { duration: 1400, easing: 'ease-in', fill: 'forwards' }).onfinish = end;
+      for (let i = 0; i < 9; i++) { // petals drift down, swaying
+        const p = h('span', { class: 'mini petal', style: `left:${x}px;top:${y}px` }, '🌸'); layer.append(p);
+        const dx = (Math.random() - 0.5) * 160, sw = 20 + Math.random() * 30;
+        p.animate([{ transform: 'translate(-50%,-50%) rotate(0deg) scale(.6)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * 0.4 + sw}px), calc(-50% + 40px)) rotate(120deg) scale(.8)`, opacity: 1, offset: 0.3 }, { transform: `translate(calc(-50% + ${dx * 0.7 - sw}px), calc(-50% + 110px)) rotate(240deg) scale(.7)`, opacity: 0.9, offset: 0.65 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + 190px)) rotate(360deg) scale(.6)`, opacity: 0 }], { duration: 2200 + Math.random() * 900, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => p.remove();
+      }
+      return;
+    }
+    // confetti: pop, then paper falls with gravity
+    el.animate([{ transform: `translate(${x}px, ${y}px) scale(.8)` }, { transform: `translate(${x}px, ${y}px) scale(1.6)`, opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = end;
+    if (k) return;
+    const cols = ['#ff5466', '#ffd166', '#4f8cff', '#2fd39a', '#f4f2ef', '#a07bff'];
+    for (let i = 0; i < 34; i++) {
+      const p = h('i', { class: 'bit', style: `left:${x}px;top:${y}px;background:${cols[i % cols.length]}` }); layer.append(p);
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.4, v = 60 + Math.random() * 120;
+      const px = Math.cos(a) * v, py = Math.sin(a) * v;
+      p.animate([{ transform: 'translate(-50%,-50%) rotate(0deg)', opacity: 1 }, { transform: `translate(calc(-50% + ${px}px), calc(-50% + ${py}px)) rotate(${Math.random() * 360}deg)`, opacity: 1, offset: 0.35 }, { transform: `translate(calc(-50% + ${px * 1.3}px), calc(-50% + ${py + 220}px)) rotate(${Math.random() * 900}deg)`, opacity: 0 }], { duration: 1600 + Math.random() * 700, easing: 'cubic-bezier(.15,.6,.6,1)', fill: 'forwards' }).onfinish = () => p.remove();
+    }
+  }
+  function burst(x, y, chars, count, spread, fall) {
+    const layer = $('#throwLayer');
+    for (let i = 0; i < count; i++) {
+      const p = h('span', { class: 'mini', style: `left:${x}px;top:${y}px` }, chars[i % chars.length]); layer.append(p);
+      const dx = (Math.random() - 0.5) * spread * 2, up = 20 + Math.random() * 40;
+      p.animate([{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * 0.6}px), calc(-50% - ${up}px)) scale(.8) rotate(90deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${fall + Math.random() * 60}px)) scale(.6) rotate(300deg)`, opacity: 0 }], { duration: 1000 + Math.random() * 400, easing: 'cubic-bezier(.3,0,.7,1)', fill: 'forwards' }).onfinish = () => p.remove();
+    }
+  }
+  function shake(px) {
+    const t = $('#stage').querySelector('#streamVideo:not(.hidden), #liveVideo:not(.hidden), #fileVideo:not(.hidden), #ytWrap:not(.hidden)');
+    if (!t || !t.animate) return;
+    t.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${px}px, ${-px / 2}px)` }, { transform: `translate(${-px}px, ${px / 2}px)` }, { transform: `translate(${px / 2}px, 0)` }, { transform: 'translate(0,0)' }], { duration: 260, easing: 'ease-out' });
   }
   let lastThrow = 0;
   $$('#hallThrow button').forEach((b) => (b.onclick = () => {
@@ -1359,7 +1421,8 @@
   const inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || $('#stage').classList.contains('pseudo-fs');
   function syncFsHall() {
     const st = $('#stage'); if (!st) return;
-    const fs = inFs(), land = innerWidth > innerHeight, can = fs && land && cinemaAllowed;
+    const fs = inFs(), land = innerWidth > innerHeight, can = fs && cinemaAllowed;
+    st.classList.toggle('port', fs && !land);
     st.classList.toggle('fsmode', fs);
     $('#fsBtn').title = fs ? 'Exit full screen' : 'Full screen';
     $('#fsBtn').innerHTML = `<svg class="ic"><use href="/icons.svg#i-${fs ? 'minimize' : 'maximize'}"/></svg>`;
@@ -1921,8 +1984,8 @@
     // 75 / 25 split layout on phones (on by default; header button switches it)
     const setHdr = () => document.documentElement.style.setProperty('--hdr', ($('.rhead')?.offsetHeight || 56) + 'px');
     setHdr(); window.addEventListener('resize', setHdr);
-    document.body.classList.toggle('split', load('split', true));
-    $('#btnLayout').onclick = () => { const on = !document.body.classList.contains('split'); document.body.classList.toggle('split', on); document.body.classList.remove('chatopen'); save('split', on); toast(on ? 'Big screen layout: 75% screen, 25% faces' : 'Classic layout'); setTimeout(setHdr, 50); };
+    document.body.classList.toggle('split', true);
+    // the 75/25 layout is now always on (its toggle button was removed)
     $('#chatFab').onclick = () => {
       const open = !document.body.classList.contains('chatopen');
       document.body.classList.toggle('chatopen', open);

@@ -1627,3 +1627,31 @@ body.pfs { overflow: hidden !important; }
 .stage video::-webkit-media-controls-fullscreen-button { display: none !important; }
 body:not(.split) .stage:has(> #streamVideo:not(.hidden)) .fsbtn { bottom: 64px; }
 .stage .fsbtn { z-index: 20; }
+
+/* ===== throw effects v2 ===== */
+.thrown { font-size: 32px; filter: drop-shadow(0 8px 10px rgba(0,0,0,.55)); }
+.thrown.t-heart { font-size: 30px; filter: drop-shadow(0 0 10px rgba(255,80,120,.7)); }
+.tshadow { position: absolute; left: 0; top: 0; width: 26px; height: 8px; margin: -4px 0 0 -13px; border-radius: 50%; background: rgba(0,0,0,.55); filter: blur(3px); pointer-events: none; }
+.juice { position: absolute; width: 9px; height: 9px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(circle at 35% 30%, #ff8a7a, #d3241a 60%, #8e0f09); }
+.throwlayer .mini { font-size: 18px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+.throwlayer .petal { font-size: 15px; }
+.throwlayer .bit { width: 7px; height: 12px; border-radius: 2px; }
+
+/* ===== lock button: top-left corner of the movie ===== */
+.stage.fsmode .fh-lock { left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); transform: none; width: 38px; height: 38px; font-size: 16px; }
+
+/* ===== vertical (portrait) full screen: movie on top, hall at the bottom ===== */
+.stage.fshall.port { --fhh: 36%; }
+.stage.fshall.port > video, .stage.fshall.port #ytWrap, .stage.fshall.port #vbWrap, .stage.fshall.port .stage-empty, .stage.fshall.port .ottstage, .stage.fshall.port .ovl,
+.stage.fshall.port #tapPlay, .stage.fshall.port #needFile, .stage.fshall.port .doodle, .stage.fshall.port .reactlayer {
+  width: 100% !important; top: 0 !important; bottom: auto !important; height: calc(100% - var(--fhh)) !important; }
+.stage.fshall.port .throwlayer { width: 100% !important; }
+.stage.fshall.port .fshall-panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: var(--fhh); border-left: none; border-top: 1px solid rgba(255,255,255,.08); box-shadow: 0 -18px 40px rgba(0,0,0,.55); padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px)); }
+.stage.fshall.port .fh-top { margin-top: 8px; }
+.stage.fshall.port .fh-seats { flex: 0 0 auto; display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 4px 2px 2px; }
+.stage.fshall.port .fh-seat { flex: none; width: 58px; }
+.stage.fshall.port .fh-seat .fh-av { max-width: 50px; }
+.stage.fshall.port .fh-feed { flex: 1 1 auto; max-height: none; min-height: 0; }
+.stage.fshall.port .fh-btns { grid-template-columns: repeat(auto-fit, minmax(34px, 1fr)); }
+.stage.fshall.port .fh-btns button { height: 34px; }
+.stage.fshall.port .fh-btns { display: flex; gap: 5px; } .stage.fshall.port .fh-btns button { flex: 1 1 0; min-width: 0; }
