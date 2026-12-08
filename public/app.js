@@ -1356,7 +1356,12 @@
     if (tool === 'sleep') return setSleep(true);
     if (tool === 'touch') { flash($('#btnTouch')); return toast(alone ? 'Invite your person – then both press and hold ❤ together' : 'Press and hold ❤ together – your phones buzz when you connect'); }
     if (tool === 'night') return alone ? (flash($('#btnNight')), toast('Invite your person – then tap 🌙 to say good night')) : socket.emit('goodnight');
-    if (tool === 'browser') { $('#optBrowser').click(); const bu = new URLSearchParams(location.search).get('bu'); if (bu) $('#brUrl').value = bu.slice(0, 300); return; }
+    if (tool === 'browser') {
+      const bu = (new URLSearchParams(location.search).get('bu') || '').slice(0, 300);
+      // a web app tile was tapped: open it straight away in the shared browser, no extra taps
+      if (bu && S.config?.vbrowser) { const q = new URLSearchParams(location.search); q.delete('tool'); q.delete('bu'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); return vbStart(bu); }
+      $('#optBrowser').click(); if (bu) $('#brUrl').value = bu; return;
+    }
     if (tool === 'memory') return alone ? (toast('Memories work best together – invite your person, turn cameras on, then tap 📷'), flash($('#btnMemory'))) : makeMemory();
     if (tool === 'nudge') { flash($('#btnNudge')); return toast(alone ? 'Invite your person – then tap 💓 any time to buzz their phone' : 'Tap 💓 to buzz their phone'); }
     if (tool === 'voice') { document.querySelector('[data-tab="chat"]')?.click(); flash($('#btnVoice')); return toast('Tap 🎤 to record, tap again to send'); }

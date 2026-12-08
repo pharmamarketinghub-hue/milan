@@ -418,7 +418,7 @@
     const get = () => { try { return (L('webapps', []) || []).filter((w) => w && /^https?:\/\//.test(w.u)); } catch { return []; } };
     const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
     const norm = (v) => { v = String(v || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : ''; } catch { return ''; } };
-    const open = (w) => { setType('browser'); $('#linkIn').value = w.u; show('sCreate'); };
+    const open = (w) => { setType('browser'); $('#linkIn').value = w.u; if (w.n) $('#roomName').value = w.n.slice(0, 40); show('sCreate'); };
     function render() {
       const list = get();
       row.replaceChildren(...list.map((w, i) => {
