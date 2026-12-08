@@ -224,6 +224,7 @@ async function dropRoom(id) {
 
 const storeKind = () => (col ? 'mongodb' : 'file');
 async function setPrefs(id, f) { return setFields(id, f); }
+async function countAccts() { if (col) return col.estimatedDocumentCount(); return mem.size; }
 // generic helpers for the social features (usernames, friends, notifications)
 async function findBy(field, value) {
   if (col) return col.findOne({ [field]: value });
@@ -252,4 +253,4 @@ async function removeAcct(id) {
   if (col) { await col.deleteOne({ _id: id }); return; }
   mem.delete(id); persistFile();
 }
-module.exports = { get, setFields, findBy, getMany, metaGet, metaSet, removeAcct, setPrefs, GOOGLE_BONUS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
+module.exports = { countAccts, get, setFields, findBy, getMany, metaGet, metaSet, removeAcct, setPrefs, GOOGLE_BONUS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };

@@ -26,7 +26,7 @@ const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, maxHttp
 app.disable('x-powered-by');
 const jsonSmall = express.json({ limit: '20kb' }), jsonBig = express.json({ limit: '250kb' });
 // only the admin web-app editor sends pictures; everything else stays small
-app.use((req, res, next) => (req.path === '/api/admin/webapps' ? jsonBig : jsonSmall)(req, res, next));
+app.use((req, res, next) => (req.path === '/api/admin/webapps' || req.path === '/api/admin/promos' ? jsonBig : jsonSmall)(req, res, next));
 app.set('trust proxy', 1);
 // Behind Cloudflare -> Render the real visitor IP is in CF-Connecting-IP (req.ip would be a Cloudflare edge)
 app.use((req, res, next) => {
@@ -254,7 +254,19 @@ app.post('/api/prefs', needAcct(async (req, res, a) => {
   res.json({ ok: true, meet });
 }));
 const premium = require('./premium')({ app, wallet, needAcct });
-const adminApi = require('./admin')({ app, wallet, needAcct, wrap });
+const adminApi = require('./admin')({
+  app, wallet, needAcct, wrap,
+  getRooms: () => rooms,
+  endRoom: (id, reason) => {
+    const r = rooms.get(id); if (!r) return false;
+    io.to(r.id).emit('room:ended', { reason }); io.in(r.id).disconnectSockets(true);
+    vbKill(r); rooms.delete(r.id); wallet.dropRoom(r.id).catch(() => {});
+    return true;
+  },
+});
+// the admin panel lives on its own link
+app.get(['/hoomie-admin', '/hoomie-admin/'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+app.get(['/admin', '/admin.html'], (req, res) => res.redirect(302, '/hoomie-admin'));
 const social = require('./social')({ app, io, wallet, needAcct, wrap, cleanName: (n) => cleanName(n) });
 // Profile shown in rooms (name, emoji avatar, colour, short bio) – follows the account to every device
 const AV_COLORS = ['#e50914', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b', '#f5f5f4'];
@@ -280,7 +292,7 @@ app.post('/api/account/delete', needAcct(async (req, res, a) => {
   res.json({ ok: true });
 }));
 app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json({ ...wallet.publicAcct(a), premium: await premium.status(a), admin: adminApi.isAdmin(a), banned: !!a.banned }); }));
-app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.adStart(a))));
+app.post('/api/ad/start', needAcct(async (req, res, a) => ((await adminApi.getSettings()).rewardAds ? res.json(await wallet.adStart(a)) : res.status(403).json({ error: 'Earning tokens with ads is paused right now' }))));
 app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
 app.get('/api/ads-config', (req, res) => res.json({
   // Real Hoomie rewarded unit (AdMob app ca-app-pub-9915036948632001~4415002003).
@@ -297,7 +309,8 @@ app.post('/api/rooms/:id/extend', needAcct(async (req, res, a) => {
   const r = await getRoom(String(req.params.id).toLowerCase());
   if (!r) return res.status(404).json({ error: 'This room has ended' });
   const prem = await premium.isPremium(a);
-  const pay = prem ? { ok: true, tokens: a.tokens } : await wallet.spend(a, wallet.ROOM_COST);
+  const free = prem || !(await adminApi.getSettings()).tokens; // admin can switch tokens off: rooms are free
+  const pay = free ? { ok: true, tokens: a.tokens } : await wallet.spend(a, wallet.ROOM_COST);
   if (pay.error) return res.status(402).json(pay);
   const hrs = prem ? PREMIUM_HOURS : wallet.ROOM_HOURS;
   r.expiresAt = Math.max(r.expiresAt || Date.now(), Date.now()) + hrs * 3600000;
@@ -312,14 +325,15 @@ app.post('/api/rooms/:id/extend', needAcct(async (req, res, a) => {
 app.post('/api/rooms', needAcct(async (req, res, acct) => {
   const b = req.body || {};
   const prem = await premium.isPremium(acct);
-  const pay = prem ? { ok: true, tokens: acct.tokens } : await wallet.spend(acct, wallet.ROOM_COST);
+  const cfg = await adminApi.getSettings();
+  const pay = prem || !cfg.tokens ? { ok: true, tokens: acct.tokens } : await wallet.spend(acct, wallet.ROOM_COST);
   if (pay.error) return res.status(402).json(pay);
   const id = newRoomId();
   const room = makeRoom(id);
   room.name = String(b.name || '').replace(/[<>"'`&\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Watch Party';
   room.private = !!b.private;
   room.key = room.private ? crypto.randomBytes(6).toString('hex') : null;
-  room.listed = !room.private && !!b.live;
+  room.listed = !room.private && !!b.live && cfg.liveRooms !== false;
   room.cat = LIVE_CATS.includes(b.cat) ? b.cat : 'hangout';
   room.desc = String(b.desc || '').replace(/[<>`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (room.listed) room.listedAt = Date.now();
@@ -344,6 +358,7 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
 // Live rooms: public rooms whose host chose "Go Live". Anyone can find and join them.
 const REPORT_LIMIT = 3;
 const LIVE_CATS = ['hangout', 'movies', 'music', 'gaming', 'cricket', 'chat', 'hindi'];
+app.get('/api/live', (req, res, next) => { adminApi.getSettings().then((c) => (c.liveRooms === false ? res.set('Cache-Control', 'no-store').json({ rooms: [], off: true }) : next())).catch(() => next()); });
 app.get('/api/live', (req, res) => {
   res.set('Cache-Control', 'no-store');
   const now = Date.now();
