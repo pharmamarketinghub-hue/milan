@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script>try{var k=JSON.parse(localStorage.getItem('hoomie.skin')||'""');if(k)document.documentElement.dataset.skin=k}catch(e){}</script>
+<script>try{var k=JSON.parse(localStorage.getItem('hoomie.skin')||'""');if(k)document.documentElement.dataset.skin=k;var l=JSON.parse(localStorage.getItem('hoomie.look')||'""');if(l)document.documentElement.dataset.look=l}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
@@ -325,7 +325,9 @@
     </div>
     <button class="primary big block" id="pfSave">Save profile</button>
 
-    <label class="lbl">App theme</label>
+    <label class="lbl">App style</label>
+    <div class="looks" id="looks"></div>
+    <label class="lbl">Colour</label>
     <div class="skins" id="skins"></div>
 
     <a class="prrow storyrow hidden" id="setAdmin" href="/hoomie-admin"><span>🛠️</span><span class="st"><b>Admin panel</b><small>Users, tokens, ads and web apps</small></span><span>›</span></a>
@@ -588,6 +590,8 @@
   const prof = () => L('profile', { emoji: '', color: '', pic: '', bio: '' });
   const PICS = Array.from({ length: 18 }, (_, i) => 'p' + (i + 1));
   const SKINS = [['', 'Coral', '#ff5466'], ['ocean', 'Ocean', '#4f8cff'], ['emerald', 'Emerald', '#2fd39a'], ['violet', 'Violet', '#a07bff'], ['sunset', 'Sunset', '#ff9a4d'], ['blush', 'Blush', '#ff7eb6'], ['gold', 'Gold', '#e8c26a'], ['mono', 'Mono', '#f4f2ef']];
+  const LOOKS = [['', 'Classic', 'Clean dark cards'], ['glass', 'Glass', 'Frosted, glowing'], ['neon', 'Neon', 'Sharp, retro glow'], ['bubble', 'Bubble', 'Soft & round'], ['minimal', 'Minimal', 'Pure black, no boxes']];
+  function applyLook(k) { if (k) document.documentElement.dataset.look = k; else delete document.documentElement.dataset.look; }
   function applySkin(k) { if (k) document.documentElement.dataset.skin = k; else delete document.documentElement.dataset.skin; }
   function paintAv(el, name, p = prof()) {
     if (p.pic && PICS.includes(p.pic)) { el.textContent = ''; el.style.background = `center/cover no-repeat url(/art/av/${p.pic}.webp)`; el.classList.add('has-pic'); return; }
@@ -606,6 +610,8 @@
     $('#pfEmoji').replaceChildren(...allE.map((e) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo' + (e === draft.emoji ? ' on' : ''); b.textContent = e || initials($('#pfName').value || L('name', '')); b.title = e ? 'Use ' + e : 'Use your initial'; b.onclick = () => { draft.emoji = e; draft.pic = ''; renderDraft(); }; return b; }));
     $('#pfColor').replaceChildren(...COLORS.map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (c === draft.color ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); b.onclick = () => { draft.color = c; draft.pic = ''; renderDraft(); }; return b; }));
     $('#pfPic').replaceChildren(...PICS.map((k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pic' + (k === draft.pic ? ' on' : '') + (k ? '' : ' none'); if (k) b.style.backgroundImage = `url(/art/av/${k}.webp)`; else b.textContent = 'Aa'; b.setAttribute('aria-label', k ? 'Picture ' + k.slice(1) : 'No picture'); b.onclick = () => { draft.pic = k; renderDraft(); }; return b; }));
+    const lk = L('look', '');
+    $('#looks').replaceChildren(...LOOKS.map(([k, n, d]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'look' + (k === lk ? ' on' : ''); b.innerHTML = `<div class="lp ${k || 'classic'}"><span></span><span></span><span></span></div><b>${n}</b><small>${d}</small>`; b.onclick = () => { S('look', k); applyLook(k); $$('#looks .look').forEach((x) => x.classList.toggle('on', x === b)); }; return b; }));
     const sk = L('skin', '');
     $('#skins').replaceChildren(...SKINS.map(([k, n, c]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'skin' + (k === sk ? ' on' : ''); b.innerHTML = `<i style="background:${c}"></i>${n}`; b.onclick = () => { S('skin', k); applySkin(k); $$('#skins .skin').forEach((x) => x.classList.toggle('on', x === b)); }; return b; }));
     $('#prQuality').value = L('quality', 'hd');

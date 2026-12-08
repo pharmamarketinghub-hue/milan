@@ -1474,3 +1474,75 @@ body.cinema .reactbar .emojis { display: none; }
 .morebtn b{color:var(--acc);font-size:16px}
 .morebtn.open{border-color:rgba(var(--acc-rgb),.35)}
 .homemore{padding-top:4px}
+
+/* ===================== UI styles (look) – each one changes shapes, surfaces and type, colour comes from the skin ===================== */
+.looks { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-top: 8px; }
+.look { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 10px; border-radius: 16px; background: #141417; border: 1px solid rgba(255,255,255,.08); color: #dcdad6; font-size: 12px; text-align: left; }
+.look.on { border-color: var(--acc); color: #fff; background: rgb(var(--acc-rgb) / .10); }
+.look .lp { height: 62px; border-radius: 10px; position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 7px; }
+.look .lp span { display: block; border-radius: 6px; }
+.look .lp span:first-child { grid-column: 1 / -1; }
+.look b { font-size: 12.5px; }
+.look small { color: #8d8b96; font-size: 10.5px; line-height: 1.25; margin-top: -4px; }
+/* previews */
+.lp.classic { background: #0a0a0c; } .lp.classic span { background: #19191d; border: 1px solid #2a2a2f; border-radius: 8px; }
+.lp.glass { background: radial-gradient(circle at 20% 10%, rgb(var(--acc-rgb) / .55), transparent 55%), radial-gradient(circle at 90% 90%, #5b3cff88, transparent 55%), #0b0a14; } .lp.glass span { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); border-radius: 9px; backdrop-filter: blur(6px); }
+.lp.neon { background: #04040a linear-gradient(rgb(var(--acc-rgb) / .08) 1px, transparent 1px) 0 0 / 10px 10px; } .lp.neon span { background: #07070f; border: 1px solid var(--acc); border-radius: 2px; box-shadow: 0 0 8px rgb(var(--acc-rgb) / .6); }
+.lp.bubble { background: linear-gradient(160deg, rgb(var(--acc-rgb) / .35), #17121d 70%); } .lp.bubble span { background: rgba(255,255,255,.14); border-radius: 99px; box-shadow: 0 6px 12px rgba(0,0,0,.35); }
+.lp.minimal { background: #000; } .lp.minimal span { background: transparent; border-bottom: 1px solid #333; border-radius: 0; }
+.lp.minimal span:first-child { border-bottom-color: var(--acc); }
+
+/* ---------- Glass: frosted cards over a colour glow ---------- */
+html[data-look="glass"] body { background: radial-gradient(900px 600px at 10% -10%, rgb(var(--acc-rgb) / .35), transparent 60%), radial-gradient(800px 700px at 110% 40%, rgba(91,60,255,.28), transparent 60%), radial-gradient(700px 500px at 30% 120%, rgb(var(--acc-rgb) / .18), transparent 60%), #07060d fixed; background-attachment: fixed; }
+html[data-look="glass"] .screen { background: transparent !important; }
+html[data-look="glass"] :is(.qcard, .qcard.art, .dqcard, .meet, .livecard, .empty-card, .feat > button, .morebtn, .appcta, .prrow, .settings, .sheet, .look, .skin, .hero3, .gcard, .srow, .watile .waic, .chips button) {
+  background: rgba(255,255,255,.06) !important; border: 1px solid rgba(255,255,255,.13) !important; -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); box-shadow: 0 10px 30px -12px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08) !important; }
+html[data-look="glass"] :is(.qcard, .qcard.art, .dqcard, .meet, .livecard, .feat > button, .appcta, .hero3, .sheet, .settings) { border-radius: 24px !important; }
+html[data-look="glass"] :is(.apphead, .navhead, .topbar, .reactbar, .rb, header) { background: rgba(10,9,18,.45) !important; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+html[data-look="glass"] button.primary, html[data-look="glass"] .primary { border-radius: 16px; box-shadow: 0 10px 28px -10px rgb(var(--acc-rgb) / .8), inset 0 1px 0 rgba(255,255,255,.35); }
+
+/* ---------- Neon: dark grid, sharp corners, glowing outlines, mono headings ---------- */
+html[data-look="neon"] body { background: #03030a linear-gradient(rgb(var(--acc-rgb) / .05) 1px, transparent 1px) 0 0 / 100% 28px, #03030a; }
+html[data-look="neon"] body { background-image: linear-gradient(rgb(var(--acc-rgb) / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--acc-rgb) / .05) 1px, transparent 1px); background-size: 28px 28px; background-color: #03030a; }
+html[data-look="neon"] .screen { background: transparent !important; }
+html[data-look="neon"] :is(.qcard, .qcard.art, .dqcard, .meet, .livecard, .empty-card, .feat > button, .morebtn, .appcta, .prrow, .settings, .sheet, .look, .skin, .hero3, .gcard, .watile .waic, .chips button, input, select, textarea) {
+  background: rgba(6,6,16,.92) !important; border: 1px solid rgb(var(--acc-rgb) / .55) !important; border-radius: 4px !important; box-shadow: 0 0 0 1px rgb(var(--acc-rgb) / .08), 0 0 18px -4px rgb(var(--acc-rgb) / .45) !important; }
+html[data-look="neon"] :is(.qcard img, .gtile img, .gtile .cimg, .qcard.art img.artimg, .hero3 .h3img, .lthumb, .pic) { border-radius: 2px !important; }
+html[data-look="neon"] :is(h1, h2, h3, .sect h3, .qcard b, .feat > button b, .brand, .apphead b, .kicker, .lbl) { font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace !important; letter-spacing: .04em; }
+html[data-look="neon"] :is(.sect h3, .lbl, .kicker) { text-transform: uppercase; font-size: 13px; color: var(--acc) !important; text-shadow: 0 0 10px rgb(var(--acc-rgb) / .6); }
+html[data-look="neon"] .hero3 h1, html[data-look="neon"] .hero-txt h1, html[data-look="neon"] .hero-txt h2 { text-shadow: 0 0 18px rgb(var(--acc-rgb) / .55); }
+html[data-look="neon"] button.primary, html[data-look="neon"] .primary { border-radius: 3px !important; background: transparent !important; color: var(--acc) !important; border: 1.5px solid var(--acc) !important; box-shadow: 0 0 16px -2px rgb(var(--acc-rgb) / .7), inset 0 0 12px rgb(var(--acc-rgb) / .25) !important; text-transform: uppercase; letter-spacing: .08em; font-family: ui-monospace, Menlo, monospace; }
+html[data-look="neon"] :is(.ghost-btn, .icon-btn, .tool, .avatar-btn) { border-radius: 4px !important; border: 1px solid rgb(var(--acc-rgb) / .4) !important; }
+
+/* ---------- Bubble: soft colour wash, pill shapes, rounded type, floating cards ---------- */
+html[data-look="bubble"] body { background: linear-gradient(170deg, rgb(var(--acc-rgb) / .30) 0%, #150f1c 38%, #0e0b14 100%) fixed; background-attachment: fixed; }
+html[data-look="bubble"] .screen { background: transparent !important; }
+html[data-look="bubble"] body, html[data-look="bubble"] button, html[data-look="bubble"] input { font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", "Varela Round", system-ui, sans-serif !important; }
+html[data-look="bubble"] :is(.qcard, .qcard.art, .dqcard, .meet, .livecard, .empty-card, .feat > button, .appcta, .prrow, .settings, .sheet, .look, .skin, .hero3, .gcard, .watile .waic) {
+  background: rgba(255,255,255,.075) !important; border: none !important; border-radius: 30px !important; box-shadow: 0 14px 30px -14px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.07) !important; }
+html[data-look="bubble"] :is(.morebtn, .chips button, input, select, .ghost-btn, button.primary, .primary, .linkbtn) { border-radius: 999px !important; }
+html[data-look="bubble"] :is(.qcard img, .qcard.art img.artimg, .gtile img, .gtile .cimg, .hero3 .h3img, .lthumb) { border-radius: 24px !important; }
+html[data-look="bubble"] .watile .waic { border-radius: 50% !important; }
+html[data-look="bubble"] button.primary, html[data-look="bubble"] .primary { box-shadow: 0 12px 24px -10px rgb(var(--acc-rgb) / .9) !important; font-weight: 800; }
+html[data-look="bubble"] :is(.sect h3, h1, h2) { font-weight: 800; letter-spacing: -.01em; }
+html[data-look="bubble"] :is(.icon-btn, .tool) { border-radius: 50% !important; }
+
+/* ---------- Minimal: pure black, no boxes, thin lines, lots of space ---------- */
+html[data-look="minimal"] body, html[data-look="minimal"] .screen { background: #000 !important; }
+html[data-look="minimal"] :is(.qcard, .qcard.art, .dqcard, .meet, .livecard, .empty-card, .feat > button, .morebtn, .appcta, .prrow, .settings, .look, .skin, .gcard, .hero3) {
+  background: transparent !important; border: none !important; border-bottom: 1px solid #222 !important; border-radius: 0 !important; box-shadow: none !important; }
+html[data-look="minimal"] .hero3 { border-bottom: none !important; }
+html[data-look="minimal"] :is(.look.on, .skin.on) { border-bottom: 2px solid var(--acc) !important; }
+html[data-look="minimal"] .watile .waic { background: #0d0d0d !important; border: 1px solid #222 !important; border-radius: 12px !important; box-shadow: none !important; }
+html[data-look="minimal"] :is(.qcard img, .qcard.art img.artimg, .gtile img, .hero3 .h3img, .lthumb) { border-radius: 6px !important; }
+html[data-look="minimal"] :is(.sect h3, .lbl) { font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .14em; color: #8a8a8a !important; }
+html[data-look="minimal"] :is(h1, h2, .hero-txt h1, .hero-txt h2) { font-weight: 300 !important; letter-spacing: -.02em; }
+html[data-look="minimal"] button.primary, html[data-look="minimal"] .primary { border-radius: 8px !important; box-shadow: none !important; background: var(--acc) !important; }
+html[data-look="minimal"] :is(.ghost-btn, .icon-btn, .chips button, .tool) { background: transparent !important; border: 1px solid #2a2a2a !important; box-shadow: none !important; }
+html[data-look="minimal"] .sheet { background: #0a0a0a !important; border-top: 1px solid #222 !important; box-shadow: none !important; }
+html[data-look="minimal"] :is(.apphead, .navhead) { background: #000 !important; border-bottom: 1px solid #161616; }
+html[data-look] .chips button.on, html[data-look] .chips .on { background: var(--acc) !important; color: #0a0a0c !important; border-color: var(--acc) !important; }
+html[data-look="neon"] .chips button.on { box-shadow: 0 0 14px rgb(var(--acc-rgb) / .7) !important; }
+.look { align-items: stretch !important; justify-content: flex-start !important; }
+.look .lp { width: 100%; box-sizing: border-box; flex: none; }
+.look b, .look small { text-align: left; }
