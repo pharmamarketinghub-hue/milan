@@ -10,7 +10,7 @@ const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
-const { GAMES, lobbyJoin, lobbyLeave, PREMIUM_TALK } = require('./games');
+const { GAMES, lobbyJoin, lobbyLeave, PREMIUM_TALK, puzzleImage } = require('./games');
 const wallet = require('./wallet');
 
 const PORT = process.env.PORT || 3000;
@@ -673,6 +673,13 @@ function gameView(room, uid) {
     ...(g.phase === 'lobby' ? {} : G.view(g, uid)),
   };
 }
+// photos people upload for the Jigsaw Puzzle game
+app.get('/gimg/:id', (req, res) => {
+  const p = puzzleImage(req.params.id);
+  if (!p) return res.status(404).end();
+  res.set({ 'Content-Type': p.type, 'Cache-Control': 'private, max-age=43200', 'X-Content-Type-Options': 'nosniff' });
+  res.end(p.buf);
+});
 function sendGame(room) {
   for (const id of room.users.keys()) io.to(id).emit('game', gameView(room, id));
 }

@@ -927,5 +927,62 @@ const dots = {
   view: (g) => ({ n: DB_N, hl: g.hl, vl: g.vl, boxes: g.boxes, turn: g.turn, scores: g.scores, lastLine: g.lastLine }),
 };
 
-const GAMES = { tictactoe, connect4, chess, ludo, draw, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict, emojiquiz, scramble, reaction, dots };
-module.exports = { GAMES, lobbyJoin, lobbyLeave, PREMIUM_TALK };
+/* ------------------------------------------------------------------ Jigsaw Puzzle (co-op: everyone swaps pieces on one board) */
+const PUZ_LEVELS = [3, 4, 5, 6]; // pieces per side: 9, 16, 25, 36
+const PUZ_NAMES = ['Easy', 'Medium', 'Hard', 'Expert'];
+const PUZ_PICS = new Map(); // id -> { buf, at } – photos people upload, kept in memory for a while
+function puzzleStore(data) {
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(data || ''));
+  if (!m) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length < 500 || buf.length > 600 * 1024) return null;
+  const id = require('crypto').randomBytes(9).toString('base64url');
+  PUZ_PICS.set(id, { buf, type: 'image/' + m[1], at: Date.now() });
+  // keep memory small: at most 60 photos, none older than 12 hours
+  for (const [k, v] of PUZ_PICS) if (PUZ_PICS.size > 60 || Date.now() - v.at > 12 * 3600e3) PUZ_PICS.delete(k); else break;
+  return id;
+}
+const puzzleImage = (id) => PUZ_PICS.get(String(id)) || null;
+const randomPhoto = () => `https://picsum.photos/seed/hoomie${Math.floor(Math.random() * 1e6)}/900/900`;
+const jigsaw = {
+  title: 'Jigsaw Puzzle',
+  create: () => ({ ...baseGame('jigsaw', 1, 8), level: 0, img: null, custom: false, order: [], sel: {}, moves: 0, startedAt: 0, solvedAt: 0, best: {}, last: null, helpers: {} }),
+  board(g) {
+    const n = PUZ_LEVELS[g.level], N = n * n;
+    let order;
+    do { order = shuffle([...Array(N).keys()]); } while (order.filter((p, i) => p === i).length > Math.max(1, Math.floor(N / 8)));
+    Object.assign(g, { phase: 'play', order, sel: {}, moves: 0, startedAt: Date.now(), solvedAt: 0, last: null, helpers: {}, winner: null, msg: '' });
+  },
+  start(g) { if (!g.img) { g.img = randomPhoto(); g.custom = false; } this.board(g); },
+  act(g, uid, a) {
+    const t = a.type;
+    if (t === 'level') { const l = Number(a.level); if (!(l >= 0 && l < PUZ_LEVELS.length)) return; g.level = l; return g.phase === 'lobby' ? undefined : this.board(g); }
+    if (t === 'random') { g.img = randomPhoto(); g.custom = false; return g.phase === 'lobby' ? undefined : this.board(g); }
+    if (t === 'image') { const id = puzzleStore(a.data); if (!id) return 'That photo could not be used – try a smaller JPG or PNG'; g.img = '/gimg/' + id; g.custom = true; return g.phase === 'lobby' ? undefined : this.board(g); }
+    if (t === 'next') { g.level = Math.min(PUZ_LEVELS.length - 1, g.level + 1); if (!g.custom) g.img = randomPhoto(); return this.board(g); }
+    if (t === 'rematch') { if (!g.custom) g.img = randomPhoto(); return this.board(g); }
+    if (t !== 'pick' || g.phase !== 'play') return;
+    // anyone in the room can help – they join the puzzle on their first tap
+    if (!g.players.includes(uid)) { if (g.players.length >= g.max) return 'The puzzle team is full'; g.players.push(uid); }
+    const i = Number(a.i);
+    if (!(i >= 0 && i < g.order.length)) return;
+    if (g.order[i] === i) return; // already in the right place – locked
+    const s = g.sel[uid];
+    if (s == null) { g.sel[uid] = i; return; }
+    delete g.sel[uid];
+    if (s === i) return;
+    [g.order[s], g.order[i]] = [g.order[i], g.order[s]];
+    g.moves++; g.helpers[uid] = (g.helpers[uid] || 0) + 1;
+    g.last = { a: s, b: i, by: uid, at: Date.now() };
+    for (const k of Object.keys(g.sel)) if (g.sel[k] === s || g.sel[k] === i || g.order[g.sel[k]] === g.sel[k]) delete g.sel[k];
+    if (g.order.every((p, k) => p === k)) {
+      g.solvedAt = Date.now(); g.phase = 'over'; g.winner = null;
+      const secs = Math.round((g.solvedAt - g.startedAt) / 1000);
+      if (!g.best[g.level] || secs < g.best[g.level]) g.best[g.level] = secs;
+    }
+  },
+  view: (g) => ({ n: PUZ_LEVELS[g.level], level: g.level, levels: PUZ_NAMES, img: g.img, custom: g.custom, order: g.order, sel: g.sel, moves: g.moves, startedAt: g.startedAt, solvedAt: g.solvedAt, best: g.best, last: g.last, helpers: g.helpers }),
+};
+
+const GAMES = { tictactoe, connect4, chess, ludo, draw, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict, emojiquiz, scramble, reaction, dots, jigsaw };
+module.exports = { GAMES, lobbyJoin, lobbyLeave, PREMIUM_TALK, puzzleImage };
