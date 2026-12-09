@@ -1071,6 +1071,7 @@
     }
     $('#userCount').textContent = S.users.size;
     renderFsHall();
+    renderHall();
   }
 
   function applyMeta(meta) {
@@ -1283,6 +1284,20 @@
     try { localStorage.setItem('hoomie.cinema', cinemaOn ? '1' : ''); } catch {}
     if (cinemaOn) { renderHall(); toast('🎬 Cinema hall – tap 🍿 🍅 ❤️ to throw at the screen'); }
   }
+  // one muted <video> per person for the cinema seats (sound keeps playing from the normal call tile)
+  const seatVids = new Map();
+  function seatVideo(u) {
+    const me = u.id === S.me;
+    const stream = me ? local.cam : remoteStream(u.id, 'cam');
+    const live = me ? !!local.camTrack : !!(u.cam && stream && stream.getVideoTracks().some((t) => t.readyState === 'live'));
+    let v = seatVids.get(u.id);
+    if (!live) { if (v) { v.srcObject = null; seatVids.delete(u.id); } return null; }
+    if (!v) { v = h('video', { autoplay: true, playsinline: true, class: 'seatcam' + (me ? ' mirror' : '') }); seatVids.set(u.id, v); }
+    v.muted = true;
+    if (v.srcObject !== stream) v.srcObject = stream;
+    setTimeout(() => v.paused && v.play().catch(() => {}), 0);
+    return v;
+  }
   function renderHall() {
     if (!cinemaOn) return;
     const users = [...S.users.values(), ...(window.HMFUN?.ghosts?.() || []).map((g) => ({ id: 'ghost:' + g.k, name: g.name, ghost: true }))];
@@ -1296,8 +1311,9 @@
       if (!u) return h('div', { class: 'seat empty' }, h('i', { class: 'back' }));
       if (u.ghost) return h('div', { class: 'seat ghost', 'data-id': u.id }, h('span', { class: 'sav' }, '👻'), h('i', { class: 'back' }), h('small', {}, (u.name || '').split(' ')[0].slice(0, 10)));
       const av = avOf(u);
-      return h('div', { class: 'seat' + (u.id === S.me ? ' me' : ''), 'data-id': u.id, onclick: () => u.id !== S.me && window.HMFUN?.seatMenu?.(u.id) },
-        h('span', { class: 'sav', style: `background:${av.bg}` }, av.ch),
+      const cv = seatVideo(u); // their camera sits in the seat, not on the movie
+      return h('div', { class: 'seat' + (u.id === S.me ? ' me' : '') + (cv ? ' cam' : ''), 'data-id': u.id, onclick: () => u.id !== S.me && window.HMFUN?.seatMenu?.(u.id) },
+        h('span', { class: 'sav', style: `background:${cv ? '#000' : av.bg}` }, cv || av.ch),
         h('i', { class: 'back' }),
         h('small', {}, (u.id === S.me ? 'You' : (u.name || '').split(' ')[0].slice(0, 10)) + (u.rk ? ' ' + u.rk : '')));
     }))));
