@@ -140,6 +140,8 @@
   <div class="gamerow">
     <button class="gtile" data-go="create" data-type="games"><img data-art="ludo" alt=""><b>Ludo</b></button>
     <button class="gtile" data-go="create" data-type="games"><img data-art="chess" alt=""><b>Chess</b></button>
+    <button class="gtile" data-go="create" data-type="games"><img data-art="emojiquiz" alt=""><b>Emoji Movie Quiz</b></button>
+    <button class="gtile" data-go="create" data-type="games"><img data-art="reaction" alt=""><b>Reaction Duel</b></button>
     <button class="gtile" data-go="create" data-type="games"><img data-art="draw" alt=""><b>Draw &amp; Guess</b></button>
     <button class="gtile" data-go="create" data-type="games"><img data-art="couple" alt=""><b>Couple Corner</b></button>
     <button class="gtile" data-go="create" data-type="games"><img data-art="snakes" alt=""><b>Snakes &amp; Ladders</b></button>
@@ -206,7 +208,7 @@
       <input id="roomDesc" maxlength="120" placeholder="One line about your Live room (optional)">
     </div>
     <div class="types" id="types">
-      <button class="type" data-type="file"><i class="ic img i-movie lg"></i>Movie / Show</button>
+      <button class="type" data-type="file"><i class="ic img i-movie lg"></i>My movie file</button>
       <button class="type on" data-type="youtube"><svg class="ic lg"><use href="/icons.svg#i-play"/></svg>YouTube</button>
       <button class="type" data-type="link"><i class="ic img i-link lg"></i>Other Link</button>
       <button class="type" data-type="browser"><svg class="ic lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>Browser</button>
@@ -228,8 +230,8 @@
     <label class="lbl">Room Settings</label>
     <div class="settings">
       <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-lock"/></svg></span><span class="tt"><b>Private Room</b><small>Only people with the invite link can join</small></span><input type="checkbox" id="optPrivate"><i></i></label>
-      <label class="toggle" id="optLiveRow"><span class="ti">🔴</span><span class="tt"><b>Go Live</b><small>Show in Live – anyone can find and join</small></span><input type="checkbox" id="optLive"><i></i></label>
-      <label class="toggle"><span class="ti"><i class="ic img i-chat"></i></span><span class="tt"><b>Chat</b><small>Talk while watching</small></span><input type="checkbox" id="optChat" checked><i></i></label>
+      <label class="toggle" id="optLiveRow"><span class="ti"><svg class="ic "><use href="/icons.svg#i-radio"/></svg></span><span class="tt"><b>Go Live</b><small>Show in Live – anyone can find and join</small></span><input type="checkbox" id="optLive"><i></i></label>
+      <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-message-circle"/></svg></span><span class="tt"><b>Chat</b><small>Talk while watching</small></span><input type="checkbox" id="optChat" checked><i></i></label>
       <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-smile"/></svg></span><span class="tt"><b>Reactions</b><small>Send emojis while watching</small></span><input type="checkbox" id="optReact" checked><i></i></label>
     </div>
     <button class="primary big block" id="createBtn">Create Room · ◎ 5</button>
@@ -399,6 +401,7 @@
     const norm = (v) => { v = String(v || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : ''; } catch { return ''; } };
     const open = (w) => { setType('browser'); $('#linkIn').value = w.u; if (w.n) $('#roomName').value = w.n.slice(0, 40); show('sCreate'); };
     let feat = []; // apps the Hoomie team adds for everyone (admin panel)
+    const normU = (u) => String(u || '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
     const featTile = (w) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'watile fa';
       const ic = document.createElement('span'); ic.className = 'waic';
@@ -409,7 +412,8 @@
     };
     function render() {
       const list = get();
-      row.replaceChildren(...(editing ? [] : feat.map(featTile)), ...list.map((w, i) => {
+      const featU = new Set(feat.map((w) => normU(w.u)));
+      row.replaceChildren(...(editing ? [] : feat.map(featTile)), ...list.map((w, i) => (editing || !featU.has(normU(w.u))) ? (() => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'watile';
         const ic = document.createElement('span'); ic.className = 'waic';
         const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(host(w.u));
@@ -420,7 +424,7 @@
         if (editing) { const x = document.createElement('i'); x.className = 'wax'; x.textContent = '×'; b.append(x); b.onclick = () => { const l = get(); l.splice(i, 1); S('webapps', l); render(); }; }
         else b.onclick = () => open(w);
         return b;
-      }), (() => { const a = document.createElement('button'); a.type = 'button'; a.className = 'watile add'; a.innerHTML = '<span class="waic">+</span><b>Add</b>'; a.onclick = () => { $('#waName').value = ''; $('#waUrl').value = ''; $('#waSheet').classList.remove('hidden'); setTimeout(() => $('#waUrl').focus(), 50); }; return a; })());
+      })() : null).filter(Boolean), (() => { const a = document.createElement('button'); a.type = 'button'; a.className = 'watile add'; a.innerHTML = '<span class="waic">+</span><b>Add</b>'; a.onclick = () => { $('#waName').value = ''; $('#waUrl').value = ''; $('#waSheet').classList.remove('hidden'); setTimeout(() => $('#waUrl').focus(), 50); }; return a; })());
       $('#waEdit').classList.toggle('hidden', !list.length);
       $('#waEdit').textContent = editing ? 'Done' : 'Edit';
     }
@@ -434,7 +438,7 @@
       $('#waSheet').classList.add('hidden'); render(); toast('Added ' + n);
     };
     render();
-    fetch('/api/webapps').then((r) => r.json()).then((j) => { feat = (j.apps || []).filter((w) => w && /^https?:\/\//.test(w.u)); if (feat.length) render(); }).catch(() => {});
+    fetch('/api/webapps').then((r) => r.json()).then((j) => { { const seen = new Set(); feat = (j.apps || []).filter((w) => w && /^https?:\/\//.test(w.u) && !seen.has(normU(w.u)) && seen.add(normU(w.u))); } if (feat.length) render(); }).catch(() => {});
   })();
 
   // ---------- "More" on home (less-used sections stay folded) ----------
@@ -590,7 +594,7 @@
   const prof = () => L('profile', { emoji: '', color: '', pic: '', bio: '' });
   const PICS = Array.from({ length: 18 }, (_, i) => 'p' + (i + 1));
   const SKINS = [['', 'Coral', '#ff5466'], ['ocean', 'Ocean', '#4f8cff'], ['emerald', 'Emerald', '#2fd39a'], ['violet', 'Violet', '#a07bff'], ['sunset', 'Sunset', '#ff9a4d'], ['blush', 'Blush', '#ff7eb6'], ['gold', 'Gold', '#e8c26a'], ['mono', 'Mono', '#f4f2ef']];
-  const LOOKS = [['', 'Classic', 'Clean dark cards'], ['glass', 'Glass', 'Frosted, glowing'], ['neon', 'Neon', 'Sharp, retro glow'], ['bubble', 'Bubble', 'Soft & round'], ['minimal', 'Minimal', 'Pure black, no boxes']];
+  const LOOKS = [['', 'Classic', 'Clean dark cards'], ['glass', 'Glass', 'Frosted, glowing'], ['neon', 'Neon', 'Sharp, retro glow'], ['bubble', 'Bubble', 'Soft & round'], ['minimal', 'Minimal', 'Pure black']];
   function applyLook(k) { if (k) document.documentElement.dataset.look = k; else delete document.documentElement.dataset.look; }
   function applySkin(k) { if (k) document.documentElement.dataset.skin = k; else delete document.documentElement.dataset.skin; }
   function paintAv(el, name, p = prof()) {
@@ -869,7 +873,7 @@
     const btn = $('#pushBtn'), st = $('#pushState');
     if (isApp || !('serviceWorker' in navigator) || !('PushManager' in window)) { btn.classList.add('hidden'); st.textContent = isApp ? 'In the app you see them under 🔔 on the home screen' : 'This browser does not support push'; return; }
     if (Notification.permission === 'granted' && L('pushOn', false)) { btn.textContent = 'Test'; st.textContent = 'On ✓ – friend requests, invites and nudges'; }
-    else if (Notification.permission === 'denied') { btn.classList.add('hidden'); st.textContent = 'Blocked – allow notifications for hoomie in your browser settings'; }
+    else if (Notification.permission === 'denied') { btn.classList.add('hidden'); st.textContent = 'Blocked – allow notifications for Hoomie in your browser settings'; }
   }
   $('#pushBtn').onclick = async () => {
     try {

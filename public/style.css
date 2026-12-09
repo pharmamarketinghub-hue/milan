@@ -1695,3 +1695,11 @@ body:not(.split) .stage:has(> #streamVideo:not(.hidden)) .fsbtn { bottom: 64px; 
 .dbbox { display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff; border-radius: 4px; }
 .dbbox.won { background: color-mix(in srgb, var(--c) 35%, transparent); animation: eqpop .3s ease; }
 .eqhead { width: 100%; gap: 10px; }
+
+/* empty player screen follows the chosen colour (the art is shown in grey, tinted with the accent) */
+html[data-skin] body[data-theme="classic"] #stageEmpty { isolation: isolate; background: radial-gradient(ellipse at 50% 35%, rgb(var(--acc-rgb) / .28), rgba(8,8,10,.94) 70%); }
+html[data-skin] body[data-theme="classic"] #stageEmpty::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(/art/hero.webp?v=1) center / cover no-repeat; filter: grayscale(1) brightness(.45); opacity: .7; }
+html[data-skin="coral"] body[data-theme="classic"] #stageEmpty { isolation: auto; background: radial-gradient(ellipse at center, rgba(8,8,10,.55), rgba(8,8,10,.92) 70%), url(/art/hero.webp?v=1) center / cover no-repeat; }
+html[data-skin="coral"] body[data-theme="classic"] #stageEmpty::before { content: none; }
+/* desktop: a bit more room for the home column */
+@media (min-width: 900px) { .home, #sHome { max-width: 620px; margin-left: auto; margin-right: auto; } }

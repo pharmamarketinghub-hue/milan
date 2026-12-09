@@ -7,10 +7,10 @@
   const ic = HM.ic;
 
   const CATALOG = [
-    { type: 'emojiquiz', title: 'Emoji Movie Quiz', sub: 'Guess the film · 1–12', art: 'emojiquiz', isNew: true },
-    { type: 'reaction', title: 'Reaction Duel', sub: 'Tap on green · 2–8', art: 'reaction', isNew: true },
-    { type: 'scramble', title: 'Word Scramble', sub: 'Unjumble it first · 1–12', art: 'scramble', isNew: true },
-    { type: 'dots', title: 'Dots & Boxes', sub: 'Close the boxes · 2–4', art: 'dots', isNew: true },
+    { type: 'emojiquiz', title: 'Emoji Movie Quiz', sub: 'Guess the film', art: 'emojiquiz', isNew: true },
+    { type: 'reaction', title: 'Reaction Duel', sub: 'Fastest tap wins', art: 'reaction', isNew: true },
+    { type: 'scramble', title: 'Word Scramble', sub: 'Unjumble the word', art: 'scramble', isNew: true },
+    { type: 'dots', title: 'Dots & Boxes', sub: '2–4 players', art: 'dots', isNew: true },
     { type: 'ludo', title: 'Ludo', sub: '2–4 players', art: 'ludo' },
     { type: 'chess', title: 'Chess', sub: '2 players', art: 'chess' },
     { type: 'draw', title: 'Draw & Guess', sub: 'Draw and guess', art: 'draw' },
