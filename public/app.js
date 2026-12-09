@@ -120,6 +120,7 @@
     socket.on('chat', (m) => addChat(m));
     socket.on('react', (r) => { floatReact(r.emoji, r.name); addReact(r); });
     socket.on('cinema:throw', throwFx);
+    socket.on('seats', (m) => { S.seats = m || {}; renderHall(); });
     socket.on('meta', applyMeta);
     socket.on('room:ended', () => roomEnded());
     socket.on('room:warn', () => { toast('⏳ 10 minutes left – tap the timer to extend'); $('#timeLeft')?.classList.add('warn'); });
@@ -1300,19 +1301,25 @@
   }
   function renderHall() {
     if (!cinemaOn) return;
-    const users = [...S.users.values(), ...(window.HMFUN?.ghosts?.() || []).map((g) => ({ id: 'ghost:' + g.k, name: g.name, ghost: true }))];
-    // fill from the middle of the front row outwards, like a real hall
-    const perRow = users.length <= 4 ? 4 : users.length <= 10 ? 5 : 6;
-    const rows = Math.max(2, Math.ceil(users.length / perRow));
-    const order = []; for (let i = 0; i < perRow; i++) order.push(Math.floor(perRow / 2) + (i % 2 ? -1 : 1) * Math.ceil(i / 2));
-    const grid = Array.from({ length: rows }, () => Array(perRow).fill(null));
-    users.forEach((u, i) => { const r = Math.floor(i / perRow), c = order[i % perRow]; if (grid[r]) grid[r][Math.min(perRow - 1, Math.max(0, c))] = u; });
-    $('#hallSeats').replaceChildren(...grid.map((row, ri) => h('div', { class: 'hrow', style: `--ri:${ri}` }, ...row.map((u) => {
-      if (!u) return h('div', { class: 'seat empty' }, h('i', { class: 'back' }));
-      if (u.ghost) return h('div', { class: 'seat ghost', 'data-id': u.id }, h('span', { class: 'sav' }, '👻'), h('i', { class: 'back' }), h('small', {}, (u.name || '').split(' ')[0].slice(0, 10)));
+    const seats = S.seats || {};
+    const people = [...S.users.values()];
+    const ghostList = (window.HMFUN?.ghosts?.() || []).map((g) => ({ id: 'ghost:' + g.k, name: g.name, ghost: true }));
+    // as many seats as people (at least 2, always an even number): 2, 4, 6…
+    const maxIdx = Math.max(-1, ...people.map((u) => (seats[u.id] ?? -1)));
+    let N = Math.max(2, people.length + ghostList.length, maxIdx + 1); if (N % 2) N++;
+    const slots = Array(N).fill(null);
+    for (const u of people) { const k = seats[u.id]; if (k != null && k < N && !slots[k]) slots[k] = u; }
+    for (const u of [...people.filter((u) => !slots.includes(u)), ...ghostList]) { const k = slots.indexOf(null); if (k >= 0) slots[k] = u; else slots.push(u); }
+    const perRow = slots.length <= 4 ? slots.length : slots.length <= 8 ? 4 : 6;
+    const rows = []; for (let k = 0; k < slots.length; k += perRow) rows.push(slots.slice(k, k + perRow).map((u, c) => [u, k + c]));
+    const canMove = (u) => u && !u.ghost && (u.id === S.me || S.me === S.hostId);
+    $('#hallSeats').style.setProperty('--per', perRow);
+    $('#hallSeats').replaceChildren(...rows.map((row, ri) => h('div', { class: 'hrow', style: `--ri:${ri}` }, ...row.map(([u, idx]) => {
+      if (!u) return h('div', { class: 'seat empty', 'data-idx': idx }, h('i', { class: 'back' }));
+      if (u.ghost) return h('div', { class: 'seat ghost', 'data-id': u.id, 'data-idx': idx }, h('span', { class: 'sav' }, '👻'), h('i', { class: 'back' }), h('small', {}, (u.name || '').split(' ')[0].slice(0, 10)));
       const av = avOf(u);
       const cv = seatVideo(u); // their camera sits in the seat, not on the movie
-      return h('div', { class: 'seat' + (u.id === S.me ? ' me' : '') + (cv ? ' cam' : ''), 'data-id': u.id, onclick: () => u.id !== S.me && window.HMFUN?.seatMenu?.(u.id) },
+      return h('div', { class: 'seat' + (u.id === S.me ? ' me' : '') + (cv ? ' cam' : '') + (canMove(u) ? ' movable' : ''), 'data-id': u.id, 'data-idx': idx, onclick: () => u.id !== S.me && !window.HMFUN?.justDragged?.() && window.HMFUN?.seatMenu?.(u.id) },
         h('span', { class: 'sav', style: `background:${cv ? '#000' : av.bg}` }, cv || av.ch),
         h('i', { class: 'back' }),
         h('small', {}, (u.id === S.me ? 'You' : (u.name || '').split(' ')[0].slice(0, 10)) + (u.rk ? ' ' + u.rk : '')));

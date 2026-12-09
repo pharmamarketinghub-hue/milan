@@ -325,6 +325,50 @@
   const camOff = () => stopFace();
   voice = 'none'; face = store.get('face', 'none'); // voices start normal each time (less surprising)
 
-  window.HMFUN = { onSocket, micOn, micOff, camOn, camOff, seatMenu, seatThrow, ghosts: () => ghosts, open: openFun, play };
+  /* ======================= HALL: drag your seat, seat size ======================= */
+  const SIZES = [34, 44, 58, 76, 96];
+  let seatSize = store.get('seatSize', 1);
+  const applySize = () => { const hall = document.getElementById('hall'); if (hall) hall.style.setProperty('--seat', SIZES[seatSize] + 'px'); };
+  applySize();
+  document.getElementById('seatSmaller')?.addEventListener('click', () => { seatSize = Math.max(0, seatSize - 1); store.set('seatSize', seatSize); applySize(); });
+  document.getElementById('seatBigger')?.addEventListener('click', () => { seatSize = Math.min(SIZES.length - 1, seatSize + 1); store.set('seatSize', seatSize); applySize(); });
+  let drag = null, dragEndAt = 0;
+  const justDragged = () => Date.now() - dragEndAt < 400;
+  const seatsBox = document.getElementById('hallSeats');
+  if (seatsBox) {
+    seatsBox.addEventListener('pointerdown', (e) => {
+      const seat = e.target.closest('.seat.movable'); if (!seat) return;
+      drag = { seat, id: seat.dataset.id, x: e.clientX, y: e.clientY, on: false, pid: e.pointerId };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.pid) return;
+      if (!drag.on) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) return;
+        drag.on = true; drag.seat.classList.add('dragging');
+        const g = drag.seat.querySelector('.sav').cloneNode(true); g.className = 'sav seatghostdrag';
+        g.querySelectorAll('video').forEach((v) => v.remove()); if (!g.textContent.trim()) g.textContent = '🎬';
+        g.style.cssText = `background:${drag.seat.querySelector('.sav').style.background}`; layer().append(g); drag.g = g;
+      }
+      e.preventDefault();
+      drag.g.style.transform = `translate(${e.clientX - 28}px, ${e.clientY - 28}px)`;
+      document.querySelectorAll('#hallSeats .seat.droptarget').forEach((x) => x.classList.remove('droptarget'));
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('#hallSeats .seat');
+      if (over && over !== drag.seat && !over.classList.contains('ghost')) over.classList.add('droptarget');
+    }, { passive: false });
+    const end = (e) => {
+      if (!drag || (e.pointerId != null && e.pointerId !== drag.pid)) return;
+      if (drag.on) {
+        dragEndAt = Date.now();
+        const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('#hallSeats .seat');
+        if (over && over !== drag.seat && over.dataset.idx != null && !over.classList.contains('ghost')) { socket?.emit('seat:move', { id: drag.id, to: Number(over.dataset.idx) }); navigator.vibrate?.(20); }
+        drag.g?.remove(); drag.seat.classList.remove('dragging');
+        document.querySelectorAll('#hallSeats .seat.droptarget').forEach((x) => x.classList.remove('droptarget'));
+      }
+      drag = null;
+    };
+    window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  }
+
+  window.HMFUN = { justDragged, onSocket, micOn, micOff, camOn, camOff, seatMenu, seatThrow, ghosts: () => ghosts, open: openFun, play };
   const btn = document.getElementById('btnFun'); if (btn) btn.onclick = openFun;
 })();
