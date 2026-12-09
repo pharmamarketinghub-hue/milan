@@ -7,6 +7,10 @@
   const ic = HM.ic;
 
   const CATALOG = [
+    { type: 'emojiquiz', title: 'Emoji Movie Quiz', sub: 'Guess the film · 1–12', art: 'emojiquiz', isNew: true },
+    { type: 'reaction', title: 'Reaction Duel', sub: 'Tap on green · 2–8', art: 'reaction', isNew: true },
+    { type: 'scramble', title: 'Word Scramble', sub: 'Unjumble it first · 1–12', art: 'scramble', isNew: true },
+    { type: 'dots', title: 'Dots & Boxes', sub: 'Close the boxes · 2–4', art: 'dots', isNew: true },
     { type: 'ludo', title: 'Ludo', sub: '2–4 players', art: 'ludo' },
     { type: 'chess', title: 'Chess', sub: '2 players', art: 'chess' },
     { type: 'draw', title: 'Draw & Guess', sub: 'Draw and guess', art: 'draw' },
@@ -57,6 +61,7 @@
       h('div', { class: 'ghub' }, ...CATALOG.map((c) =>
         h('button', { class: 'gcard', onclick: () => HM.socket().emit('game:new', { type: c.type }) },
           h('img', { 'data-art': c.art, alt: '' }),
+          c.isNew ? h('i', { class: 'gnew' }, 'NEW') : null,
           h('b', {}, c.title), h('small', {}, c.sub)))),
       h('a', { class: 'extlink', href: 'https://www.chess.com/play/online', target: '_blank', rel: 'noopener' },
         h('span', { html: ic('link') }), h('span', {}, h('b', {}, 'Play on Chess.com'), h('small', {}, 'With your own chess.com account – opens in a new tab')), h('span', { html: ic('chevron-right') })),
@@ -523,7 +528,100 @@
   }
 
   /* ---------------------------------------------------------------- render */
-  const VIEWS = { tictactoe, connect4, chess, ludo, draw: drawGame, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict };
+
+  /* ---------------------------------------------------------------- shared bits for the new games */
+  const scoreRow = (cur) => h('div', { class: 'dscores' }, ...G.players.slice().sort((a, b) => (G.scores[b.id] || 0) - (G.scores[a.id] || 0)).map((p) => h('span', { class: 'gp' + (p.id === cur ? ' drawer' : '') }, `${p.id === me() ? 'You' : p.name} · ${G.scores[p.id] || 0}`)));
+  const timerEl = () => h('span', { class: 'dtimer' }, h('span', { html: ic('timer') }), Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's');
+
+  /* ---------------------------------------------------------------- Emoji Movie Quiz */
+  function emojiquiz() {
+    const watching = !isPlayer();
+    return h('div', { class: 'gwrap' },
+      scoreRow(),
+      G.phase === 'play' ? h('div', { class: 'eqhead' }, h('small', {}, `Round ${G.round} of ${G.total}`), G.reveal ? h('small', {}, 'Answer') : timerEl()) : null,
+      G.phase === 'play' ? h('div', { class: 'eqclue' }, G.clue) : null,
+      G.phase === 'play' ? h('div', { class: 'eqopts' }, ...G.opts.map((o, i) => {
+        let cls = 'eqopt';
+        if (G.mine?.pick === i) cls += ' picked';
+        if (G.reveal && i === G.answer) cls += ' right';
+        else if (G.reveal && G.mine?.pick === i) cls += ' wrong';
+        return h('button', { class: cls, disabled: watching || G.reveal || G.mine != null, onclick: () => act({ pick: i }) }, o);
+      })) : null,
+      G.phase === 'play' ? h('p', { class: 'muted small center' },
+        G.reveal ? (G.mine?.ok ? `Correct! +${G.mine.pts} points 🎉` : G.mine ? 'Not this time 😅' : 'Time up!')
+          : watching ? 'You are watching' : G.mine ? `Locked in! ${G.answered}/${G.players.length} answered` : 'Faster answers get more points') : null,
+      overBanner());
+  }
+
+  /* ---------------------------------------------------------------- Word Scramble */
+  function scramble() {
+    const watching = !isPlayer();
+    const form = h('form', { class: 'dform', onsubmit: (e) => { e.preventDefault(); const i = e.target.querySelector('input'); const v = i.value.trim(); if (v) { act({ word: v }); i.value = ''; } } },
+      h('input', { placeholder: watching ? 'You are watching' : 'Type the word…', autocomplete: 'off', autocapitalize: 'characters', disabled: watching || G.reveal, maxlength: 20 }),
+      h('button', { class: 'send', html: ic('send'), disabled: watching || G.reveal }));
+    if (!watching && !G.reveal && G.phase === 'play') setTimeout(() => form.querySelector('input')?.focus({ preventScroll: true }), 50);
+    return h('div', { class: 'gwrap' },
+      scoreRow(),
+      G.phase === 'play' ? h('div', { class: 'eqhead' }, h('small', {}, `Round ${G.round} of ${G.total} · ${G.len} letters`), G.reveal ? h('small', {}, '') : timerEl()) : null,
+      G.phase === 'play' ? h('div', { class: 'scrtiles' + (G.reveal ? ' done' : '') }, ...(G.reveal ? G.word : G.mixed).split('').map((ch, i) => h('span', { style: `--d:${i * 40}ms` }, ch))) : null,
+      G.phase === 'play' && G.hint ? h('p', { class: 'muted small center' }, `Hint: starts with “${G.hint}”`) : null,
+      G.phase === 'play' && G.reveal ? h('p', { class: 'center eqres' }, G.solved ? `${name(G.solved.by)} got it! +${G.solved.pts}` : 'Nobody got it 😅') : null,
+      G.phase === 'play' ? form : null,
+      overBanner());
+  }
+
+  /* ---------------------------------------------------------------- Reaction Duel */
+  let rxT0 = 0, rxKey = '';
+  function reaction() {
+    const watching = !isPlayer();
+    const key = G.round + ':' + G.stage;
+    if (G.stage === 'green' && rxKey !== key) { rxKey = key; rxT0 = performance.now(); }
+    let pad;
+    if (G.phase !== 'play') pad = null;
+    else if (G.stage === 'reveal') {
+      const L = G.last || { taps: {} };
+      pad = h('div', { class: 'rxpad reveal' },
+        h('b', {}, L.win ? `${name(L.win)} ${name(L.win) === 'You' ? 'were' : 'was'} fastest! ⚡` : 'Nobody made it'),
+        h('div', { class: 'rxlist' }, ...G.players.map((p) => { const t = L.taps[p.id]; return h('span', {}, `${p.id === me() ? 'You' : p.name}: `, h('b', {}, !t ? '—' : t.foul ? `❌ ${t.why}` : t.ms + ' ms')); })));
+    } else {
+      const green = G.stage === 'green';
+      const done = !!G.mine;
+      pad = h('button', {
+        class: 'rxpad ' + (done ? (G.mine.foul ? 'foul' : 'done') : green ? 'go' : 'wait'), disabled: watching,
+        onpointerdown: (e) => { e.preventDefault(); if (watching || done) return; if (green) act({ type: 'tap', ms: Math.round(performance.now() - rxT0) }); else act({ type: 'tap', early: true }); },
+      }, done ? (G.mine.foul ? `❌ ${G.mine.why === 'too early' ? 'Too early!' : 'Foul'}` : `✅ ${G.mine.ms} ms`) : green ? 'TAP!' : 'Wait for green…');
+    }
+    return h('div', { class: 'gwrap' },
+      scoreRow(),
+      G.phase === 'play' ? h('p', { class: 'muted small center' }, `Round ${G.round} of ${G.total} · tap the moment it turns green – tapping early is a foul`) : null,
+      pad, overBanner());
+  }
+
+  /* ---------------------------------------------------------------- Dots & Boxes */
+  const DB_COL = ['#ff5466', '#4f8cff', '#2fd39a', '#ffd166'];
+  function dots() {
+    const n = G.n, cur = G.players[G.turn]?.id, mine = cur === me() && G.phase === 'play';
+    const grid = h('div', { class: 'dbgrid', style: `--n:${n}` });
+    for (let r = 0; r <= n * 2; r++) for (let c = 0; c <= n * 2; c++) {
+      const dot = r % 2 === 0 && c % 2 === 0, hor = r % 2 === 0 && c % 2 === 1, ver = r % 2 === 1 && c % 2 === 0;
+      if (dot) { grid.append(h('i', { class: 'dbdot' })); continue; }
+      if (hor || ver) {
+        const kind = hor ? 'h' : 'v', i = hor ? (r / 2) * n + (c - 1) / 2 : ((r - 1) / 2) * (n + 1) + c / 2;
+        const owner = (hor ? G.hl : G.vl)[i];
+        const last = G.lastLine && G.lastLine.kind === kind + 'l' && G.lastLine.i === i;
+        grid.append(h('button', { class: 'dbline ' + kind + (owner != null ? ' set' : '') + (last ? ' last' : ''), style: owner != null ? `--c:${DB_COL[owner]}` : '', disabled: !mine || owner != null, onclick: () => act({ kind, i }) }));
+        continue;
+      }
+      const b = ((r - 1) / 2) * n + (c - 1) / 2, o = G.boxes[b];
+      grid.append(h('span', { class: 'dbbox' + (o != null ? ' won' : ''), style: o != null ? `--c:${DB_COL[o]}` : '' }, o != null ? ((G.players[o]?.name || '?')[0] || '').toUpperCase() : ''));
+    }
+    return h('div', { class: 'gwrap' },
+      h('div', { class: 'dscores' }, ...G.players.map((p, i) => h('span', { class: 'gp' + (i === G.turn && G.phase === 'play' ? ' drawer' : ''), style: `box-shadow: inset 3px 0 0 ${DB_COL[i]}` }, `${p.id === me() ? 'You' : p.name} · ${G.scores[p.id] || 0}`))),
+      G.phase === 'play' ? h('div', { class: 'gturn' + (mine ? ' mine' : '') }, mine ? 'Your turn – draw a line. Close a box to go again!' : `${name(cur)}’s turn`) : null,
+      grid, overBanner());
+  }
+
+  const VIEWS = { tictactoe, connect4, chess, ludo, draw: drawGame, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict, emojiquiz, scramble, reaction, dots };
   let timerT = null;
   function render() {
     renderPill();
@@ -537,6 +635,9 @@
     if (G.type === 'draw' && drawing) return; // don't interrupt a stroke
     body.replaceChildren(VIEWS[G.type](), top);
     if ((G.type === 'antakshari' || G.type === 'tambola') && G.phase === 'play') timerT = setInterval(() => {
+      const el = $('.dtimer', body); if (el && G) el.lastChild.textContent = Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's';
+    }, 500);
+    if ((G.type === 'emojiquiz' || G.type === 'scramble') && G.phase === 'play' && !G.reveal) timerT = setInterval(() => {
       const el = $('.dtimer', body); if (el && G) el.lastChild.textContent = Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's';
     }, 500);
     if (G.type === 'wordchain' && G.phase === 'play') timerT = setInterval(() => {
