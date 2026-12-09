@@ -129,7 +129,7 @@
 
   <div class="dqcard" id="dqCard"></div>
 
-  <div class="sect"><h3><span class="livedot"></span> Live now</h3><button class="linkbtn" id="liveRefresh" type="button">Refresh</button></div>
+  <div class="sect"><h3><span class="livedot"></span> Live now</h3><span class="sectbtns"><button class="linkbtn" id="liveRandom" type="button">🎲 Surprise me</button><button class="linkbtn" id="liveRefresh" type="button">Refresh</button></span></div>
   <div class="chips livecats" id="liveCats"></div>
   <div class="liverow" id="liveRow"><div class="empty-card">Loading live rooms…</div></div>
 
@@ -333,6 +333,7 @@
     <div class="skins" id="skins"></div>
 
     <a class="prrow storyrow hidden" id="setAdmin" href="/hoomie-admin"><span>🛠️</span><span class="st"><b>Admin panel</b><small>Users, tokens, ads and web apps</small></span><span>›</span></a>
+    <button class="rankcard" id="rankCard" type="button"><span class="rc-e">🐣</span><span class="rc-t"><b>Your rank</b><small>Watch together to earn XP</small><i class="rc-bar"><i></i></i></span><span class="rc-s">🔥 0</span></button>
     <button class="prrow storyrow" id="setPremium" type="button"><span>📖</span><span class="st"><b>Our Story &amp; watch history</b><small id="setPremSub">Every daily answer and everything you watched together</small></span><span>›</span></button>
 
     <label class="lbl">Account</label>
@@ -712,7 +713,7 @@
         const art = r.thumb ? `url(${r.thumb})` : `url(/art/${r.kind === 'game' ? 'games' : r.kind === 'screen' ? 'screen' : 'watch'}.webp?v=2)`;
         a.innerHTML = '<div class="lthumb"><span class="lpill">LIVE</span><span class="lviewers"></span></div><b></b><small></small><span class="lhost"></span>';
         a.querySelector('.lthumb').style.backgroundImage = art;
-        a.querySelector('.lviewers').textContent = `👥 ${r.users}/${r.max}`;
+        a.querySelector('.lviewers').textContent = r.users ? `👥 ${r.users}/${r.max}` : `👻 ${r.ghosts || 0} ghosts`;
         a.querySelector('b').textContent = r.name;
         a.querySelector('small').textContent = r.what;
         a.querySelector('.lhost').textContent = (r.desc ? r.desc + ' · ' : '') + (r.host ? 'Host: ' + r.host : '');
@@ -721,6 +722,66 @@
       }));
     } catch { row.innerHTML = '<div class="empty-card">Could not load Live rooms. Check your internet and tap Refresh.</div>'; }
   }
+  /* ---------- Random Watch Party: peek into a random Live room ---------- */
+  let rndList = [], rndT = null;
+  async function surprise() {
+    try { rndList = ((await fetch('/api/live', { cache: 'no-store' }).then((r) => r.json())).rooms || []).filter((r) => r.users < r.max); } catch { rndList = []; }
+    if (!rndList.length) return toast('Nobody is live right now – start a room and Go Live!');
+    showRandom();
+  }
+  function showRandom() {
+    clearInterval(rndT);
+    const r = rndList.splice(Math.floor(Math.random() * rndList.length), 1)[0];
+    let m = $('#rndSheet');
+    if (!m) { m = document.createElement('div'); m.id = 'rndSheet'; m.className = 'sheet-wrap'; document.body.append(m); m.addEventListener('click', (e) => { if (e.target === m) { clearInterval(rndT); m.remove(); } }); }
+    if (!r) { m.remove(); return toast('That was every Live room – try again in a bit'); }
+    const art = r.thumb ? `url(${r.thumb})` : `url(/art/${r.kind === 'game' ? 'games' : r.kind === 'screen' ? 'screen' : 'watch'}.webp?v=2)`;
+    m.innerHTML = `<div class="sheet rndsheet"><div class="rnd-thumb"><span class="lpill">LIVE</span><span class="rnd-n"></span></div><b class="rnd-name"></b><small class="rnd-what"></small><div class="rnd-meta"></div><div class="rnd-time"><i></i></div><div class="row2"><button class="ghost-btn" id="rndNext">🎲 Next</button><button class="primary" id="rndJoin">Join</button></div></div>`;
+    $('.rnd-thumb', m).style.backgroundImage = art;
+    $('.rnd-name', m).textContent = r.name; $('.rnd-what', m).textContent = r.what;
+    $('.rnd-n', m).textContent = r.users ? `👥 ${r.users}/${r.max}` : `👻 ${r.ghosts || 0} ghosts`;
+    $('.rnd-meta', m).textContent = (r.desc ? r.desc + ' · ' : '') + (r.host ? 'Host: ' + r.host : '');
+    $('#rndNext', m).onclick = () => showRandom();
+    $('#rndJoin', m).onclick = () => { clearInterval(rndT); m.remove(); joinLive(r); };
+    // 10 second preview, then the next room
+    const t0 = Date.now(), bar = $('.rnd-time i', m);
+    rndT = setInterval(() => { const p = (Date.now() - t0) / 10000; bar.style.width = Math.min(100, p * 100) + '%'; if (p >= 1) { if (rndList.length) showRandom(); else clearInterval(rndT); } }, 100);
+  }
+  $('#liveRandom').onclick = surprise;
+
+  /* ---------- rank, streak, badges, leaderboard ---------- */
+  async function loadRank() {
+    try {
+      await window.HW?.ensure?.();
+      const r = await fetch('/api/me/stats', { headers: window.HW?.headers?.() || {} }); if (!r.ok) return;
+      const st = await r.json(), k = st.rank;
+      $('#rankCard .rc-e').textContent = k.emoji;
+      $('#rankCard .rc-t b').textContent = `${k.name} · Level ${k.level}`;
+      $('#rankCard .rc-t small').textContent = k.to ? `${st.xp} XP · ${k.to - st.xp} XP to ${k.next}` : `${st.xp} XP · top rank!`;
+      $('#rankCard .rc-bar i').style.width = (k.to ? Math.min(100, ((st.xp - k.from) / (k.to - k.from)) * 100) : 100) + '%';
+      $('#rankCard .rc-s').textContent = `🔥 ${st.streak}`;
+      $('#rankCard').onclick = () => openRanks(st);
+    } catch {}
+  }
+  async function openRanks(st) {
+    let m = document.createElement('div'); m.className = 'sheet-wrap'; document.body.append(m);
+    m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+    const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const k = st.rank;
+    m.innerHTML = `<div class="sheet ranksheet"><div class="fun-head"><h3>🏆 Your rank</h3><button class="icon-btn" data-x aria-label="Close">✕</button></div>
+      <div class="rs-me"><span>${k.emoji}</span><div><b>${esc(k.name)}</b><small>Level ${k.level} · ${st.xp} XP</small></div></div>
+      <div class="rs-stats"><span><b>🔥 ${st.streak}</b><small>day streak</small></span><span><b>${Math.floor(st.minutes / 60)}h ${st.minutes % 60}m</b><small>watched</small></span><span><b>${st.wins}</b><small>game wins</small></span><span><b>${st.best}</b><small>best streak</small></span></div>
+      <h4>🏅 Badges</h4><div class="fun-badges">${st.badges.map((b) => `<span class="${b.got ? 'got' : ''}" title="${esc(b.d)}">${b.e}<small>${esc(b.n)}</small></span>`).join('')}</div>
+      <p class="muted small">Earn XP by watching together (2 XP a minute), winning games (+20), solving puzzles (+15), hosting rooms friends join (+10) and keeping your daily streak (+10).</p>
+      <h4>🌍 Leaderboard</h4><div class="lb" id="lbList"><p class="muted small">Loading…</p></div></div>`;
+    try {
+      const j = await fetch('/api/leaderboard', { cache: 'no-store' }).then((r) => r.json());
+      $('#lbList', m).innerHTML = (j.list || []).map((x) => `<div class="lbrow"><span class="lbpos">${x.pos <= 3 ? ['🥇', '🥈', '🥉'][x.pos - 1] : x.pos}</span><span class="lbe">${x.rank.emoji}</span><b>${esc(x.name)}</b><small>${x.xp} XP</small></div>`).join('') || '<p class="muted small">No one on the board yet – watch a movie together to be first!</p>';
+    } catch { $('#lbList', m).innerHTML = '<p class="muted small">Could not load the leaderboard.</p>'; }
+  }
+  loadRank();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadRank(); });
+
   async function joinLive(r) {
     if (r.users >= r.max) return toast('This room is full');
     if (!L('liveRulesOk18', false)) {

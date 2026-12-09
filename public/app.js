@@ -89,6 +89,7 @@
   let socket;
   function connect() {
     socket = io({ transports: ['websocket', 'polling'] });
+    try { window.HMFUN?.onSocket?.(socket); } catch (e) { console.warn(e); }
     socket.on('connect', () => {
       setNet(true);
       let creds = null; try { creds = JSON.parse(localStorage.getItem('hoomie.acct') || 'null'); } catch {}
@@ -667,12 +668,15 @@
       const t = local.mic; local.mic = null;
       for (const p of peers.values()) removeTrackFrom(p, t);
       local.cam.removeTrack(t); t.stop();
+      if (local.micRaw && local.micRaw !== t) local.micRaw.stop();
+      local.micRaw = null; try { window.HMFUN?.micOff?.(); } catch {}
     } else {
       try {
         const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-        local.mic = s.getAudioTracks()[0];
+        local.mic = local.micRaw = s.getAudioTracks()[0];
         local.cam.addTrack(local.mic);
         publishCamTrack(local.mic);
+        try { window.HMFUN?.micOn?.(); } catch {}
       } catch (e) { return toast('Microphone permission was denied. Click the 🔒 in the address bar to allow it.', 'err'); }
     }
     updateMe(); renderTiles(); renderActions();
@@ -683,12 +687,15 @@
       const t = local.camTrack; local.camTrack = null;
       for (const p of peers.values()) removeTrackFrom(p, t);
       local.cam.removeTrack(t); t.stop();
+      if (local.camRaw && local.camRaw !== t) local.camRaw.stop();
+      local.camRaw = null; try { window.HMFUN?.camOff?.(); } catch {}
     } else {
       try {
         const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } } });
-        local.camTrack = s.getVideoTracks()[0];
+        local.camTrack = local.camRaw = s.getVideoTracks()[0];
         local.cam.addTrack(local.camTrack);
         publishCamTrack(local.camTrack);
+        try { window.HMFUN?.camOn?.(); } catch {}
       } catch (e) { return toast('Camera permission was denied.', 'err'); }
     }
     updateMe(); renderTiles(); renderActions();
@@ -1278,7 +1285,7 @@
   }
   function renderHall() {
     if (!cinemaOn) return;
-    const users = [...S.users.values()];
+    const users = [...S.users.values(), ...(window.HMFUN?.ghosts?.() || []).map((g) => ({ id: 'ghost:' + g.k, name: g.name, ghost: true }))];
     // fill from the middle of the front row outwards, like a real hall
     const perRow = users.length <= 4 ? 4 : users.length <= 10 ? 5 : 6;
     const rows = Math.max(2, Math.ceil(users.length / perRow));
@@ -1287,15 +1294,18 @@
     users.forEach((u, i) => { const r = Math.floor(i / perRow), c = order[i % perRow]; if (grid[r]) grid[r][Math.min(perRow - 1, Math.max(0, c))] = u; });
     $('#hallSeats').replaceChildren(...grid.map((row, ri) => h('div', { class: 'hrow', style: `--ri:${ri}` }, ...row.map((u) => {
       if (!u) return h('div', { class: 'seat empty' }, h('i', { class: 'back' }));
+      if (u.ghost) return h('div', { class: 'seat ghost', 'data-id': u.id }, h('span', { class: 'sav' }, '👻'), h('i', { class: 'back' }), h('small', {}, (u.name || '').split(' ')[0].slice(0, 10)));
       const av = avOf(u);
-      return h('div', { class: 'seat' + (u.id === S.me ? ' me' : ''), 'data-id': u.id },
+      return h('div', { class: 'seat' + (u.id === S.me ? ' me' : ''), 'data-id': u.id, onclick: () => u.id !== S.me && window.HMFUN?.seatMenu?.(u.id) },
         h('span', { class: 'sav', style: `background:${av.bg}` }, av.ch),
         h('i', { class: 'back' }),
-        h('small', {}, u.id === S.me ? 'You' : (u.name || '').split(' ')[0].slice(0, 10)));
+        h('small', {}, (u.id === S.me ? 'You' : (u.name || '').split(' ')[0].slice(0, 10)) + (u.rk ? ' ' + u.rk : '')));
     }))));
   }
-  function throwFx({ item, from, name, x }) {
+  function throwFx(d) {
+    const { item, from, name, x } = d;
     const emoji = THROW_EMOJI[item]; if (!emoji) return;
+    if (d.to && window.HMFUN?.seatThrow) return window.HMFUN.seatThrow(d, emoji);
     const st = $('#stage');
     const fsh = st.classList.contains('fshall');
     if (!cinemaOn && !fsh) return floatReact(emoji, name);
@@ -2239,6 +2249,21 @@
   window.HM = {
     h, ic, toast, avatarBg,
     socket: () => socket,
+    users: () => S.users,
+    local, peers, S,
+    cinemaOn: () => cinemaOn,
+    renderHall: () => { try { renderHall(); renderFsHall(); } catch {} },
+    swapTrack(oldT, newT) { // send a different mic/camera track to everyone without hanging up
+      if (!oldT || !newT || oldT === newT) return;
+      for (const p of peers.values()) {
+        const e = p.senders.get(oldT.id);
+        if (e) { e.sender.replaceTrack(newT).catch(() => {}); p.senders.delete(oldT.id); p.senders.set(newT.id, e); }
+      }
+      try { local.cam.removeTrack(oldT); local.cam.addTrack(newT); } catch {}
+      if (local.mic === oldT) local.mic = newT;
+      if (local.camTrack === oldT) local.camTrack = newT;
+      renderTiles();
+    },
     me: () => S.me,
     isHost: () => S.me === S.hostId,
     nameOf: (id) => S.users.get(id)?.name || 'Someone',

@@ -7,6 +7,7 @@
   const ic = HM.ic;
 
   const CATALOG = [
+    { type: 'jigsaw', title: 'Jigsaw Puzzle', sub: 'Solve it together', art: 'jigsaw', isNew: true },
     { type: 'emojiquiz', title: 'Emoji Movie Quiz', sub: 'Guess the film', art: 'emojiquiz', isNew: true },
     { type: 'reaction', title: 'Reaction Duel', sub: 'Fastest tap wins', art: 'reaction', isNew: true },
     { type: 'scramble', title: 'Word Scramble', sub: 'Unjumble the word', art: 'scramble', isNew: true },
@@ -621,11 +622,101 @@
       grid, overBanner());
   }
 
-  const VIEWS = { tictactoe, connect4, chess, ludo, draw: drawGame, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict, emojiquiz, scramble, reaction, dots };
+
+  /* ---------------------------------------------------------------- Jigsaw Puzzle (co-op) */
+  const JIG_COL = ['#ff5466', '#4f8cff', '#2fd39a', '#ffd166', '#a07bff', '#ff9f43', '#22d3ee', '#f472b6'];
+  let jigPeek = false;
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  function jigUpload(file) {
+    if (!file || !/^image\//.test(file.type)) return HM.toast?.('Pick a photo');
+    const url = URL.createObjectURL(file); const im = new Image();
+    im.onload = () => {
+      const S = 900, c = document.createElement('canvas'); c.width = c.height = S;
+      const k = Math.min(im.width, im.height), sx = (im.width - k) / 2, sy = (im.height - k) / 2; // centre square crop
+      c.getContext('2d').drawImage(im, sx, sy, k, k, 0, 0, S, S);
+      let q = 0.82, d = c.toDataURL('image/jpeg', q);
+      while (d.length > 560000 && q > 0.4) { q -= 0.12; d = c.toDataURL('image/jpeg', q); }
+      URL.revokeObjectURL(url);
+      act({ type: 'image', data: d });
+    };
+    im.onerror = () => HM.toast?.('Could not read that photo');
+    im.src = url;
+  }
+  function jigsaw() {
+    const n = G.n, N = n * n, order = G.order || [];
+    const solved = G.phase === 'over';
+    const colOf = (id) => JIG_COL[Math.max(0, G.players.findIndex((p) => p.id === id)) % JIG_COL.length];
+    const right = order.filter((p, i) => p === i).length;
+    const pos = (p) => { const c = p % n, r = Math.floor(p / n); return `${n > 1 ? (c * 100) / (n - 1) : 0}% ${n > 1 ? (r * 100) / (n - 1) : 0}%`; };
+    const selBy = {}; for (const [uid, i] of Object.entries(G.sel || {})) selBy[i] = uid;
+    const fresh = G.last && Date.now() - G.last.at < 900 ? [G.last.a, G.last.b] : [];
+    let img = G.img;
+    if (jigBad.has(G.img)) img = jigLocal(G.img);
+    else if (/^https:/.test(G.img) && !jigOk.has(G.img)) { const t = new Image(); t.onload = () => jigOk.add(G.img); t.onerror = () => { jigBad.add(G.img); render(); }; t.src = G.img; }
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: (e) => { jigUpload(e.target.files[0]); e.target.value = ''; } });
+    const board = h('div', { class: 'jgboard' + (solved ? ' solved' : '') + (jigPeek ? ' peek' : ''), style: `--n:${n};--img:url("${img}")` },
+      ...order.map((p, i) => {
+        const who = selBy[i];
+        return h('button', {
+          class: 'jgp' + (p === i ? ' ok' : '') + (who ? ' sel' : '') + (who === me() ? ' mine' : '') + (fresh.includes(i) ? ' swap' : ''),
+          style: `background-position:${pos(p)};${who ? `--sc:${colOf(who)}` : ''}`,
+          disabled: solved || p === i,
+          onclick: () => act({ type: 'pick', i }),
+        }, who && who !== me() ? h('i', { class: 'jgwho' }, (name(who) || '?')[0].toUpperCase()) : null);
+      }));
+    const secs = Math.max(0, Math.round(((G.solvedAt || Date.now()) - G.startedAt) / 1000));
+    return h('div', { class: 'gwrap jgwrap' },
+      h('div', { class: 'jglevels' }, ...G.levels.map((l, i) => h('button', { class: 'chip' + (i === G.level ? ' on' : ''), onclick: () => i !== G.level && act({ type: 'level', level: i }) }, `${l} ${PUZ_SIDES[i]}×${PUZ_SIDES[i]}`))),
+      h('div', { class: 'jgstats' },
+        h('span', {}, h('span', { html: ic('timer') }), h('b', { class: 'jgtime' }, mmss(secs))),
+        h('span', {}, '🔀 ', h('b', {}, G.moves), ' moves'),
+        h('span', {}, '✅ ', h('b', {}, `${right}/${N}`)),
+        G.best?.[G.level] ? h('span', { class: 'muted' }, `Best ${mmss(G.best[G.level])}`) : null),
+      h('div', { class: 'jgprog' }, h('i', { style: `width:${(right / N) * 100}%` })),
+      board,
+      solved ? h('div', { class: 'gover jgdone' },
+        h('b', {}, `Solved together! 🧩 ${mmss(secs)} · ${G.moves} moves`),
+        h('small', {}, G.players.filter((p) => G.helpers?.[p.id]).map((p) => `${p.id === me() ? 'You' : p.name}: ${G.helpers[p.id]}`).join(' · ')),
+        h('div', { class: 'row2' },
+          G.level < G.levels.length - 1 ? h('button', { class: 'primary', onclick: () => act({ type: 'next' }) }, `Next level → ${G.levels[G.level + 1]}`) : null,
+          h('button', { class: 'ghost-btn', onclick: () => act({ type: 'rematch' }) }, G.custom ? 'Same photo again' : 'New photo'),
+          h('button', { class: 'ghost-btn', onclick: () => HM.socket().emit('game:close') }, 'Other games')))
+        : h('p', { class: 'muted small center' }, 'Tap a piece, then tap where it should go – they swap. Right pieces lock in place. Everyone can help!'),
+      h('div', { class: 'jgtools' },
+        h('button', { class: 'ghost-btn', onpointerdown: () => { jigPeek = true; board.classList.add('peek'); }, onpointerup: () => { jigPeek = false; board.classList.remove('peek'); }, onpointerleave: () => { jigPeek = false; board.classList.remove('peek'); } }, '👁 Hold to peek'),
+        h('button', { class: 'ghost-btn', onclick: () => act({ type: 'random' }) }, '🎲 Random photo'),
+        h('button', { class: 'ghost-btn', onclick: () => file.click() }, '📷 My photo'), file));
+  }
+  const PUZ_SIDES = [3, 4, 5, 6];
+  const jigOk = new Set(), jigBad = new Set();
+  // same fallback picture for everyone: picked from the photo link
+  const jigLocal = (u) => { let x = 0; for (const c of String(u)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return `/art/hero3-${(x % 4) + 1}.webp`; };
+
+  const VIEWS = { tictactoe, connect4, chess, ludo, draw: drawGame, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict, emojiquiz, scramble, reaction, dots, jigsaw };
   let timerT = null;
+  // celebrate when a game ends: confetti for everyone, a buzz for the winner
+  let lastPhaseKey = '';
+  function celebrate() {
+    const key = G ? G.type + ':' + G.phase + ':' + (G.solvedAt || G.winner || '') : '';
+    const ended = G && G.phase === 'over' && lastPhaseKey && lastPhaseKey !== key && !lastPhaseKey.endsWith(':over:' + (G.solvedAt || G.winner || ''));
+    lastPhaseKey = key;
+    if (!ended || !open) return;
+    const won = G.winner === me() || G.type === 'jigsaw' || (G.winner === 'draw');
+    if (G.winner === me() || G.type === 'jigsaw') navigator.vibrate?.([40, 60, 40]);
+    const layer = document.createElement('div'); layer.className = 'gconfetti';
+    const cols = ['#ff5466', '#ffd166', '#4f8cff', '#2fd39a', '#a07bff', '#fff'];
+    for (let i = 0; i < (won ? 70 : 30); i++) {
+      const p = document.createElement('i');
+      p.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % cols.length]};--x:${(Math.random() - 0.5) * 160}px;--r:${Math.random() * 900}deg;animation-delay:${Math.random() * 0.4}s;animation-duration:${1.6 + Math.random() * 1.2}s`;
+      layer.append(p);
+    }
+    (document.getElementById('gamePanel') || document.body).append(layer);
+    setTimeout(() => layer.remove(), 3400);
+  }
   function render() {
     renderPill();
     clearInterval(timerT);
+    try { celebrate(); } catch {}
     if (!open) return;
     if (!G) return hub();
     $('#gameTitle').textContent = G.title;
@@ -637,7 +728,8 @@
     if ((G.type === 'antakshari' || G.type === 'tambola') && G.phase === 'play') timerT = setInterval(() => {
       const el = $('.dtimer', body); if (el && G) el.lastChild.textContent = Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's';
     }, 500);
-    if ((G.type === 'emojiquiz' || G.type === 'scramble') && G.phase === 'play' && !G.reveal) timerT = setInterval(() => {
+    if (G.type === 'jigsaw' && G.phase === 'play') timerT = setInterval(() => { const el = $('.jgtime', body); if (el && G) { const t = Math.max(0, Math.round((Date.now() - G.startedAt) / 1000)); el.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; } }, 1000);
+    else if ((G.type === 'emojiquiz' || G.type === 'scramble') && G.phase === 'play' && !G.reveal) timerT = setInterval(() => {
       const el = $('.dtimer', body); if (el && G) el.lastChild.textContent = Math.max(0, Math.ceil((G.endsAt - Date.now()) / 1000)) + 's';
     }, 500);
     if (G.type === 'wordchain' && G.phase === 'play') timerT = setInterval(() => {
