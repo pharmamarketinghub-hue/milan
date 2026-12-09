@@ -1283,7 +1283,7 @@
     $('#btnCinemaTop')?.classList.toggle('on', cinemaOn);
     $('#hall').classList.toggle('hidden', !cinemaOn);
     try { localStorage.setItem('hoomie.cinema', cinemaOn ? '1' : ''); } catch {}
-    if (cinemaOn) { renderHall(); toast('🎬 Cinema hall – tap 🍿 🍅 ❤️ to throw at the screen'); }
+    if (cinemaOn) { renderHall(); toast('🎬 Cinema hall – tap your seat to throw popcorn at the screen, or a friend’s seat to throw at them'); }
   }
   // one muted <video> per person for the cinema seats (sound keeps playing from the normal call tile)
   const seatVids = new Map();
@@ -1319,7 +1319,7 @@
       if (u.ghost) return h('div', { class: 'seat ghost', 'data-id': u.id, 'data-idx': idx }, h('span', { class: 'sav' }, '👻'), h('i', { class: 'back' }), h('small', {}, (u.name || '').split(' ')[0].slice(0, 10)));
       const av = avOf(u);
       const cv = seatVideo(u); // their camera sits in the seat, not on the movie
-      return h('div', { class: 'seat' + (u.id === S.me ? ' me' : '') + (cv ? ' cam' : '') + (canMove(u) ? ' movable' : ''), 'data-id': u.id, 'data-idx': idx, onclick: () => u.id !== S.me && !window.HMFUN?.justDragged?.() && window.HMFUN?.seatMenu?.(u.id) },
+      return h('div', { class: 'seat' + (u.id === S.me ? ' me' : '') + (cv ? ' cam' : '') + (canMove(u) ? ' movable' : ''), 'data-id': u.id, 'data-idx': idx, onclick: () => !window.HMFUN?.justDragged?.() && window.HMFUN?.seatMenu?.(u.id) },
         h('span', { class: 'sav', style: `background:${cv ? '#000' : av.bg}` }, cv || av.ch),
         h('i', { class: 'back' }),
         h('small', {}, (u.id === S.me ? 'You' : (u.name || '').split(' ')[0].slice(0, 10)) + (u.rk ? ' ' + u.rk : '')));

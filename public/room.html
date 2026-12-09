@@ -134,27 +134,20 @@
     </div>
 
     <div class="hall hidden" id="hall">
-      <div class="hall-tools"><span class="muted">Hold &amp; drag your seat to move</span><span class="hs-size"><button type="button" id="seatSmaller" aria-label="Smaller seats">−</button><small>Size</small><button type="button" id="seatBigger" aria-label="Bigger seats">+</button></span></div>
+      <div class="hall-tools"><span class="muted">Tap your seat to throw at the screen · tap a friend to throw at them · hold &amp; drag to move</span><span class="hs-size"><button type="button" id="seatSmaller" aria-label="Smaller seats">−</button><small>Size</small><button type="button" id="seatBigger" aria-label="Bigger seats">+</button></span></div>
       <div class="hall-seats" id="hallSeats"></div>
-      <div class="hall-throw" id="hallThrow">
-        <button type="button" data-t="popcorn" title="Throw popcorn">🍿</button>
-        <button type="button" data-t="tomato" title="Throw a tomato">🍅</button>
-        <button type="button" data-t="heart" title="Send hearts">❤️</button>
-        <button type="button" data-t="rose" title="Throw a rose">🌹</button>
-        <button type="button" data-t="confetti" title="Confetti">🎉</button>
-      </div>
     </div>
     <div class="nowplaying" id="nowPlaying"></div>
 
     <div class="reactbar" id="reactBar">
       <div class="emojis" id="reactPicker"></div>
-      <div class="rb-icons">
-        <button class="tool" id="btnDoodle" title="Draw on the video"><svg class="ic"><use href="/icons.svg#i-pencil"/></svg></button>
-        <button class="tool" id="btnNudge" title="Miss you 💓"><svg class="ic"><use href="/icons.svg#i-heart"/></svg></button>
-        <button class="tool" id="btnMemory" title="Memory photo"><svg class="ic"><use href="/icons.svg#i-camera"/></svg></button>
-        <button class="tool" id="btnTouch" title="Touch heart – hold it together">❤</button>
-        <button class="tool" id="btnNight" title="Say good night">🌙</button>
-        <button class="tool" id="btnSleep" title="Sleep together"><svg class="ic"><use href="/icons.svg#i-moon"/></svg></button>
+      <div class="rb-icons labeled">
+        <button class="tool" id="btnDoodle" title="Draw on the video"><span class="ti"><svg class="ic"><use href="/icons.svg#i-pencil"/></svg></span><small>Draw</small></button>
+        <button class="tool" id="btnNudge" title="Miss you 💓"><span class="ti"><svg class="ic"><use href="/icons.svg#i-heart"/></svg></span><small>Miss you</small></button>
+        <button class="tool" id="btnMemory" title="Memory photo"><span class="ti"><svg class="ic"><use href="/icons.svg#i-camera"/></svg></span><small>Photo</small></button>
+        <button class="tool" id="btnTouch" title="Touch heart – hold it together"><span class="ti">❤</span><small>Touch</small></button>
+        <button class="tool" id="btnNight" title="Say good night"><span class="ti">🌙</span><small>Good night</small></button>
+        <button class="tool" id="btnSleep" title="Sleep together"><span class="ti"><svg class="ic"><use href="/icons.svg#i-moon"/></svg></span><small>Sleep</small></button>
       </div>
     </div>
   </section>
@@ -324,6 +317,9 @@
       <button class="type" id="optScreen"><i class="ic img i-screen lg"></i><b id="optScreenTitle">Screen</b><small id="optScreenSub">Any site / tab</small></button>
       <button class="type" id="optBrowser"><svg class="ic lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg><b>Browser</b><small>Browse together</small></button>
     </div>
+    <details class="moreways" id="moreWays">
+      <summary><span><b>More ways to watch</b><small>Same file on both phones · Netflix &amp; other OTT apps</small></span><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg></summary>
+      <label class="opt-line"><i class="ic img i-movie lg"></i><span><b>Both have the same file?</b><small>File sync – each plays their own copy, best quality, no data used</small></span><input type="file" id="pickSyncFile" accept="video/*,audio/*,.mkv" hidden><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg></label>
     <details class="ottform" id="ottForm">
       <summary><svg class="ic"><use href="/icons.svg#i-tv"/></svg><span><b>OTT Sync</b><small>Netflix, Prime Video, Hotstar… each on their own account</small></span><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg></summary>
       <div class="ottfields">
@@ -335,6 +331,7 @@
         <button class="primary big" id="ottStart" type="button">Start OTT Sync</button>
       </div>
     </details>
+    </details>
     <label class="lbl">Paste a video or share link</label>
     <div class="pastebox">
       <input id="urlInput" placeholder="YouTube link or song name" autocomplete="off" enterkeyhint="go">
@@ -345,7 +342,6 @@
       <button id="addQueue" class="ghost-btn big"><svg class="ic"><use href="/icons.svg#i-list-plus"/></svg> Queue</button>
     </div>
     <div id="searchResults" class="search hidden"></div>
-    <label class="opt-line"><i class="ic img i-movie lg"></i><span><b>Both have the same file?</b><small>File sync – each plays their own copy, best quality, no data used</small></span><input type="file" id="pickSyncFile" accept="video/*,audio/*,.mkv" hidden><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg></label>
   </div>
 </div>
 

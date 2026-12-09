@@ -191,10 +191,11 @@
     const H = HMx(); const u = H.users?.().get(id); if (!u) return;
     closeMenu();
     const m = document.createElement('div'); m.id = 'funMenu'; m.className = 'funmenu';
-    m.innerHTML = `<b>${esc(u.name)}</b><div class="fmrow">${[['tomato', '🍅'], ['popcorn', '🍿'], ['rose', '🌹'], ['heart', '❤️'], ['confetti', '🎉']].map(([k, e]) => `<button data-t="${k}" title="Throw ${k}">${e}</button>`).join('')}<button data-shh="1" class="shh" title="Shhh!">🤫</button></div>`;
+    const self = id === H.me?.();
+    m.innerHTML = `<b>${self ? 'Throw at the screen' : esc(u.name)}</b><div class="fmrow">${[['popcorn', '🍿'], ['tomato', '🍅'], ['heart', '❤️'], ['rose', '🌹'], ['confetti', '🎉']].map(([k, e]) => `<button data-t="${k}" title="Throw ${k}">${e}</button>`).join('')}${self ? '' : '<button data-shh="1" class="shh" title="Shhh!">🤫</button>'}</div>`;
     m.onclick = (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.t) { socket?.emit('cinema:throw', { item: b.dataset.t, to: id }); }
+      if (b.dataset.t) { socket?.emit('cinema:throw', self ? b.dataset.t : { item: b.dataset.t, to: id }); if (self) { m.classList.add('stay'); return; } }
       if (b.dataset.shh) socket?.emit('fun:shh', { to: id });
       closeMenu();
     };
