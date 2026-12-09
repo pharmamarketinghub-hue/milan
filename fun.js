@@ -86,11 +86,20 @@ module.exports = function setupFun({ app, io, wallet, rooms, needAcct, adminApi,
     } catch { res.json({ list: [] }); }
   });
 
+  /* ---------------- cinema seats: everyone sees the same seating; people can move ---------------- */
+  const seatsOf = (r) => { r.seats = r.seats || {}; for (const id of Object.keys(r.seats)) if (!r.users.has(id)) delete r.seats[id]; return r.seats; };
+  function giveSeat(r, uid) {
+    const S = seatsOf(r); if (S[uid] != null) return;
+    const taken = new Set(Object.values(S)); let i = 0; while (taken.has(i)) i++; S[uid] = i;
+  }
+  const sendSeats = (r) => io.to(r.id).emit('seats', seatsOf(r));
+
   /* ---------------- ghosts: people who left keep a seat as a ghost ---------------- */
   const GHOST_MS = 3 * 3600e3;
   const ghostsOf = (r) => { r.ghosts = (r.ghosts || []).filter((g) => Date.now() - g.at < GHOST_MS); return r.ghosts; };
   const ghostView = (r) => ghostsOf(r).map((g) => ({ k: g.k, name: g.name, av: g.av || null }));
   function onLeave(r, u) {
+    if (r.seats && u) { delete r.seats[u.id]; sendSeats(r); }
     if (!u) return;
     const k = u.did || u.acct || u.name;
     const list = ghostsOf(r).filter((g) => g.k !== k);
@@ -104,6 +113,7 @@ module.exports = function setupFun({ app, io, wallet, rooms, needAcct, adminApi,
     const g = list.find((x) => x.k === k);
     if (g) { r.ghosts = list.filter((x) => x !== g); io.to(r.id).emit('ghost:back', { name: u.name, id: u.id }); }
     socket.emit('ghosts', ghostView(r));
+    giveSeat(r, u.id); sendSeats(r);
     if (r.inter) socket.emit('intermission', r.inter);
     socket.emit('guess', guessView(r));
     if (u.acct) wallet.get(u.acct).then((a) => { if (a) { u.rk = rankOf(a.sx || 0).emoji; io.to(r.id).emit('rank', { id: u.id, rk: u.rk }); } }).catch(() => {});
@@ -153,6 +163,17 @@ module.exports = function setupFun({ app, io, wallet, rooms, needAcct, adminApi,
       if (!r || !u || !r.users.has(to) || to === socket.id) return;
       if (!every('shh', 20000)) return socket.emit('toast', '🤫 You can Shhh again in a few seconds');
       io.to(r.id).emit('fun:shh', { to, toName: r.users.get(to).name, from: socket.id, name: u.name });
+    });
+    socket.on('seat:move', ({ id, to } = {}) => {
+      const r = room(); if (!r || !every('seat', 250)) return;
+      id = id || socket.id; to = Number(to);
+      if (!r.users.has(id) || !(to >= 0 && to < 40) || !Number.isInteger(to)) return;
+      if (id !== socket.id && socket.id !== r.hostId) return socket.emit('toast', 'Only the host can move other people');
+      const S = seatsOf(r); giveSeat(r, id);
+      const from = S[id]; if (from === to) return;
+      const other = Object.keys(S).find((k) => S[k] === to);
+      if (other) S[other] = from; // swap places
+      S[id] = to; sendSeats(r);
     });
     socket.on('fun:throwcount', () => { const u = me(); if (u?.acct && every('tc', 300)) bump(u.acct, { sthrow: 1 }); });
     socket.on('fun:intermission', ({ on, secs } = {}) => {
