@@ -766,5 +766,166 @@ const predict = {
   view: (g, uid) => ({ state: g.state, q: g.q, opts: g.opts, myPick: uid in g.picks ? g.picks[uid] : null, counts: g.state === 'open' ? null : g.opts.map((_, i) => Object.values(g.picks).filter((v) => v === i).length), picked: Object.keys(g.picks).length, scores: g.scores, history: g.history, presets: PRED_PRESETS.map((p) => p.q) }),
 };
 
-const GAMES = { tictactoe, connect4, chess, ludo, draw, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict };
+
+/* ------------------------------------------------------------------ Emoji Movie Quiz */
+const EMOJI_MOVIES = [
+  ['🦁👑', 'The Lion King'], ['🚢🧊💔', 'Titanic'], ['🦖🏝️🚙', 'Jurassic Park'], ['🐠🔍🐟', 'Finding Nemo'], ['❄️👸⛄', 'Frozen'],
+  ['🏠🎈👴', 'Up'], ['🐀👨‍🍳🍲', 'Ratatouille'], ['🤠🧸🚀', 'Toy Story'], ['🦈🏖️😱', 'Jaws'], ['🚗⚡🕰️', 'Back to the Future'],
+  ['💊🕶️💻', 'The Matrix'], ['👨‍🚀🌽🕳️', 'Interstellar'], ['🐼🥋🥟', 'Kung Fu Panda'], ['👽📞🏠', 'E.T.'], ['🧠😊😢😡', 'Inside Out'],
+  ['🐉🧒🔥', 'How to Train Your Dragon'], ['🐯🚣🌊', 'Life of Pi'], ['🧙‍♂️⚡👓', 'Harry Potter'], ['💍🌋🧝', 'The Lord of the Rings'], ['🤖🌱❤️', 'WALL-E'],
+  ['🦸‍♂️🛡️🇺🇸', 'Captain America'], ['🔨⚡👱', 'Thor'], ['🦇🃏🌃', 'The Dark Knight'], ['🧜‍♀️🦀🎶', 'The Little Mermaid'], ['🐒🍌🏙️', 'King Kong'],
+  ['🏏🌧️🇮🇳', 'Lagaan'], ['3️⃣🤓🎓', '3 Idiots'], ['🤼‍♀️👨‍👧‍👧🥇', 'Dangal'], ['🚂🌻💑', 'Dilwale Dulhania Le Jayenge'], ['👽📻🪐', 'PK'],
+  ['🔥🐎🔫', 'Sholay'], ['🗡️👑🏔️', 'Baahubali'], ['🌳🪓🔥', 'Pushpa'], ['⛏️💰👑', 'KGF'], ['🏃‍♂️🇮🇳🏅', 'Bhaag Milkha Bhaag'],
+  ['👦🎨⭐', 'Taare Zameen Par'], ['🏑🇮🇳👩', 'Chak De! India'], ['🍱📦💌', 'The Lunchbox'], ['🎹🕶️🔪', 'Andhadhun'], ['🦸‍♂️🧬🇮🇳', 'Krrish'],
+  ['🐯🕵️🔫', 'Ek Tha Tiger'], ['🏏🧢🚂', 'M.S. Dhoni: The Untold Story'], ['🚽👫💑', 'Toilet: Ek Prem Katha'], ['🌊🤠🐘', 'RRR'], ['👻🏚️🌕', 'Stree'],
+  ['🪐🧑‍🚀🇮🇳', 'Mission Mangal'], ['👨‍👩‍👧🔍🔒', 'Drishyam'], ['💃👰🏽🕺', 'Band Baaja Baaraat'], ['🗻👬📸', 'Zindagi Na Milegi Dobara'], ['🍬🧔💰', 'Jab We Met'],
+];
+const QUIZ_ROUNDS = 8, QUIZ_SECS = 15, QUIZ_REVEAL = 3500;
+const emojiquiz = {
+  title: 'Emoji Movie Quiz',
+  create: () => ({ ...baseGame('emojiquiz', 1, 12), round: 0, deck: [], card: null, opts: [], answers: {}, reveal: false, scores: {}, endsAt: 0 }),
+  start(g, room, tick) { clearTimeout(g._t); Object.assign(g, { phase: 'play', round: 0, deck: shuffle(EMOJI_MOVIES.map((_, i) => i)), scores: {}, winner: null, msg: '' }); this.next(g, tick); },
+  next(g, tick) {
+    clearTimeout(g._t);
+    if (g.round >= QUIZ_ROUNDS) return this.finish(g);
+    g.round++; g.card = g.deck.pop(); g.answers = {}; g.reveal = false;
+    const right = EMOJI_MOVIES[g.card][1];
+    const wrong = shuffle(EMOJI_MOVIES.filter((m) => m[1] !== right).map((m) => m[1])).slice(0, 3);
+    g.opts = shuffle([right, ...wrong]);
+    g.endsAt = Date.now() + QUIZ_SECS * 1000;
+    g._t = setTimeout(() => { this.show(g, tick); tick && tick(); }, QUIZ_SECS * 1000);
+  },
+  show(g, tick) {
+    clearTimeout(g._t); g.reveal = true;
+    g._t = setTimeout(() => { this.next(g, tick); tick && tick(); }, QUIZ_REVEAL);
+  },
+  finish(g) {
+    g.phase = 'over';
+    const best = Math.max(0, ...g.players.map((p) => g.scores[p] || 0));
+    const top = g.players.filter((p) => (g.scores[p] || 0) === best);
+    g.winner = !best ? 'draw' : top.length > 1 ? 'draw' : top[0];
+  },
+  act(g, uid, a, tick) {
+    if (a.type === 'rematch') { this.start(g, null, tick); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    if (!g.players.includes(uid)) return 'You are watching this game';
+    if (g.reveal) return;
+    if (g.answers[uid] != null) return 'You already answered';
+    const i = Number(a.pick); if (!(i >= 0 && i < 4)) return;
+    const ok = g.opts[i] === EMOJI_MOVIES[g.card][1];
+    const left = Math.max(0, g.endsAt - Date.now()) / 1000;
+    g.answers[uid] = { pick: i, ok, pts: ok ? 5 + Math.round(left / 1.5) : 0 };
+    if (ok) g.scores[uid] = (g.scores[uid] || 0) + g.answers[uid].pts;
+    if (g.players.every((p) => g.answers[p] != null)) this.show(g, tick);
+  },
+  view: (g, uid) => ({
+    round: g.round, total: QUIZ_ROUNDS, clue: g.card != null ? EMOJI_MOVIES[g.card][0] : '', opts: g.opts, endsAt: g.endsAt, reveal: g.reveal, scores: g.scores,
+    answer: g.reveal ? g.opts.indexOf(EMOJI_MOVIES[g.card][1]) : null,
+    mine: g.answers[uid] || null, answered: Object.keys(g.answers).length,
+    results: g.reveal ? Object.fromEntries(Object.entries(g.answers).map(([k, v]) => [k, v])) : null,
+  }),
+};
+
+/* ------------------------------------------------------------------ Word Scramble */
+const SCRAMBLE_WORDS = ['MOVIE', 'POPCORN', 'CINEMA', 'FRIEND', 'COFFEE', 'GUITAR', 'PLANET', 'CASTLE', 'GARDEN', 'ROCKET', 'PIRATE', 'DRAGON', 'JUNGLE', 'SUNSET', 'PUZZLE', 'BANANA', 'MONKEY', 'WINTER', 'SUMMER', 'PILLOW', 'CANDLE', 'BUTTER', 'CHERRY', 'SILVER', 'TICKET', 'CAMERA', 'SCREEN', 'TRAVEL', 'ISLAND', 'BRIDGE', 'FOREST', 'MARKET', 'BREEZE', 'COOKIE', 'MIRROR', 'WALLET', 'LAPTOP', 'SPIDER', 'TURTLE', 'RABBIT', 'ORANGE', 'PEPPER', 'CRICKET', 'MANGO', 'CHAI', 'SAMOSA', 'TRAIN', 'MONSOON', 'DIWALI', 'HOLIDAY', 'BIRTHDAY', 'KITCHEN', 'BLANKET', 'MESSAGE', 'PICTURE', 'RAINBOW', 'THUNDER', 'DIAMOND', 'VILLAGE', 'HEADPHONE'];
+const SCR_ROUNDS = 8, SCR_SECS = 30, SCR_REVEAL = 3000;
+function scrambleWord(w) { let s; let n = 0; do { s = shuffle(w.split('')).join(''); } while (s === w && ++n < 10); return s; }
+const scramble = {
+  title: 'Word Scramble',
+  create: () => ({ ...baseGame('scramble', 1, 12), round: 0, deck: [], word: '', mixed: '', solved: null, reveal: false, scores: {}, endsAt: 0, wrong: {} }),
+  start(g, room, tick) { clearTimeout(g._t); Object.assign(g, { phase: 'play', round: 0, deck: shuffle(SCRAMBLE_WORDS), scores: {}, winner: null, msg: '' }); this.next(g, tick); },
+  next(g, tick) {
+    clearTimeout(g._t);
+    if (g.round >= SCR_ROUNDS) return emojiquiz.finish(g);
+    g.round++; g.word = g.deck.pop(); g.mixed = scrambleWord(g.word); g.solved = null; g.reveal = false; g.wrong = {}; g.hintOn = false;
+    g.endsAt = Date.now() + SCR_SECS * 1000;
+    // after 12 s show the first letter as a hint, then reveal at the end
+    g._t = setTimeout(() => { g.hintOn = true; tick && tick(); g._t = setTimeout(() => { this.show(g, tick); tick && tick(); }, (SCR_SECS - 12) * 1000); }, 12000);
+  },
+  show(g, tick) { clearTimeout(g._t); g.reveal = true; g._t = setTimeout(() => { this.next(g, tick); tick && tick(); }, SCR_REVEAL); },
+  act(g, uid, a, tick) {
+    if (a.type === 'rematch') { this.start(g, null, tick); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    if (!g.players.includes(uid)) return 'You are watching this game';
+    if (g.reveal) return;
+    const w = String(a.word || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 20);
+    if (!w) return;
+    if (w !== g.word) { g.wrong[uid] = (g.wrong[uid] || 0) + 1; return 'Not quite – try again!'; }
+    const left = Math.max(0, g.endsAt - Date.now()) / 1000;
+    const pts = 5 + Math.round(left / 3);
+    g.scores[uid] = (g.scores[uid] || 0) + pts; g.solved = { by: uid, pts };
+    this.show(g, tick);
+  },
+  view: (g) => ({
+    round: g.round, total: SCR_ROUNDS, mixed: g.mixed, len: g.word.length, endsAt: g.endsAt, reveal: g.reveal, scores: g.scores, solved: g.solved,
+    word: g.reveal ? g.word : null,
+    hint: !g.reveal && g.hintOn ? g.word[0] : null,
+  }),
+};
+
+/* ------------------------------------------------------------------ Reaction Duel (tap when it turns green) */
+const RX_ROUNDS = 5;
+const reaction = {
+  title: 'Reaction Duel',
+  create: () => ({ ...baseGame('reaction', 2, 8), round: 0, stage: 'wait', taps: {}, scores: {}, last: null }),
+  start(g, room, tick) { clearTimeout(g._t); Object.assign(g, { phase: 'play', round: 0, scores: {}, winner: null, msg: '', last: null }); this.next(g, tick); },
+  next(g, tick) {
+    clearTimeout(g._t);
+    if (g.round >= RX_ROUNDS) return emojiquiz.finish(g);
+    g.round++; g.stage = 'wait'; g.taps = {};
+    g._t = setTimeout(() => { g.stage = 'green'; g.greenAt = Date.now(); tick && tick(); g._t = setTimeout(() => { this.end(g, tick); tick && tick(); }, 4000); }, 2000 + Math.random() * 3000);
+  },
+  end(g, tick) {
+    clearTimeout(g._t);
+    const valid = Object.entries(g.taps).filter(([, t]) => !t.foul).sort((x, y) => x[1].ms - y[1].ms);
+    const win = valid[0]?.[0] || null;
+    if (win) g.scores[win] = (g.scores[win] || 0) + 1;
+    g.last = { round: g.round, win, taps: g.taps };
+    g.stage = 'reveal';
+    g._t = setTimeout(() => { this.next(g, tick); tick && tick(); }, 3000);
+  },
+  act(g, uid, a, tick) {
+    if (a.type === 'rematch') { this.start(g, null, tick); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    if (!g.players.includes(uid)) return 'You are watching this game';
+    if (g.taps[uid] || g.stage === 'reveal') return;
+    if (g.stage === 'wait') g.taps[uid] = { foul: true, why: 'too early' };
+    else {
+      const ms = Math.round(Number(a.ms));
+      g.taps[uid] = !(ms >= 0) ? { foul: true, why: 'error' } : ms < 100 ? { foul: true, why: 'too fast to be real' } : { ms: Math.min(ms, 3000) };
+    }
+    if (g.players.every((p) => g.taps[p])) this.end(g, tick);
+  },
+  view: (g, uid) => ({ round: g.round, total: RX_ROUNDS, stage: g.stage, scores: g.scores, mine: g.taps[uid] || null, tapped: Object.keys(g.taps).length, last: g.stage === 'reveal' ? g.last : null }),
+};
+
+/* ------------------------------------------------------------------ Dots & Boxes */
+const DB_N = 4; // 4 x 4 boxes
+const dots = {
+  title: 'Dots & Boxes',
+  create: () => ({ ...baseGame('dots', 2, 4), hl: [], vl: [], boxes: [], turn: 0, scores: {}, lastLine: null }),
+  start(g) {
+    Object.assign(g, { phase: 'play', hl: Array((DB_N + 1) * DB_N).fill(null), vl: Array(DB_N * (DB_N + 1)).fill(null), boxes: Array(DB_N * DB_N).fill(null), turn: 0, scores: {}, winner: null, lastLine: null });
+  },
+  act(g, uid, a) {
+    if (a.type === 'rematch') { g.players.push(g.players.shift()); this.start(g); return; }
+    if (g.phase !== 'play') return 'The game is not running';
+    if (g.players[g.turn] !== uid) return 'It is not your turn';
+    const kind = a.kind === 'v' ? 'vl' : 'hl', i = Number(a.i);
+    if (!(i >= 0 && i < g[kind].length) || g[kind][i] != null) return 'That line is taken';
+    g[kind][i] = g.turn; g.lastLine = { kind, i };
+    let made = 0;
+    for (let r = 0; r < DB_N; r++) for (let c = 0; c < DB_N; c++) {
+      const b = r * DB_N + c;
+      if (g.boxes[b] != null) continue;
+      if (g.hl[r * DB_N + c] != null && g.hl[(r + 1) * DB_N + c] != null && g.vl[r * (DB_N + 1) + c] != null && g.vl[r * (DB_N + 1) + c + 1] != null) { g.boxes[b] = g.turn; made++; }
+    }
+    if (made) g.scores[uid] = (g.scores[uid] || 0) + made;
+    else g.turn = (g.turn + 1) % g.players.length;
+    if (g.boxes.every((x) => x != null)) emojiquiz.finish(g);
+  },
+  view: (g) => ({ n: DB_N, hl: g.hl, vl: g.vl, boxes: g.boxes, turn: g.turn, scores: g.scores, lastLine: g.lastLine }),
+};
+
+const GAMES = { tictactoe, connect4, chess, ludo, draw, talk, rps, memory, snakes, wordchain, antakshari, tambola, predict, emojiquiz, scramble, reaction, dots };
 module.exports = { GAMES, lobbyJoin, lobbyLeave, PREMIUM_TALK };
