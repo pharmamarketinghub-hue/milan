@@ -365,7 +365,7 @@ app.get('/api/live', (req, res) => {
   res.set('Cache-Control', 'no-store');
   const now = Date.now();
   const list = [...rooms.values()]
-    .filter((r) => r.listed && !r.private && r.users.size > 0 && (!r.expiresAt || r.expiresAt > now) && (r.reports?.size || 0) < REPORT_LIMIT)
+    .filter((r) => r.listed && !r.private && (r.users.size > 0 || fun.ghostLive(r)) && (!r.expiresAt || r.expiresAt > now) && (r.reports?.size || 0) < REPORT_LIMIT)
     .map((r) => {
       const m = r.media || {};
       const host = r.users.get(r.hostId);
@@ -373,7 +373,8 @@ app.get('/api/live', (req, res) => {
       if (r.live) what = r.live.kind === 'file' ? 'Streaming a movie' : 'Sharing screen';
       else if (r.game) what = 'Playing ' + (r.game.title || 'a game');
       else if (m.kind && m.kind !== 'none') what = (m.playing ? '▶ ' : '⏸ ') + (m.title || 'Watching');
-      return { id: r.id, name: r.name, cat: r.cat || 'hangout', desc: r.desc || '', users: r.users.size, max: r.max || MAX_USERS, featured: false, what: String(what).slice(0, 90), thumb: m.kind === 'youtube' ? m.thumb || null : null, kind: r.live ? 'screen' : r.game ? 'game' : m.kind || 'none', host: host ? host.name : '', av: host ? host.av || null : null, since: r.listedAt || now };
+      if (!r.users.size) what = '👻 Only ghosts are watching · ' + (m.title || 'a movie');
+      return { id: r.id, name: r.name, cat: r.cat || 'hangout', desc: r.desc || '', users: r.users.size, ghosts: (r.ghosts || []).length, max: r.max || MAX_USERS, featured: false, what: String(what).slice(0, 90), thumb: m.kind === 'youtube' ? m.thumb || null : null, kind: r.live ? 'screen' : r.game ? 'game' : m.kind || 'none', host: host ? host.name : '', av: host ? host.av || null : null, since: r.listedAt || now };
     })
     .sort((a, b) => (b.featured - a.featured) || b.users - a.users || b.since - a.since)
     .slice(0, 40);
@@ -593,6 +594,9 @@ function sys(room, text) {
   pushChat(room, { id: crypto.randomUUID(), system: true, text, ts: Date.now() });
 }
 
+/* ---------------- fun: soundboard, Shhh!, intermission, guess the ending, ghosts, XP & ranks ---------------- */
+const fun = require('./fun')({ app, io, wallet, rooms, needAcct, adminApi, curPos, emitMedia, sys });
+
 function next(room, by) {
   if (room.queue.length) {
     setMedia(room, room.queue.shift());
@@ -681,6 +685,7 @@ app.get('/gimg/:id', (req, res) => {
   res.end(p.buf);
 });
 function sendGame(room) {
+  try { fun.onGame(room); } catch {}
   for (const id of room.users.keys()) io.to(id).emit('game', gameView(room, id));
 }
 function closeGame(room) {
@@ -707,7 +712,7 @@ function autoResume(room) {
 }
 
 function publicUser(u) {
-  return { id: u.id, name: u.name, uname: u.uname || '', mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData, av: u.av || null, hand: !!u.hand, speak: !!u.speak, prem: !!u.prem };
+  return { id: u.id, name: u.name, uname: u.uname || '', mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData, av: u.av || null, hand: !!u.hand, speak: !!u.speak, prem: !!u.prem, rk: u.rk || '' };
 }
 
 /* ---------------- Sockets ---------------- */
@@ -782,6 +787,7 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('user-joined', publicUser(user));
     socket.emit('game', gameView(room, socket.id));
     sys(room, `${user.name} joined`);
+    try { fun.onJoin(room, user, socket); } catch (e) { console.warn('fun.onJoin', e); }
   });
 
   socket.on('user:update', (u = {}) => {
@@ -948,11 +954,15 @@ io.on('connection', (socket) => {
 
   // Cinema hall mode: throw popcorn / tomatoes / hearts / confetti at the screen
   const THROWS = new Set(['popcorn', 'tomato', 'heart', 'confetti', 'rose']);
+  fun.events(socket, { room: () => room, me, limited });
   socket.on('cinema:throw', (item) => {
     const self = me();
+    let to = null;
+    if (item && typeof item === 'object') { to = room && room.users.has(item.to) && item.to !== socket.id ? item.to : null; item = item.item; }
     if (!self || !THROWS.has(item) || limited(20) || !room.reactionsOn) return;
     const r = room; // admin can switch the cinema hall off for everyone
-    adminApi.getSettings().then((c) => { if (c.cinema !== false) io.to(r.id).emit('cinema:throw', { item, from: socket.id, name: self.name, x: Math.random() }); }).catch(() => {});
+    adminApi.getSettings().then((c) => { if (c.cinema !== false) io.to(r.id).emit('cinema:throw', { item, from: socket.id, name: self.name, x: Math.random(), to, toName: to ? r.users.get(to)?.name : null }); }).catch(() => {});
+    if (self.acct) fun.bump(self.acct, { sthrow: 1 });
   });
 
   // Live rooms: anyone inside can report; after REPORT_LIMIT different people report, the room leaves the Live list
@@ -1049,6 +1059,7 @@ io.on('connection', (socket) => {
     const g = room?.game;
     if (!g || limited(40, 3000)) return;
     const err = GAMES[g.type].act(g, socket.id, a, () => sendGame(room), nameOf);
+    if (g.phase !== 'over') g._awarded = false;
     if (err) socket.emit('toast', err);
     sendGame(room);
   });
@@ -1216,6 +1227,7 @@ io.on('connection', (socket) => {
     const self = r.users.get(socket.id);
     r.users.delete(socket.id);
     room = null;
+    try { fun.onLeave(r, self); } catch {}
     socket.to(r.id).emit('user-left', socket.id);
     r.buffering.delete(socket.id);
     autoResume(r);
@@ -1241,7 +1253,7 @@ io.on('connection', (socket) => {
       // paid rooms stay until their time runs out (they come back from the DB after a restart)
       r.cleanup = setTimeout(() => {
         if (r.users.size === 0) { vbKill(r); rooms.delete(r.id); }
-      }, 10 * 60 * 1000);
+      }, (fun.ghostLive(r) ? 60 : 10) * 60 * 1000);
     }
   });
 });

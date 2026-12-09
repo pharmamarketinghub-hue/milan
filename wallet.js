@@ -239,6 +239,10 @@ async function getMany(ids) {
 }
 // small key/value store for server settings (e.g. web-push keys) that must survive restarts
 const mmeta = new Map();
+async function topBy(field, n) {
+  if (col) return col.find({ [field]: { $gt: 0 } }).sort({ [field]: -1 }).limit(n).toArray();
+  return [...mem.values()].filter((a) => (a[field] || 0) > 0).sort((a, b) => (b[field] || 0) - (a[field] || 0)).slice(0, n);
+}
 async function metaGet(k) {
   if (mcol) return (await mcol.findOne({ _id: k }))?.v ?? null;
   if (!mmeta.size) { try { for (const [a, b] of Object.entries(JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'meta.json'), 'utf8')))) mmeta.set(a, b); } catch {} }
@@ -253,4 +257,4 @@ async function removeAcct(id) {
   if (col) { await col.deleteOne({ _id: id }); return; }
   mem.delete(id); persistFile();
 }
-module.exports = { countAccts, get, setFields, findBy, getMany, metaGet, metaSet, removeAcct, setPrefs, GOOGLE_BONUS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
+module.exports = { addTokens, topBy, countAccts, get, setFields, findBy, getMany, metaGet, metaSet, removeAcct, setPrefs, GOOGLE_BONUS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
