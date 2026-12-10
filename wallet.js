@@ -5,10 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-// Guests get a small starter pack; the rest of the welcome gift comes once, on the first Google sign-in.
-// (Clearing browser storage makes a new guest, so a big guest gift could be farmed again and again.)
-const FREE_TOKENS = Number(process.env.GUEST_TOKENS || 10);
-const GOOGLE_BONUS = Number(process.env.GOOGLE_BONUS || 40);
+const FREE_TOKENS = Number(process.env.FREE_TOKENS || 50);
 const ROOM_COST = Number(process.env.ROOM_COST || 5);
 const ROOM_HOURS = Number(process.env.ROOM_HOURS || 5);
 const AD_REWARD = 1;
@@ -21,7 +18,6 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /* ---------- storage ---------- */
 let col = null; // mongo collection
-let mcol = null; // server key/value settings
 const mem = new Map();
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const FILE = path.join(DATA_DIR, 'accounts.json');
@@ -39,7 +35,6 @@ async function init() {
       const db = client.db(process.env.MONGODB_DB || 'hoomie');
       col = db.collection('accounts');
       rcol = db.collection('rooms');
-      mcol = db.collection('meta');
       console.log('Wallet: MongoDB connected');
       return;
     } catch (e) {
@@ -141,7 +136,7 @@ async function setFields(id, fields, push) {
 async function googleLogin(g, guestId) {
   const profile = { googleSub: g.sub, email: g.email || '', name: g.name || '', picture: g.picture || '', lastLogin: Date.now() };
   let a = await findByGoogle(g.sub);
-  let linked = false, created = false;
+  let linked = false;
   if (!a && guestId) {
     const guest = await get(guestId);
     if (guest && !guest.googleSub) { a = guest; linked = true; }
@@ -150,12 +145,7 @@ async function googleLogin(g, guestId) {
     const id = 'u_' + crypto.randomBytes(9).toString('base64url');
     const doc = { _id: id, secret: hash(crypto.randomBytes(24).toString('base64url')), tokens: FREE_TOKENS, created: Date.now(), adDay: today(), adCount: 0, ...profile };
     await insert(doc);
-    a = doc; created = true;
-  }
-  // One-time welcome bonus for a Google account that is new to Hoomie (accounts already on Google before this change are marked, not paid)
-  if (!a.googleBonus) {
-    if (!a.googleSub || linked || created) await addTokens(a._id, GOOGLE_BONUS, { googleBonus: true });
-    else await setFields(a._id, { googleBonus: true });
+    a = doc;
   }
   const secret = crypto.randomBytes(24).toString('base64url');
   // keep the last 10 device keys so the same Google account works on phone, laptop and app together
@@ -163,9 +153,36 @@ async function googleLogin(g, guestId) {
   return { id: a._id, secret, linked };
 }
 
+/* ---------- plans: Free (1 room a day, 2 people, ads) and Pro (₹69 / 30 days) ---------- */
+const FREE_ROOMS_PER_DAY = Number(process.env.FREE_ROOMS_PER_DAY || 1);
+const FREE_MAX_PEOPLE = Number(process.env.FREE_MAX_PEOPLE || 2);
+const PRO_PRICE = Number(process.env.PRO_PRICE || 69); // rupees
+const PRO_DAYS = Number(process.env.PRO_DAYS || 30);
+const istDay = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10); // the day resets at midnight India time
+const isPro = (a) => !!a && (a.proUntil || 0) > Date.now();
+const roomsToday = (a) => (a.roomDay === istDay() ? a.roomCount || 0 : 0);
+// A free account may start FREE_ROOMS_PER_DAY rooms a day; records the use. Returns {ok} or {error}
+async function useRoom(a) {
+  if (isPro(a)) return { ok: true };
+  const fresh = (await get(a._id)) || a;
+  const n = roomsToday(fresh);
+  if (n >= FREE_ROOMS_PER_DAY) return { error: `Free plan: ${FREE_ROOMS_PER_DAY} room a day – your free room for today is used. Get Hoomie Pro (₹${PRO_PRICE}) for unlimited rooms, or come back tomorrow.`, needPro: true };
+  await setFields(a._id, { roomDay: istDay(), roomCount: n + 1 });
+  return { ok: true };
+}
+// Add PRO_DAYS of Pro (on top of any time left). paymentId makes it safe to call twice.
+async function grantPro(id, paymentId) {
+  const a = await get(id);
+  if (!a) return null;
+  if (paymentId && (a.payments || []).some((p) => p.id === paymentId)) return a;
+  const until = Math.max(Date.now(), a.proUntil || 0) + PRO_DAYS * 86400000;
+  return setFields(id, { proUntil: until }, { payments: { $each: [{ id: paymentId || 'manual', at: Date.now(), amount: PRO_PRICE }], $slice: -50 } });
+}
+
 function publicAcct(a) {
   const adsToday = a.adDay === today() ? a.adCount || 0 : 0;
-  return { id: a._id, uname: a.uname || '', partner: a.partner || null, meet: a.meet || '', profile: { name: a.pname || '', emoji: a.pemoji || '', color: a.pcolor || '', pic: a.ppic || '', bio: a.pbio || '' }, google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
+  const pro = isPro(a);
+  return { id: a._id, pro, proUntil: pro ? a.proUntil : null, plan: { proPrice: PRO_PRICE, proDays: PRO_DAYS, freeRoomsPerDay: FREE_ROOMS_PER_DAY, freeMaxPeople: FREE_MAX_PEOPLE, freeRoomsLeft: pro ? null : Math.max(0, FREE_ROOMS_PER_DAY - roomsToday(a)) }, google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
 }
 
 /* ---------- ads ---------- */
@@ -223,38 +240,4 @@ async function dropRoom(id) {
 }
 
 const storeKind = () => (col ? 'mongodb' : 'file');
-async function setPrefs(id, f) { return setFields(id, f); }
-async function countAccts() { if (col) return col.estimatedDocumentCount(); return mem.size; }
-// generic helpers for the social features (usernames, friends, notifications)
-async function findBy(field, value) {
-  if (col) return col.findOne({ [field]: value });
-  for (const a of mem.values()) if (a[field] === value) return a;
-  return null;
-}
-async function getMany(ids) {
-  ids = [...new Set((ids || []).filter(Boolean))].slice(0, 300);
-  if (!ids.length) return [];
-  if (col) return col.find({ _id: { $in: ids } }).toArray();
-  return ids.map((i) => mem.get(i)).filter(Boolean);
-}
-// small key/value store for server settings (e.g. web-push keys) that must survive restarts
-const mmeta = new Map();
-async function topBy(field, n) {
-  if (col) return col.find({ [field]: { $gt: 0 } }).sort({ [field]: -1 }).limit(n).toArray();
-  return [...mem.values()].filter((a) => (a[field] || 0) > 0).sort((a, b) => (b[field] || 0) - (a[field] || 0)).slice(0, n);
-}
-async function metaGet(k) {
-  if (mcol) return (await mcol.findOne({ _id: k }))?.v ?? null;
-  if (!mmeta.size) { try { for (const [a, b] of Object.entries(JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'meta.json'), 'utf8')))) mmeta.set(a, b); } catch {} }
-  return mmeta.get(k) ?? null;
-}
-async function metaSet(k, v) {
-  if (mcol) { await mcol.updateOne({ _id: k }, { $set: { v } }, { upsert: true }); return; }
-  mmeta.set(k, v);
-  try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(path.join(DATA_DIR, 'meta.json'), JSON.stringify(Object.fromEntries(mmeta))); } catch {}
-}
-async function removeAcct(id) {
-  if (col) { await col.deleteOne({ _id: id }); return; }
-  mem.delete(id); persistFile();
-}
-module.exports = { addTokens, topBy, countAccts, get, setFields, findBy, getMany, metaGet, metaSet, removeAcct, setPrefs, GOOGLE_BONUS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
+module.exports = { get, setFields, isPro, useRoom, grantPro, FREE_MAX_PEOPLE, PRO_PRICE, PRO_DAYS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };

@@ -22,7 +22,7 @@ const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, maxHttpBufferSize: 8e5 });
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '20kb' }));
+app.use(express.json({ limit: '20kb', verify: (req, res, buf) => { if (req.url.startsWith('/api/pro/webhook')) req.rawBody = Buffer.from(buf); } }));
 app.set('trust proxy', 1);
 /* ---------- two faces on one server: website (hoomie.in) and web app (app.hoomie.in) ---------- */
 const SITE_HOSTS = (process.env.SITE_HOSTS || 'hoomie.in,www.hoomie.in,site.localhost').split(',').map((h) => h.trim());
@@ -245,6 +245,7 @@ app.post('/api/account', wrap(async (req, res) => {
 app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json(wallet.publicAcct(a)); }));
 app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.adStart(a))));
 app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
+require('./pro')({ app, wallet, needAcct, wrap });
 app.get('/api/ads-config', (req, res) => res.json({
   // Google's public TEST ids until the real AdMob unit is set in Render env vars
   admobRewarded: process.env.ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917',
@@ -274,7 +275,9 @@ app.post('/api/rooms/:id/extend', needAcct(async (req, res, a) => {
 // Create a named room with settings (from the "Create Room" screen) – costs tokens
 app.post('/api/rooms', needAcct(async (req, res, acct) => {
   const b = req.body || {};
-  const pay = {}; // rooms are free (no coins)
+  // Free: FREE_ROOMS_PER_DAY room(s) a day, up to FREE_MAX_PEOPLE people. Pro: unlimited rooms, up to MAX_USERS people.
+  const pay = await wallet.useRoom(acct);
+  if (pay.error) return res.status(402).json(pay);
   const id = await newRoomId();
   const room = makeRoom(id);
   room.name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Watch Party';
@@ -288,8 +291,9 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
     const it = await normalizeItem(b.item);
     if (it && it.kind !== 'file') { setMedia(room, it); room.media.playing = false; }
   }
-  room.expiresAt = Date.now() + wallet.ROOM_HOURS * 3600000;
   room.owner = acct._id;
+  room.pro = wallet.isPro(acct);
+  room.expiresAt = Date.now() + (room.pro ? 24 : wallet.ROOM_HOURS) * 3600000;
   rooms.set(id, room);
   await wallet.saveRoom(roomRecord(room)).catch(() => {});
   res.json({ id, key: room.key, name: room.name, expiresAt: room.expiresAt, tokens: pay.tokens });
@@ -401,7 +405,7 @@ const vbPublic = (room) => (room.vb ? { embedUrl: room.vb.embed_url, by: room.vb
 
 /* ---------------- Rooms ---------------- */
 const rooms = new Map();
-const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner });
+const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner, pro: !!r.pro });
 // Find a live room, or bring a paid one back after a server restart
 async function getRoom(id) {
   const live = rooms.get(id);
@@ -411,7 +415,7 @@ async function getRoom(id) {
   if (!m) return null;
   if (rooms.has(id)) return rooms.get(id);
   const r = makeRoom(id);
-  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner });
+  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner, pro: !!m.pro });
   rooms.set(id, r);
   return r;
 }
@@ -421,7 +425,8 @@ setInterval(() => {
   for (const r of rooms.values()) {
     if (!r.expiresAt) continue;
     // free rooms: while anyone is inside, the room keeps going; an empty room closes after its time
-    if (r.users.size) { if (r.expiresAt - now < wallet.ROOM_HOURS * 3600000 - 60000) { r.expiresAt = now + wallet.ROOM_HOURS * 3600000; r.warned = false; wallet.saveRoom(roomRecord(r)).catch(() => {}); } continue; }
+    const keepMs = (r.pro ? 24 : wallet.ROOM_HOURS) * 3600000; // Pro rooms wait 24 h for you after everyone leaves
+    if (r.users.size) { if (r.expiresAt - now < keepMs - 60000) { r.expiresAt = now + keepMs; r.warned = false; wallet.saveRoom(roomRecord(r)).catch(() => {}); } continue; }
     if (r.expiresAt <= now) {
       io.to(r.id).emit('room:ended', { reason: 'Room time is over' });
       io.in(r.id).disconnectSockets(true);
@@ -567,7 +572,7 @@ async function normalizeItem(item) {
   return null;
 }
 
-const roomMeta = (r) => ({ name: r.name, private: r.private, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS });
+const roomMeta = (r) => ({ name: r.name, private: r.private, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS, pro: !!r.pro, maxPeople: r.pro ? MAX_USERS : wallet.FREE_MAX_PEOPLE });
 
 /* ---------- games ---------- */
 function gameView(room, uid) {
@@ -637,6 +642,7 @@ io.on('connection', (socket) => {
     if (room) return cb({ error: 'Already joined' });
     if (r.private && String(key || '') !== String(r.key)) return cb({ error: key ? 'Wrong PIN – ask the host for the room PIN.' : 'This room has a PIN – ask the host for it.', needPin: true });
     if (r.users.size >= MAX_USERS) return cb({ error: `Room is full (max ${MAX_USERS} people)` });
+    if (!r.pro && r.users.size >= wallet.FREE_MAX_PEOPLE) return cb({ error: `This free room is full – free rooms are for ${wallet.FREE_MAX_PEOPLE} people. With Hoomie Pro the host can bring up to ${MAX_USERS}.`, needPro: true });
     rooms.set(roomId, r);
     if (r.cleanup) {
       clearTimeout(r.cleanup);
