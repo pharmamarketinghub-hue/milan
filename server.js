@@ -252,7 +252,7 @@ app.get('/api/ads-config', (req, res) => res.json({
   // video ad between breaks / mid-movie (Android): only runs once a real AdMob interstitial unit is set
   admobInterstitial: process.env.ADMOB_INTERSTITIAL_ID || '',
   // Monetag vignette on app pages (web + Android app)
-  monetagZone: process.env.MONETAG_APP_ZONE === undefined ? '' : process.env.MONETAG_APP_ZONE,
+  monetagZone: process.env.MONETAG_APP_ZONE === undefined ? '12465527' : process.env.MONETAG_APP_ZONE,
   adsenseClient: process.env.ADSENSE_CLIENT || null,
 }));
 
