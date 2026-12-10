@@ -2008,7 +2008,11 @@
       }
     } catch {}
     $('#lowData').checked = S.lowData;
+    // Ultra quality is part of Hoomie Pro
+    if (S.quality === 'ultra' && !window.HW?.me?.pro) { S.quality = 'hd'; $('#quality').value = 'hd'; }
+    window.HW?.onChange?.((m) => { if (S.quality === 'ultra' && !m?.pro) { S.quality = 'hd'; $('#quality').value = 'hd'; save('quality', 'hd'); } });
     $('#quality').onchange = (e) => {
+      if (e.target.value === 'ultra' && !window.HW?.me?.pro) { e.target.value = S.quality; return window.HW?.openPro?.('Ultra quality (60fps) is part of Hoomie Pro'); }
       S.quality = e.target.value; save('quality', S.quality);
       const q = QUALITY[S.quality];
       local.screen?.getVideoTracks()[0]?.applyConstraints({ width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: q.fps } }).catch(() => {});

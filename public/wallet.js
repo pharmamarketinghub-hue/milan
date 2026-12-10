@@ -62,7 +62,13 @@
     el.querySelector('.gbtn').onclick = loginGoogle;
   }
 
-  async function ensure() {
+  // one shared promise, so two callers at page load never create two guest accounts
+  let ensureP = null;
+  function ensure() {
+    if (!ensureP) ensureP = ensureOnce().finally(() => { ensureP = null; });
+    return ensureP;
+  }
+  async function ensureOnce() {
     await claimLogin();
     if (!acct) {
       const r = await fetch('/api/account', { method: 'POST', headers: headers() });
@@ -76,7 +82,7 @@
   }
   async function refresh() {
     const r = await fetch('/api/me', { headers: headers() });
-    if (r.status === 401) { acct = null; try { localStorage.removeItem(KEY); } catch {} return ensure(); }
+    if (r.status === 401) { acct = null; try { localStorage.removeItem(KEY); } catch {} return ensureOnce(); }
     me = await r.json();
     emit();
     return me;
@@ -158,12 +164,15 @@
       <div class="wsgrab"></div>
       ${reason ? `<p class="wsreason">${reason}</p>` : ''}
       <h3 class="wstitle">Your account</h3>
-      <p class="muted small">Rooms are free. Make as many as you like.</p>
+      ${me?.pro
+        ? `<div class="proline on"><span class="crown">👑</span><div><b>Hoomie Pro</b><small>Active till ${new Date(me.proUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small></div></div>`
+        : `<div class="proline"><div><b>Free plan</b><small>${me?.plan?.freeRoomsPerDay ?? 1} room a day · ${me?.plan?.freeMaxPeople ?? 2} people · with ads</small></div><button class="primary" id="wsPro">Get Pro · ₹${me?.plan?.proPrice ?? 69}</button></div>`}
       <div class="wsacct" id="wsAcct"></div>
     </div>`;
     document.body.appendChild(el);
     const close = () => el.remove();
     el.querySelector('.wsbg').onclick = close;
+    el.querySelector('#wsPro')?.addEventListener('click', () => { close(); openPro(); });
     (async () => {
       const box = el.querySelector('#wsAcct');
       if (me?.google) {
@@ -176,19 +185,84 @@
     })();
   }
 
+  /* ---------- Hoomie Pro (₹69 / 30 days, Razorpay) ---------- */
+  let proCfg = null;
+  const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  function openPro(reason) {
+    document.querySelector('.prosheet')?.remove();
+    const price = me?.plan?.proPrice ?? 69, days = me?.plan?.proDays ?? 30;
+    const el = document.createElement('div');
+    el.className = 'walletsheet prosheet';
+    el.innerHTML = `<div class="wsbg"></div><div class="wscard">
+      <div class="wsgrab"></div>
+      ${reason ? `<p class="wsreason">${reason}</p>` : ''}
+      <div class="prohead"><span class="crown big">👑</span><h3>Hoomie Pro</h3><p><b>₹${price}</b> for ${days} days</p></div>
+      <table class="procmp"><thead><tr><th></th><th>Free</th><th>Pro</th></tr></thead><tbody>
+        <tr><td>Rooms</td><td>1 a day</td><td><b>Unlimited</b></td></tr>
+        <tr><td>People in a room</td><td>2</td><td><b>Up to 12</b></td></tr>
+        <tr><td>Screen share quality</td><td>HD</td><td><b>Ultra · 60fps</b></td></tr>
+        <tr><td>Ads</td><td>Yes</td><td><b>No ads</b></td></tr>
+        <tr><td>Room waits after everyone leaves</td><td>5 hours</td><td><b>24 hours</b></td></tr>
+      </tbody></table>
+      <button class="primary big block" id="proBuy">${me?.pro ? `Add ${days} more days · ₹${price}` : `Get Pro · ₹${price}`}</button>
+      <small class="muted center block">One-time payment by UPI, card or net banking. No auto-renewal.</small>
+    </div>`;
+    document.body.appendChild(el);
+    const close = () => el.remove();
+    el.querySelector('.wsbg').onclick = close;
+    el.querySelector('#proBuy').onclick = () => buyPro(el.querySelector('#proBuy'), close);
+  }
+  async function buyPro(btn, close) {
+    if (!proCfg) proCfg = await fetch('/api/pro').then((r) => r.json()).catch(() => ({}));
+    if (!proCfg.payOn) return toast('Payments are being set up – Pro will be available very soon.');
+    if (!me?.google) {
+      if (await googleOn()) { toast('Sign in with Google first, so Pro stays with you on every device'); setTimeout(loginGoogle, 900); }
+      return;
+    }
+    // Inside the Android app, UPI apps open better from the browser: pay on app.hoomie.in with the same Google account
+    if (isApp()) {
+      const url = location.origin + '/?pro=1';
+      const NS = window.Capacitor?.Plugins?.ScreenShare;
+      if (NS?.openBrowser) NS.openBrowser({ url }).catch(() => window.open(url, '_blank')); else window.open(url, '_blank');
+      return toast('Pay in the browser with the same Google account – Pro turns on here too');
+    }
+    btn.disabled = true; const old = btn.textContent; btn.textContent = 'Opening payment…';
+    try {
+      const o = await api('/api/pro/order');
+      if (o.error) return toast(o.error);
+      await loadScript('https://checkout.razorpay.com/v1/checkout.js');
+      const rz = new window.Razorpay({
+        key: o.keyId, order_id: o.orderId, amount: o.amount, currency: o.currency,
+        name: 'Hoomie Pro', description: `${me?.plan?.proDays ?? 30} days of Hoomie Pro`,
+        prefill: { name: o.name || '', email: o.email || '' }, theme: { color: '#f0203a' },
+        handler: async (resp) => {
+          const v = await api('/api/pro/verify', resp);
+          if (v.error) return toast(v.error);
+          await refresh();
+          close?.();
+          toast('👑 Welcome to Hoomie Pro! Ads are off and your rooms are unlimited.');
+          setTimeout(() => location.reload(), 1500);
+        },
+      });
+      rz.on('payment.failed', (e) => toast('Payment failed: ' + (e?.error?.description || 'please try again')));
+      rz.open();
+    } catch { toast('Could not open the payment, check your internet and try again'); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  }
+
   function chip() {
     const b = document.createElement('button');
     // account button (no coins any more): Google photo when signed in, a person icon for guests
     b.className = 'acctchip';
     b.title = 'Your account';
     b.setAttribute('aria-label', 'Your account');
-    const paint = (m) => { b.innerHTML = m?.google?.picture ? `<img src="${m.google.picture}" alt="" referrerpolicy="no-referrer">` : '<svg class="ic"><use href="/icons.svg#i-users"/></svg>'; };
+    const paint = (m) => { b.classList.toggle('pro', !!m?.pro); b.innerHTML = (m?.google?.picture ? `<img src="${m.google.picture}" alt="" referrerpolicy="no-referrer">` : '<svg class="ic"><use href="/icons.svg#i-users"/></svg>') + (m?.pro ? '<i class="pcrown">👑</i>' : ''); };
     paint(me); subs.add(paint);
     b.onclick = () => openWallet();
     return b;
   }
 
-  window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; } };
+  window.HW = { ensure, refresh, api, headers, watchAd, openWallet, openPro, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; } };
   // Android app older than the floating-window build: offer a one-tap update
   const APP_BUILD = 23;
   async function updateBanner() {
@@ -218,5 +292,5 @@
   }
   setTimeout(updateBanner, 2500);
 
-  ensure().then(() => setTimeout(nudge, 3500)).catch((e) => console.warn('wallet', e.message));
+  ensure().then(() => { if (/[?&]pro=1/.test(location.search)) { history.replaceState(null, '', location.pathname); setTimeout(() => openPro(), 400); } setTimeout(nudge, 3500); }).catch((e) => console.warn('wallet', e.message));
 })();

@@ -10,8 +10,10 @@
   const AdMob = () => window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.AdMob;
   const body = () => document.body?.classList || { contains: () => false };
 
+  const isPro = () => !!window.HW?.me?.pro;
   function busy() {
     const R = window.HoomieRoom;
+    if (isPro()) return true; // Hoomie Pro: no ads at all
     if (document.hidden) return true;
     if (['sleephide', 'pip', 'mw', 'recording'].some((c) => body().contains(c))) return true;
     if (R?.sharing?.()) return true;           // your screen goes to friends: never cover it with an ad
@@ -95,7 +97,9 @@
   }, 5000);
 
   window.HoomieAds = { video, maybe, monetag, inpage };
-  const boot = () => {
+  const boot = async () => {
+    try { await window.HW?.ensure?.(); } catch {}
+    if (isPro()) return; // no ad scripts are even loaded for Pro
     setTimeout(monetag, 1500 + Math.random() * 2500);
     setTimeout(inpage, 4000 + Math.random() * 4000);
     prepare();

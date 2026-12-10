@@ -173,6 +173,7 @@
     </div>
     </details>
     <button class="primary big block" id="createBtn">Create Room</button>
+    <button type="button" class="linkbtn center block planhint" id="planHint"></button>
   </div>
 </section>
 
@@ -221,6 +222,10 @@
   const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 3500); };
   window.hoomieToast = toast;
   $('#tokSlot').replaceWith(window.HW.chip());
+  // plan line under "Create Room": what the free plan allows, or the Pro badge
+  const planHint = (m) => { const el = $('#planHint'); if (!el || !m) return; el.innerHTML = m.pro ? '👑 Pro · unlimited rooms · up to 12 people · no ads' : `Free: ${m.plan.freeRoomsLeft ? 'your 1 free room today' : 'today’s free room is used'} · ${m.plan.freeMaxPeople} people · <b>Get Pro ₹${m.plan.proPrice}</b>`; };
+  window.HW.onChange(planHint); planHint(window.HW.me);
+  $('#planHint').onclick = () => { if (!window.HW.me?.pro) window.HW.openPro(); };
   const isApp = !!window.Capacitor?.isNativePlatform?.();
   const hist = [];
 
@@ -435,7 +440,8 @@
     try {
       const me = window.HW.me || await window.HW.ensure();
       const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
-      if (j.error) { toast(j.error); return; }
+      if (j.error) { if (j.needPro) window.HW.openPro(j.error); else toast(j.error); return; }
+      window.HW.refresh?.().catch(() => {});
       const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲', browser: '🌐', ott: '📺' }[type];
       if (type === 'browser') { pendingTool = 'browser'; pendingBu = $('#linkIn').value.trim(); }
       remember({ id: j.id, key: j.key, name: j.name, icon, kind: type, thumb: item?.videoId ? `https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg` : null, title: item?.title || '' });
