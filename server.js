@@ -47,6 +47,11 @@ function renderSite(file, req) {
     .replace(/{{AD_SLOT_1}}/g, process.env.ADSENSE_SLOT_1 || '')
     .replace(/{{AD_SLOT_2}}/g, process.env.ADSENSE_SLOT_2 || '')
     .replace(/{{YEAR}}/g, String(new Date().getFullYear()));
+  // Monetag vignette banner: website pages only (never the web app, rooms or Android app); not on the download page
+  const mz = process.env.MONETAG_ZONE === undefined ? '12465430' : process.env.MONETAG_ZONE;
+  if (mz && mz !== 'off' && file !== 'download.html') {
+    html = html.replace('</head>', `<script>(function(s){s.dataset.zone='${String(mz).replace(/\D/g, '')}',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>\n</head>`);
+  }
   return html;
 }
 /* ---------- Google sign-in (OpenID Connect, id_token via form_post – no client secret needed) ---------- */
