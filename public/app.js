@@ -1774,7 +1774,8 @@
     document.body.classList.add('split');
     $('#btnLayout').onclick = () => { const on = !document.body.classList.contains('split'); document.body.classList.toggle('split', on); document.body.classList.remove('chatopen'); save('split', on); toast(on ? 'Big screen layout: 75% screen, 25% faces' : 'Classic layout'); setTimeout(setHdr, 50); };
     $('#btnChat').onclick = () => {
-      if (!document.body.classList.contains('split') && !document.body.classList.contains('theater')) {
+      const sheetMode = document.body.classList.contains('theater') || matchMedia('(max-width: 899px), (max-height: 500px)').matches;
+      if (!sheetMode) {
         const hide = !document.body.classList.contains('sidehide') || $('#tab-chat').classList.contains('hidden');
         if ($('#tab-chat').classList.contains('hidden')) { document.body.classList.remove('sidehide'); jumpTab('chat'); fabUnread(0); return; }
         document.body.classList.toggle('sidehide', !document.body.classList.contains('sidehide'));
@@ -1784,6 +1785,14 @@
       $('#chatFab').click();
     };
     $('#btnTheaterExit').onclick = () => setTheater(false);
+    // minimise chat in every layout
+    $('#sideClose').onclick = () => {
+      if (document.body.classList.contains('chatopen')) { document.body.classList.remove('chatopen'); if (history.state?.chat) try { history.back(); } catch {} }
+      else document.body.classList.add('sidehide');
+      fabUnread(0);
+    };
+    // tap on the movie closes an open chat sheet
+    $('#stage').addEventListener('pointerdown', () => { if (document.body.classList.contains('chatopen')) $('#sideClose').click(); }, true);
     $('#chatFab').onclick = () => {
       const open = !document.body.classList.contains('chatopen');
       document.body.classList.toggle('chatopen', open);
@@ -1957,8 +1966,8 @@
     $('#reactPicker').replaceChildren(...REACTS.map((em) => h('button', { title: 'React', onclick: () => { if (S.meta && !S.meta.reactions) return toast('The host turned reactions off'); socket.emit('react', em); } }, em)));
     $('#reactList').replaceChildren(h('div', { class: 'empty' }, 'No reactions yet – tap an emoji above ❤️'));
 
-    $$('.tabs button').forEach((b) => (b.onclick = () => {
-      $$('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
+    $$('.tabs button[data-tab]').forEach((b) => (b.onclick = () => {
+      $$('.tabs button[data-tab]').forEach((x) => x.classList.toggle('active', x === b));
       $$('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 'tab-' + b.dataset.tab));
       if (b.dataset.tab === 'chat') { clearUnread(); const l = $('#chatList'); l.scrollTop = l.scrollHeight; }
     }));

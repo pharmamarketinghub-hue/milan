@@ -7,12 +7,12 @@
   const ic = HM.ic;
 
   const CATALOG = [
-    { type: 'ludo', title: 'Ludo', sub: '2–4 players', art: 'ludo' },
+    { type: 'ludo', title: 'Ludo', sub: '2–4 players', art: 'dice' },
     { type: 'chess', title: 'Chess', sub: '2 players', art: 'chess' },
-    { type: 'draw', title: 'Draw & Guess', sub: 'Draw and guess', art: 'draw' },
-    { type: 'tictactoe', title: 'Tic-Tac-Toe', sub: 'Quick classic', art: 'ttt' },
-    { type: 'connect4', title: 'Connect 4', sub: 'Get four in a row', art: 'c4' },
-    { type: 'talk', title: 'Party Questions', sub: 'Would You Rather · Truth/Dare · Quiz', art: 'couple' },
+    { type: 'draw', title: 'Draw & Guess', sub: 'Draw and guess', art: 'palette' },
+    { type: 'tictactoe', title: 'Tic-Tac-Toe', sub: 'Quick classic', art: 'cross' },
+    { type: 'connect4', title: 'Connect 4', sub: 'Get four in a row', art: 'circle' },
+    { type: 'talk', title: 'Party Questions', sub: 'Would You Rather · Truth/Dare · Quiz', art: 'party' },
   ];
   const TALK_MODES = { wyr: 'Would You Rather', daily: 'Daily Question', quiz: 'How well do you know me?', truth: 'Truth or Dare' };
 
@@ -49,7 +49,7 @@
       h('p', { class: 'muted small' }, 'Pick a game – everyone in the room can join or watch.'),
       h('div', { class: 'ghub' }, ...CATALOG.map((c) =>
         h('button', { class: 'gcard', onclick: () => HM.socket().emit('game:new', { type: c.type }) },
-          h('img', { 'data-art': c.art, alt: '' }),
+          h('img', { src: '/art3d/' + c.art + '.webp', alt: '', class: 'g3d' }),
           h('b', {}, c.title), h('small', {}, c.sub)))),
       h('a', { class: 'extlink', href: 'https://www.chess.com/play/online', target: '_blank', rel: 'noopener' },
         h('span', { html: ic('link') }), h('span', {}, h('b', {}, 'Play on Chess.com'), h('small', {}, 'With your own chess.com account – opens in a new tab')), h('span', { html: ic('chevron-right') })),
@@ -61,7 +61,7 @@
     const joined = isPlayer();
     const canStart = G.host === me() || HM.isHost();
     return h('div', { class: 'globby' },
-      h('img', { class: 'lart', 'data-art': (CATALOG.find((c) => c.type === G.type) || {}).art, alt: '' }),
+      h('img', { class: 'lart g3d', src: '/art3d/' + ((CATALOG.find((c) => c.type === G.type) || {}).art || 'gamepad') + '.webp', alt: '' }),
       h('h3', {}, G.title),
       h('p', { class: 'muted' }, G.min === G.max ? `${G.min} players needed` : `${G.min}–${G.max} players`),
       h('div', { class: 'gplayers' }, ...G.players.map((p) => h('span', { class: 'gp' }, h('i', { style: `background:${HM.avatarBg(p.name)}` }, p.name[0]?.toUpperCase()), p.id === me() ? 'You' : p.name))),

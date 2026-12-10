@@ -978,3 +978,102 @@ body.theater .exitfs { display: none !important; }
 }
 .dock .dk.add { width: 64px; height: 54px; border-radius: 16px; background: transparent; color: var(--muted); margin: 0; box-shadow: none; }
 #btnAdd .ic { width: 22px; height: 22px; }
+
+@font-face { font-family: "Bricolage Grotesque"; src: url("/fonts/bricolage.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+/* =========================================================
+   Hoomie look v2 – "a cinema hall at home"
+   velvet aubergine instead of flat black, screen red, popcorn gold,
+   3D Fluent art (MIT, Microsoft) that breaks out of its cards
+   ========================================================= */
+:root {
+  --bg: #140c16;          /* velvet */
+  --bg2: #1a1020;
+  --panel: #21152a;       /* seat */
+  --panel2: #2b1d36;      /* raised seat */
+  --panel3: #392849;
+  --line: #3a2a47;
+  --text: #f8f0f3;
+  --muted: #b5a3bb;
+  --gold: #ffc24b;        /* popcorn */
+  --red: #f0203a;
+  --red2: #ff3d55;
+  --grad: linear-gradient(160deg, #ff4a5f 0%, #e3122d 100%);
+}
+body { font-family: "Bricolage Grotesque", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-optical-sizing: auto; }
+h1, h2, h3, .t, b { letter-spacing: -0.01em; }
+button.primary, .btn.primary { background: var(--grad); border: 0; color: #fff; font-weight: 700; box-shadow: 0 8px 22px -8px #f0203a99; }
+input, select, textarea { background: var(--bg2); border-color: var(--line); }
+
+/* hero: the start card with popcorn, clapper and tickets spilling over the edge */
+.startcard { position: relative; overflow: visible; margin-top: 40px; padding: 26px 18px 18px; border-radius: 26px;
+  background: radial-gradient(120% 90% at 100% 0%, #4a1f3a 0%, transparent 60%), var(--panel); border: 1px solid #ffffff14; }
+.startcard h2 { font-size: 30px; line-height: 1.05; font-weight: 800; margin: 0 0 8px; max-width: 62%; letter-spacing: -0.02em; }
+.startcard p { max-width: 60%; }
+.heroart { position: absolute; right: -6px; top: -42px; width: 46%; height: 170px; pointer-events: none; }
+.heroart img { position: absolute; filter: drop-shadow(0 14px 18px #0009); }
+.heroart .h1 { width: 58%; right: 34%; top: 26px; transform: rotate(-14deg); }
+.heroart .h2 { width: 66%; right: 0; top: 0; }
+.heroart .h3 { width: 40%; right: 46%; top: 104px; transform: rotate(10deg); }
+.quickjoin input { background: var(--bg); }
+
+/* two big choices, each with its object breaking out of the top */
+.quick.two { gap: 12px; margin-top: 30px; }
+.quick.two .qcard { position: relative; overflow: visible; padding: 64px 14px 14px; border-radius: 22px; border: 1px solid #ffffff12; min-height: 150px; justify-content: flex-end; }
+.quick.two .qcard:first-child { background: linear-gradient(180deg, #3b1624, #24131d); }
+.quick.two .qcard:last-child { background: linear-gradient(180deg, #14303a, #121c26); }
+.quick.two .qcard .a3d { position: absolute; top: -30px; right: 8px; width: 92px; height: 92px; aspect-ratio: 1; object-fit: contain; border-radius: 0; margin: 0; filter: drop-shadow(0 12px 14px #000a); }
+.quick.two .qcard b { font-size: 18px; font-weight: 800; }
+.quick.two .qcard small { color: #d9c9d6; opacity: .8; }
+.sect h3 { font-size: 18px; font-weight: 800; }
+
+/* create / add sheet: small 3D objects instead of line icons */
+.type .t3d { width: 40px; height: 40px; object-fit: contain; display: block; margin: 0 auto 4px; filter: drop-shadow(0 6px 8px #0008); }
+.type { background: var(--panel); border-color: var(--line); }
+.type.on { background: #3b1624; border-color: var(--red2); box-shadow: inset 0 0 0 1px var(--red2); color: #fff; }
+.ottform summary .s3d { width: 34px; height: 34px; object-fit: contain; }
+.extrarow .x3d { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 6px 8px #0008); }
+.extrarow button { background: var(--panel); }
+
+/* continue watching */
+.rthumb { border-radius: 18px; }
+
+/* empty room stage */
+.stage { background: radial-gradient(80% 70% at 50% 40%, #3a1830 0%, #1a0f1d 60%, #120a14 100%); }
+.emptyart { position: relative; width: 130px; height: 96px; margin: 0 auto 6px; }
+.emptyart img { position: absolute; filter: drop-shadow(0 12px 14px #000a); }
+.emptyart .e1 { width: 92px; left: 34px; top: 0; }
+.emptyart .e2 { width: 64px; left: 0; top: 32px; transform: rotate(-14deg); }
+.stage-empty .t { font-size: 22px; font-weight: 800; }
+
+/* games */
+.gcard { background: var(--panel); border: 1px solid var(--line); padding: 16px 8px 14px; }
+.gcard .g3d { width: 64px !important; height: 64px; aspect-ratio: 1; object-fit: contain; margin: 0 auto 8px !important; border-radius: 0 !important; filter: drop-shadow(0 8px 10px #000a); }
+.globby .lart.g3d { width: 96px; border-radius: 0; filter: drop-shadow(0 10px 14px #000a); }
+
+/* room chrome in velvet */
+.rhead { background: var(--bg); }
+.side { background: var(--bg2); }
+.dock { background: rgba(33, 21, 42, .96); border-color: #ffffff18; }
+.dk.on { background: #4a1426; }
+body.split .tiles, body.theater .tiles, body.theater .dock, body.split .dock { background: var(--bg2) !important; }
+.sheet { background: var(--panel); }
+
+/* minimise chat */
+.tabs { align-items: center; }
+.sideclose { flex: 0 0 38px !important; width: 38px; height: 34px; padding: 0 !important; margin-left: 2px; display: grid; place-items: center; background: var(--panel2); border-radius: 12px; }
+.sideclose .ic { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.sheet > * { flex-shrink: 0; }
+.startcard h2 { font-size: 28px; }
+/* chat minimise button pinned to the panel corner, tabs make room for it */
+.side { position: relative; }
+.tabs { padding-right: 52px !important; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.sideclose { position: absolute; top: 10px; right: 8px; z-index: 2; }
+@media (max-width: 520px) { .tabs button[data-tab="reactions"] { display: none; } .tabs button { padding: 8px 8px; } }
+/* phone held sideways (not full screen): chat is a drawer from the right, the movie gets the space */
+@media (max-width: 999px) and (max-height: 500px) and (orientation: landscape) {
+  body:not(.theater) .side { position: fixed; top: 0; right: 0; bottom: 0; left: auto; width: min(360px, 60vw); height: auto; z-index: 60; transform: translateX(105%); transition: transform .25s ease; box-shadow: -14px 0 40px #000c; display: flex; flex-direction: column; }
+  body.chatopen:not(.theater) .side { transform: none; }
+  body:not(.theater) .layout { display: block; overflow: hidden; }
+}
