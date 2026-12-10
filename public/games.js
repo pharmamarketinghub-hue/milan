@@ -359,6 +359,7 @@
 
   HM.onGame = (g) => {
     const wasNone = !G;
+    if (g && g.phase === 'over' && G && G.phase !== 'over') window.HoomieAds?.maybe('game', 0.6);
     if (g && G && g.type === 'draw' && G.type === 'draw' && drawing) { G = { ...g, strokes: G.strokes }; return; }
     G = g;
     if (g && wasNone && g.players.some((p) => p.id === me())) show(true);

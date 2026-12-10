@@ -1889,6 +1889,11 @@
       if (!m?.playing) $('#stage').classList.add('ctl-on');
     }, 250);
 
+    // read-only state for ads.js: is a movie playing for me, am I sharing, am I recording
+    window.HoomieRoom = {
+      watching: () => { try { return (mode !== 'none' && P.ready() && P.playing()) || !!(S.live && !S.live.paused && !local.screen && !local.file && !local.native); } catch { return false; } },
+      sharing: () => !!(local.screen || local.file || local.native) || pipOn || mwOn || !!rec,
+    };
     $('#btnMic').onclick = toggleMic;
     $('#btnCam').onclick = toggleCam;
     $('#btnScreen').onclick = () => startScreen();
