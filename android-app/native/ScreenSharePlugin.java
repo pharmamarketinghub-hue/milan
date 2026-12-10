@@ -2,6 +2,8 @@ package com.hoomie.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.provider.Settings;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
@@ -86,6 +88,9 @@ public class ScreenSharePlugin extends Plugin {
     private int fps = 20;
     private int quality = 72;
     private int width, height, dpi;
+    private int statusBarPx = 0;            // top strip cut from every frame (status bar icons)
+    private int savedFilter = -1;
+    private boolean hideNotifs = true;           // Do Not Disturb state to restore after sharing
     private int vdSize;                 // square virtual display: fits portrait AND landscape, no resize on rotation
     private volatile int[] crop = {0, 0, 2, 2}; // x, y, w, h of the real screen inside the square
     private long lastFrameAt = 0;
@@ -106,6 +111,7 @@ public class ScreenSharePlugin extends Plugin {
         maxSide = clamp(call.getInt("maxWidth", 1280), 480, 1920);
         fps = clamp(call.getInt("fps", 20), 5, 30);
         quality = clamp(call.getInt("quality", 72), 40, 92);
+        hideNotifs = call.getBoolean("privacy", true);
         if (Build.VERSION.SDK_INT >= 29 && getPermissionState("audio") != PermissionState.GRANTED) {
             requestPermissionForAlias("audio", call, "audioPermCallback");
             return;
@@ -127,6 +133,44 @@ public class ScreenSharePlugin extends Plugin {
         }
         Activity a = getActivity();
         if (a instanceof MainActivity) main.post(() -> ((MainActivity) a).setPipWanted(on));
+        call.resolve();
+    }
+
+    // ---------------------------------------------------------------- notification privacy
+    // While sharing: Do Not Disturb (alarms only) so no message pops up on the shared screen.
+    private void privacyOn() {
+        try {
+            NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 23 && nm.isNotificationPolicyAccessGranted()) {
+                savedFilter = nm.getCurrentInterruptionFilter();
+                if (savedFilter == NotificationManager.INTERRUPTION_FILTER_ALL || savedFilter == NotificationManager.INTERRUPTION_FILTER_UNKNOWN)
+                    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS);
+                else savedFilter = -1; // user already had DND on: leave it alone
+            }
+        } catch (Exception ignored) { savedFilter = -1; }
+    }
+    private void privacyOff() {
+        try {
+            if (savedFilter < 0) return;
+            NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 23 && nm.isNotificationPolicyAccessGranted()) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
+        } catch (Exception ignored) {}
+        savedFilter = -1;
+    }
+    @PluginMethod
+    public void privacyStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        boolean ok = false;
+        try { NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE); ok = Build.VERSION.SDK_INT < 23 || nm.isNotificationPolicyAccessGranted(); } catch (Exception ignored) {}
+        r.put("dnd", ok);
+        call.resolve(r);
+    }
+    @PluginMethod
+    public void openPrivacySettings(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception e) { call.reject("cannot open settings"); return; }
         call.resolve();
     }
 
@@ -161,7 +205,7 @@ public class ScreenSharePlugin extends Plugin {
     @PluginMethod
     public void info(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("build", 26);
+        r.put("build", 23);
         call.resolve(r);
     }
 
@@ -254,6 +298,7 @@ public class ScreenSharePlugin extends Plugin {
         }, main);
 
         running = true;
+        if (hideNotifs) privacyOn();
         capThread = new HandlerThread("milan-capture");
         capThread.start();
         capHandler = new Handler(capThread.getLooper());
@@ -322,8 +367,15 @@ public class ScreenSharePlugin extends Plugin {
         float sc = Math.min((float) vdSize / w, (float) vdSize / h);
         int cw = Math.max(2, Math.min(vdSize, Math.round(w * sc)) & ~1);
         int ch = Math.max(2, Math.min(vdSize, Math.round(h * sc)) & ~1);
-        crop = new int[] { (vdSize - cw) / 2, (vdSize - ch) / 2, cw, ch };
-        width = cw; height = ch;
+        // cut the status bar so viewers never see notification icons arriving
+        int sb = 0;
+        if (hideNotifs) {
+            try { int id = getContext().getResources().getIdentifier("status_bar_height", "dimen", "android"); if (id > 0) sb = getContext().getResources().getDimensionPixelSize(id); } catch (Exception ignored) {}
+        }
+        int sbs = Math.min(ch / 4, Math.round(sb * sc)) & ~1;
+        statusBarPx = sbs;
+        crop = new int[] { (vdSize - cw) / 2, (vdSize - ch) / 2 + sbs, cw, ch - sbs };
+        width = cw; height = ch - sbs;
     }
 
     private void resizeIfNeeded() {
@@ -414,7 +466,9 @@ public class ScreenSharePlugin extends Plugin {
     // ---------------------------------------------------------------- lifecycle
 
     private void stopInternal() {
+        boolean was = running;
         running = false;
+        if (was) privacyOff();
         vdSize = 0;
         if (audioRec != null) {
             try { audioRec.stop(); } catch (Exception ignored) {}
