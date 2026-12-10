@@ -10,13 +10,11 @@ const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
-const { GAMES, lobbyJoin, lobbyLeave, PREMIUM_TALK, puzzleImage } = require('./games');
+const { GAMES, lobbyJoin, lobbyLeave } = require('./games');
 const wallet = require('./wallet');
 
 const PORT = process.env.PORT || 3000;
 const MAX_USERS = Number(process.env.MAX_USERS) || 12;
-const PREMIUM_USERS = 25, PREMIUM_HOURS = 24;
-const ROOM_THEMES = ['classic', 'diwali', 'holi', 'valentine', 'night'];
 const ROOM_RE = /^[a-z0-9-]{3,32}$/;
 
 const app = express();
@@ -24,16 +22,8 @@ const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000, maxHttpBufferSize: 8e5 });
 
 app.disable('x-powered-by');
-const jsonSmall = express.json({ limit: '20kb' }), jsonBig = express.json({ limit: '250kb' });
-// only the admin web-app editor sends pictures; everything else stays small
-app.use((req, res, next) => (req.path === '/api/admin/webapps' || req.path === '/api/admin/promos' ? jsonBig : jsonSmall)(req, res, next));
+app.use(express.json({ limit: '20kb' }));
 app.set('trust proxy', 1);
-// Behind Cloudflare -> Render the real visitor IP is in CF-Connecting-IP (req.ip would be a Cloudflare edge)
-app.use((req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN', 'Strict-Transport-Security': 'max-age=15552000' });
-  next();
-});
-const clientIp = (req) => String(req.get('cf-connecting-ip') || req.ip || '').trim();
 /* ---------- two faces on one server: website (hoomie.in) and web app (app.hoomie.in) ---------- */
 const SITE_HOSTS = (process.env.SITE_HOSTS || 'hoomie.in,www.hoomie.in,site.localhost').split(',').map((h) => h.trim());
 const hostOf = (req) => String(req.headers.host || '').split(':')[0].toLowerCase();
@@ -72,9 +62,7 @@ app.post('/api/auth/google/begin', async (req, res) => {
   if (!GOOGLE_CLIENT_ID) return res.status(503).json({ error: 'Google login is not set up yet' });
   const guest = await wallet.auth(req).catch(() => null);
   const state = rnd();
-  // only same-site paths ('/x'), never '//host' or '/\host' (those would send the login code to another site)
-  const r0 = String(req.body?.ret || '/');
-  const ret = /^\/(?![\/\\])[^\s]*$/.test(r0) ? r0.slice(0, 300) : '/';
+  const ret = String(req.body?.ret || '/').startsWith('/') ? String(req.body.ret) : '/';
   gPending.set(state, { guest: guest?._id || null, app: !!req.body?.app, ret, nonce: rnd(), at: Date.now() });
   // the app opens this on the main domain so it leaves the WebView (Google blocks sign-in inside WebViews)
   const site = (process.env.SITE_ORIGIN || appBase(req).replace('://app.', '://'));
@@ -129,7 +117,7 @@ app.use((req, res, next) => {
   if (req.method !== 'GET') return next();
   // the Android app (older builds point at the main domain) always goes to the web app
   if (/com\.hoomie\.app/.test(String(req.get('x-requested-with') || '')) && !req.path.startsWith('/site/')) return res.redirect(302, appOrigin(req) + req.originalUrl);
-  if (req.path === '/ads.txt' || req.path === '/app-ads.txt') {
+  if (req.path === '/ads.txt') {
     const c = (process.env.ADSENSE_CLIENT || '').replace(/^ca-/, '');
     return res.type('text/plain').send(c ? `google.com, ${c}, DIRECT, f08c47fec0942fa0\n` : '');
   }
@@ -149,7 +137,6 @@ app.use((req, res, next) => {
   next();
 });
 app.use('/site', express.static(SITE_DIR));
-app.use('/art', express.static(path.join(__dirname, 'public', 'art'), { maxAge: '30d', immutable: true }));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
 /* ---------------- ICE / TURN ---------------- */
@@ -241,68 +228,20 @@ const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e);
 const needAcct = (fn) => wrap(async (req, res) => {
   const a = await wallet.auth(req);
   if (!a) return res.status(401).json({ error: 'Please sign in again', relogin: true });
-  if (a.banned && !req.path.startsWith('/api/me')) return res.status(403).json({ error: 'This account has been blocked. Contact teamhoomie@gmail.com', banned: true });
   return fn(req, res, a);
 });
 app.post('/api/account', wrap(async (req, res) => {
-  const r = await wallet.create(clientIp(req));
+  const r = await wallet.create(req.ip);
   if (r.error) return res.status(429).json(r);
   res.json(r);
 }));
-// small per-account settings that should follow the user to every device (next-meet date)
-app.post('/api/prefs', needAcct(async (req, res, a) => {
-  const meet = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.meet || '')) ? req.body.meet : '';
-  await wallet.setPrefs(a._id, { meet });
-  res.json({ ok: true, meet });
-}));
-const premium = require('./premium')({ app, wallet, needAcct });
-const adminApi = require('./admin')({
-  app, wallet, needAcct, wrap,
-  getRooms: () => rooms,
-  endRoom: (id, reason) => {
-    const r = rooms.get(id); if (!r) return false;
-    io.to(r.id).emit('room:ended', { reason }); io.in(r.id).disconnectSockets(true);
-    vbKill(r); rooms.delete(r.id); wallet.dropRoom(r.id).catch(() => {});
-    return true;
-  },
-});
-// the admin panel lives on its own link
-app.get(['/hoomie-admin', '/hoomie-admin/'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
-app.get(['/admin', '/admin.html'], (req, res) => res.redirect(302, '/hoomie-admin'));
-const social = require('./social')({ app, io, wallet, needAcct, wrap, cleanName: (n) => cleanName(n) });
-// Profile shown in rooms (name, emoji avatar, colour, short bio) – follows the account to every device
-const AV_COLORS = ['#e50914', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b', '#f5f5f4'];
-const cleanEmoji = (e) => { const g = [...new Intl.Segmenter().segment(String(e || '').replace(/[<>"'`&\\\s]/g, ''))][0]?.segment || ''; return g.length <= 16 ? g : ''; };
-const cleanColor = (c) => (AV_COLORS.includes(String(c)) ? String(c) : '');
-const AV_PICS = Array.from({ length: 18 }, (_, i) => 'p' + (i + 1));
-const cleanPic = (p) => (AV_PICS.includes(String(p)) ? String(p) : '');
-app.post('/api/profile', needAcct(async (req, res, a) => {
-  const b = req.body || {};
-  const f = {
-    pname: String(b.name || '').trim() ? cleanName(b.name) : '',
-    pemoji: cleanEmoji(b.emoji),
-    pcolor: cleanColor(b.color),
-    ppic: cleanPic(b.pic),
-    pbio: String(b.bio || '').replace(/[<>`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80),
-  };
-  await wallet.setPrefs(a._id, f);
-  res.json({ ok: true, profile: { name: f.pname, emoji: f.pemoji, color: f.pcolor, pic: f.ppic, bio: f.pbio } });
-}));
-// Delete this account (tokens, Google link, profile) – the person asked for it in Settings
-app.post('/api/account/delete', needAcct(async (req, res, a) => {
-  await wallet.removeAcct(a._id);
-  res.json({ ok: true });
-}));
-app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json({ ...wallet.publicAcct(a), premium: await premium.status(a), admin: adminApi.isAdmin(a), banned: !!a.banned }); }));
-app.post('/api/ad/start', needAcct(async (req, res, a) => ((await adminApi.getSettings()).rewardAds ? res.json(await wallet.adStart(a)) : res.status(403).json({ error: 'Earning tokens with ads is paused right now' }))));
+app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'no-store'); res.json(wallet.publicAcct(a)); }));
+app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.adStart(a))));
 app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
 app.get('/api/ads-config', (req, res) => res.json({
-  // Real Hoomie rewarded unit (AdMob app ca-app-pub-9915036948632001~4415002003).
-  // Builds before 25 still carry Google's TEST app id, so they keep using the test unit.
-  admobRewarded: process.env.ADMOB_REWARDED_ID || 'ca-app-pub-9915036948632001/3881357379',
-  admobTesting: false,
-  admobTestUnit: 'ca-app-pub-3940256099942544/5224354917',
-  admobMinBuild: 25,
+  // Google's public TEST ids until the real AdMob unit is set in Render env vars
+  admobRewarded: process.env.ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917',
+  admobTesting: !process.env.ADMOB_REWARDED_ID,
   adsenseClient: process.env.ADSENSE_CLIENT || null,
 }));
 
@@ -310,35 +249,26 @@ app.get('/api/ads-config', (req, res) => res.json({
 app.post('/api/rooms/:id/extend', needAcct(async (req, res, a) => {
   const r = await getRoom(String(req.params.id).toLowerCase());
   if (!r) return res.status(404).json({ error: 'This room has ended' });
-  const prem = await premium.isPremium(a);
-  const free = prem || !(await adminApi.getSettings()).tokens; // admin can switch tokens off: rooms are free
-  const pay = free ? { ok: true, tokens: a.tokens } : await wallet.spend(a, wallet.ROOM_COST);
+  const pay = await wallet.spend(a, wallet.ROOM_COST);
   if (pay.error) return res.status(402).json(pay);
-  const hrs = prem ? PREMIUM_HOURS : wallet.ROOM_HOURS;
-  r.expiresAt = Math.max(r.expiresAt || Date.now(), Date.now()) + hrs * 3600000;
+  r.expiresAt = Math.max(r.expiresAt || Date.now(), Date.now()) + wallet.ROOM_HOURS * 3600000;
   r.warned = false;
   await wallet.saveRoom(roomRecord(r)).catch(() => {});
   io.to(r.id).emit('meta', roomMeta(r));
-  sys(r, `Room extended by ${hrs} hours ⏳`);
+  sys(r, `Room extended by ${wallet.ROOM_HOURS} hours ⏳`);
   res.json({ ...pay, expiresAt: r.expiresAt });
 }));
 
 // Create a named room with settings (from the "Create Room" screen) – costs tokens
 app.post('/api/rooms', needAcct(async (req, res, acct) => {
   const b = req.body || {};
-  const prem = await premium.isPremium(acct);
-  const cfg = await adminApi.getSettings();
-  const pay = prem || !cfg.tokens ? { ok: true, tokens: acct.tokens } : await wallet.spend(acct, wallet.ROOM_COST);
+  const pay = await wallet.spend(acct, wallet.ROOM_COST);
   if (pay.error) return res.status(402).json(pay);
-  const id = newRoomId();
+  const id = await newRoomId();
   const room = makeRoom(id);
-  room.name = String(b.name || '').replace(/[<>"'`&\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Watch Party';
+  room.name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Watch Party';
   room.private = !!b.private;
-  room.key = room.private ? crypto.randomBytes(6).toString('hex') : null;
-  room.listed = !room.private && !!b.live && cfg.liveRooms !== false;
-  room.cat = LIVE_CATS.includes(b.cat) ? b.cat : 'hangout';
-  room.desc = String(b.desc || '').replace(/[<>`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  if (room.listed) room.listedAt = Date.now();
+  room.key = room.private ? String(crypto.randomInt(1000, 10000)) : null; // 4-digit PIN
   room.chatOn = b.chat !== false;
   room.reactionsOn = b.reactions !== false;
   const sched = Number(b.scheduledAt);
@@ -347,45 +277,16 @@ app.post('/api/rooms', needAcct(async (req, res, acct) => {
     const it = await normalizeItem(b.item);
     if (it && it.kind !== 'file') { setMedia(room, it); room.media.playing = false; }
   }
-  room.expiresAt = Date.now() + (prem ? PREMIUM_HOURS : wallet.ROOM_HOURS) * 3600000;
+  room.expiresAt = Date.now() + wallet.ROOM_HOURS * 3600000;
   room.owner = acct._id;
-  room.prem = prem;
-  room.max = prem ? PREMIUM_USERS : MAX_USERS;
-  if (ROOM_THEMES.includes(b.theme)) room.theme = b.theme;
   rooms.set(id, room);
   await wallet.saveRoom(roomRecord(room)).catch(() => {});
   res.json({ id, key: room.key, name: room.name, expiresAt: room.expiresAt, tokens: pay.tokens });
 }));
 
-// Live rooms: public rooms whose host chose "Go Live". Anyone can find and join them.
-const REPORT_LIMIT = 3;
-const LIVE_CATS = ['hangout', 'movies', 'music', 'gaming', 'cricket', 'chat', 'hindi'];
-app.get('/api/live', (req, res, next) => { adminApi.getSettings().then((c) => (c.liveRooms === false ? res.set('Cache-Control', 'no-store').json({ rooms: [], off: true }) : next())).catch(() => next()); });
-app.get('/api/live', (req, res) => {
-  res.set('Cache-Control', 'no-store');
-  const now = Date.now();
-  const list = [...rooms.values()]
-    .filter((r) => r.listed && !r.private && (r.users.size > 0 || fun.ghostLive(r)) && (!r.expiresAt || r.expiresAt > now) && (r.reports?.size || 0) < REPORT_LIMIT)
-    .map((r) => {
-      const m = r.media || {};
-      const host = r.users.get(r.hostId);
-      let what = 'Hanging out';
-      if (r.live) what = r.live.kind === 'file' ? 'Streaming a movie' : 'Sharing screen';
-      else if (r.game) what = 'Playing ' + (r.game.title || 'a game');
-      else if (m.kind && m.kind !== 'none') what = (m.playing ? '▶ ' : '⏸ ') + (m.title || 'Watching');
-      if (!r.users.size) what = '👻 Only ghosts are watching · ' + (m.title || 'a movie');
-      return { id: r.id, name: r.name, cat: r.cat || 'hangout', desc: r.desc || '', users: r.users.size, ghosts: (r.ghosts || []).length, max: r.max || MAX_USERS, featured: false, what: String(what).slice(0, 90), thumb: m.kind === 'youtube' ? m.thumb || null : null, kind: r.live ? 'screen' : r.game ? 'game' : m.kind || 'none', host: host ? host.name : '', av: host ? host.av || null : null, since: r.listedAt || now };
-    })
-    .sort((a, b) => (b.featured - a.featured) || b.users - a.users || b.since - a.since)
-    .slice(0, 40);
-  res.json({ rooms: list });
-});
-
 app.get('/api/rooms/:id', wrap(async (req, res) => {
   const r = await getRoom(String(req.params.id).toLowerCase());
   if (!r) return res.json({ exists: false });
-  // a private room shows its name and head-count only to people who hold the invite key
-  if (r.private && String(req.query.k || '') !== r.key) return res.json({ exists: true, name: 'Private room', private: true, users: 0 });
   res.json({ exists: true, name: r.name, private: r.private, users: r.users.size, expiresAt: r.expiresAt });
 }));
 
@@ -427,27 +328,15 @@ const APK_URL = process.env.APK_URL || 'https://github.com/pharmamarketinghub-hu
 // In the web app, "get the app" goes to the website's download page (ads + countdown), not straight to the APK
 app.get('/app', (req, res) => res.redirect(302, (process.env.SITE_ORIGIN || (hostOf(req).endsWith('localhost') ? `http://site.localhost:${String(req.headers.host).split(':')[1] || ''}` : 'https://hoomie.in')) + '/download'));
 
-// Room page with link-preview tags (WhatsApp / Telegram show the room name and a picture)
-const ROOM_HTML = fsP.readFileSync(path.join(__dirname, 'public', 'room.html'), 'utf8');
-const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-app.get('/r/:id', wrap(async (req, res) => {
-  let title = 'Join me on Hoomie 🍿';
-  try {
-    const r = await getRoom(String(req.params.id).toLowerCase());
-    if (r && (!r.private || String(req.query.k || '') === r.key)) title = `Join “${r.name}” on Hoomie 🍿`;
-  } catch {}
-  const desc = 'Watch together in sync, video call, chat and play games. Tap to join – no signup needed.';
-  const img = 'https://hoomie.in/site/img/og.jpg';
-  const tags = `<meta property="og:type" content="website"><meta property="og:site_name" content="Hoomie"><meta property="og:title" content="${escHtml(title)}"><meta property="og:description" content="${escHtml(desc)}"><meta property="og:image" content="${img}"><meta name="twitter:card" content="summary_large_image"><meta name="description" content="${escHtml(desc)}">`;
-  res.set('Cache-Control', 'no-store');
-  res.type('html').send(ROOM_HTML.replace('</title>', '</title>\n' + tags));
-}));
+app.get('/r/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'room.html')));
 
 /* ---------------- Shared virtual browser (Hyperbeam) ---------------- */
 const HB_BASES = process.env.HB_BASE ? [process.env.HB_BASE] : ['https://engine.hyperbeam.com/v0', 'https://enginetest.hyperbeam.com/v0'];
 let hbBase = HB_BASES[0];
 const hbKey = () => String(process.env.HB_API_KEY || '').trim();
 // Free plan allows only one running browser: close ones no room is using (e.g. left over after a restart)
+// Picture size by the opener's internet: smaller picture = less data = smoother on slow networks
+const VB_PROFILES = { hd: { width: 1280, height: 720, fps: 30 }, mid: { width: 1024, height: 576, fps: 24 }, low: { width: 854, height: 480, fps: 24 } };
 async function vbReapOrphans() {
   const inUse = new Set([...rooms.values()].filter((r) => r.users.size).map((r) => r.vb?.session_id).filter(Boolean));
   for (const r of rooms.values()) if (r.vb && !r.users.size) r.vb = null;
@@ -470,7 +359,7 @@ async function vbReapOrphans() {
 async function vbCreate(room, url, retried) {
   const body = JSON.stringify({
     start_url: url || 'https://www.google.com', region: process.env.HB_REGION || 'AS', search_engine: 'google', adblock: true,
-    width: 1024, height: 576, fps: 24, quality: { mode: 'smooth' },
+    ...(VB_PROFILES[room.vbProfile] || VB_PROFILES.mid), quality: { mode: 'smooth' },
     tag: 'hoomie-' + room.id, tenant_id: room.id,
     timeout: { inactive: 15 * 60, offline: 3 * 60, absolute: 4 * 3600, warning: 60 },
   });
@@ -501,7 +390,7 @@ const vbPublic = (room) => (room.vb ? { embedUrl: room.vb.embed_url, by: room.vb
 
 /* ---------------- Rooms ---------------- */
 const rooms = new Map();
-const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner, listed: !!r.listed, cat: r.cat || 'hangout', desc: r.desc || '', prem: !!r.prem, max: r.max || MAX_USERS, theme: r.theme || 'classic' });
+const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner });
 // Find a live room, or bring a paid one back after a server restart
 async function getRoom(id) {
   const live = rooms.get(id);
@@ -511,7 +400,7 @@ async function getRoom(id) {
   if (!m) return null;
   if (rooms.has(id)) return rooms.get(id);
   const r = makeRoom(id);
-  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner, listed: !!m.listed && !m.private, listedAt: m.listed ? Date.now() : null, cat: m.cat || 'hangout', desc: m.desc || '', prem: !!m.prem, max: m.max || MAX_USERS, theme: m.theme || 'classic' });
+  Object.assign(r, { name: m.name, private: m.private, key: m.key, chatOn: m.chatOn, reactionsOn: m.reactionsOn, scheduledAt: m.scheduledAt || null, expiresAt: m.expiresAt, owner: m.owner });
   rooms.set(id, r);
   return r;
 }
@@ -534,13 +423,17 @@ setInterval(() => {
   }
 }, 30000).unref();
 
-function newRoomId() {
+// Room codes: 6 digits, easy to read out on a call ("482 913"). Old letter codes keep working.
+async function newRoomId() {
+  for (let i = 0; i < 40; i++) {
+    const id = String(crypto.randomInt(100000, 1000000));
+    if (rooms.has(id)) continue;
+    const old = await wallet.loadRoom(id).catch(() => null);
+    if (old && (!old.expiresAt || old.expiresAt > Date.now())) continue;
+    return id;
+  }
   const a = 'abcdefghjkmnpqrstuvwxyz23456789';
-  let id;
-  do {
-    id = Array.from(crypto.randomBytes(7), (b) => a[b % a.length]).join('');
-  } while (rooms.has(id));
-  return id;
+  return Array.from(crypto.randomBytes(8), (b) => a[b % a.length]).join('');
 }
 
 function makeRoom(id) {
@@ -569,7 +462,7 @@ function makeRoom(id) {
 }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const cleanName = (n) => String(n || '').replace(/[<>"'`&\\]/g, '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Guest';
+const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Guest';
 const curPos = (m) => (m.playing ? m.position + ((Date.now() - m.updatedAt) / 1000) * (m.rate || 1) : m.position);
 
 function setMedia(room, item) {
@@ -593,9 +486,6 @@ function pushChat(room, msg) {
 function sys(room, text) {
   pushChat(room, { id: crypto.randomUUID(), system: true, text, ts: Date.now() });
 }
-
-/* ---------------- fun: soundboard, Shhh!, intermission, guess the ending, ghosts, XP & ranks ---------------- */
-const fun = require('./fun')({ app, io, wallet, rooms, needAcct, adminApi, curPos, emitMedia, sys });
 
 function next(room, by) {
   if (room.queue.length) {
@@ -664,7 +554,7 @@ async function normalizeItem(item) {
   return null;
 }
 
-const roomMeta = (r) => ({ name: r.name, desc: r.desc || '', prem: !!r.prem, max: r.max || MAX_USERS, theme: r.theme || 'classic', cat: r.cat || 'hangout', private: r.private, listed: !!r.listed, hidden: (r.reports?.size || 0) >= REPORT_LIMIT, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS });
+const roomMeta = (r) => ({ name: r.name, private: r.private, chat: r.chatOn, reactions: r.reactionsOn, waitAll: r.waitAll, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt || null, roomCost: wallet.ROOM_COST, roomHours: wallet.ROOM_HOURS });
 
 /* ---------- games ---------- */
 function gameView(room, uid) {
@@ -672,20 +562,12 @@ function gameView(room, uid) {
   if (!g) return null;
   const G = GAMES[g.type];
   return {
-    type: g.type, title: G.title, phase: g.phase, min: g.min, max: g.max, winner: g.winner, msg: g.msg, host: g.host, mode: g.mode,
+    type: g.type, title: G.title, phase: g.phase, min: g.min, max: g.max, winner: g.winner, msg: g.msg, host: g.host,
     players: g.players.map((id) => ({ id, name: room.users.get(id)?.name || 'Left' })),
     ...(g.phase === 'lobby' ? {} : G.view(g, uid)),
   };
 }
-// photos people upload for the Jigsaw Puzzle game
-app.get('/gimg/:id', (req, res) => {
-  const p = puzzleImage(req.params.id);
-  if (!p) return res.status(404).end();
-  res.set({ 'Content-Type': p.type, 'Cache-Control': 'private, max-age=43200', 'X-Content-Type-Options': 'nosniff' });
-  res.end(p.buf);
-});
 function sendGame(room) {
-  try { fun.onGame(room); } catch {}
   for (const id of room.users.keys()) io.to(id).emit('game', gameView(room, id));
 }
 function closeGame(room) {
@@ -712,17 +594,11 @@ function autoResume(room) {
 }
 
 function publicUser(u) {
-  return { id: u.id, name: u.name, uname: u.uname || '', mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData, av: u.av || null, hand: !!u.hand, speak: !!u.speak, prem: !!u.prem, rk: u.rk || '' };
+  return { id: u.id, name: u.name, mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData };
 }
 
 /* ---------------- Sockets ---------------- */
 io.on('connection', (socket) => {
-  const premiumSocket = async () => { if (!socket.data.acct) return false; const a = await wallet.get(socket.data.acct).catch(() => null); return premium.isPremium(a).catch(() => false); };
-  socket.on('hello', async (creds, cb) => {
-    if (typeof cb !== 'function') cb = () => {};
-    const a = await social.hello(socket, creds || {}).catch(() => null);
-    cb(a ? { ok: true, uname: a.uname || '' } : { ok: false });
-  });
   let room = null;
   const hitMap = {};
   const me = () => room && room.users.get(socket.id);
@@ -738,7 +614,7 @@ io.on('connection', (socket) => {
 
   socket.on('time', (cb) => typeof cb === 'function' && cb(Date.now()));
 
-  socket.on('join', async ({ roomId, name, key, uid, av } = {}, cb) => {
+  socket.on('join', async ({ roomId, name, key } = {}, cb) => {
     if (typeof cb !== 'function') cb = () => {};
     if (room) return cb({ error: 'Already joined' });
     roomId = String(roomId || '').toLowerCase();
@@ -746,27 +622,18 @@ io.on('connection', (socket) => {
     const r = await getRoom(roomId);
     if (!r) return cb({ error: 'This room has ended or does not exist. Create a new room from the home screen.', ended: true });
     if (room) return cb({ error: 'Already joined' });
-    if (r.private && key !== r.key) return cb({ error: 'This is a private room – you can only join with the invite link.' });
-    if (r.users.size >= (r.max || MAX_USERS)) return cb({ error: `Room is full (max ${r.max || MAX_USERS} people)` });
-    const did = String(uid || '').slice(0, 40);
-    if (did && r.banned && r.banned.has(did)) return cb({ error: 'The host removed you from this room.' });
+    if (r.private && String(key || '') !== String(r.key)) return cb({ error: key ? 'Wrong PIN – ask the host for the room PIN.' : 'This room has a PIN – ask the host for it.', needPin: true });
+    if (r.users.size >= MAX_USERS) return cb({ error: `Room is full (max ${MAX_USERS} people)` });
     rooms.set(roomId, r);
     if (r.cleanup) {
       clearTimeout(r.cleanup);
       r.cleanup = null;
     }
     room = r;
-    const user = { id: socket.id, name: cleanName(name), mic: false, cam: false, streams: {}, lowData: false, did, av: av && typeof av === 'object' ? { e: cleanEmoji(av.e), c: cleanColor(av.c), p: cleanPic(av.p) } : null };
-    if (socket.data.acct) {
-      const acc = await wallet.get(socket.data.acct).catch(() => null);
-      if (acc?.uname) user.uname = acc.uname;
-      user.acct = socket.data.acct;
-      user.prem = false; // no paid badges – everything is free
-    }
+    const user = { id: socket.id, name: cleanName(name), mic: false, cam: false, streams: {}, lowData: false };
     room.users.set(socket.id, user);
     if (!room.hostId || !room.users.has(room.hostId)) room.hostId = socket.id;
     socket.join(roomId);
-    social.enter(socket, room);
     cb({
       you: socket.id,
       users: [...room.users.values()].map(publicUser),
@@ -787,17 +654,13 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('user-joined', publicUser(user));
     socket.emit('game', gameView(room, socket.id));
     sys(room, `${user.name} joined`);
-    try { fun.onJoin(room, user, socket); } catch (e) { console.warn('fun.onJoin', e); }
   });
 
   socket.on('user:update', (u = {}) => {
     const self = me();
     if (!self) return;
-    // Live rooms: strangers speak only after the host lets them (raise hand)
-    const gated = room.listed && socket.id !== room.hostId && !self.speak;
-    if (typeof u.mic === 'boolean') self.mic = gated ? false : u.mic;
-    if (typeof u.cam === 'boolean') self.cam = gated ? false : u.cam;
-    if (gated && (u.mic || u.cam)) socket.emit('toast', '✋ Raise your hand – the host lets you talk in Live rooms');
+    if (typeof u.mic === 'boolean') self.mic = u.mic;
+    if (typeof u.cam === 'boolean') self.cam = u.cam;
     if (typeof u.lowData === 'boolean') self.lowData = u.lowData;
     if (u.streams && typeof u.streams === 'object') {
       const s = {};
@@ -818,11 +681,6 @@ io.on('connection', (socket) => {
     if (!it || !room) return;
     setMedia(room, it);
     emitMedia(room, me()?.name, 'load');
-    // watch history (shown to Premium members): what you watched, with whom, in which room
-    if (it.kind !== 'none' && it.title) {
-      const names = [...room.users.values()].map((u) => u.name);
-      for (const u of room.users.values()) if (u.acct) premium.addHistory(u.acct, { title: String(it.title).slice(0, 120), kind: it.kind, thumb: it.thumb || null, room: room.name, with: names.filter((n) => n !== u.name).slice(0, 4) }).catch(() => {});
-    }
   });
 
   socket.on('media:ctl', ({ action, position, rate } = {}) => {
@@ -952,60 +810,15 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('react', r);
   });
 
-  // Cinema hall mode: throw popcorn / tomatoes / hearts / confetti at the screen
-  const THROWS = new Set(['popcorn', 'tomato', 'heart', 'confetti', 'rose']);
-  fun.events(socket, { room: () => room, me, limited });
-  socket.on('cinema:throw', (item) => {
-    const self = me();
-    let to = null;
-    if (item && typeof item === 'object') { to = room && room.users.has(item.to) && item.to !== socket.id ? item.to : null; item = item.item; }
-    if (!self || !THROWS.has(item) || limited(20) || !room.reactionsOn) return;
-    const r = room; // admin can switch the cinema hall off for everyone
-    adminApi.getSettings().then((c) => { if (c.cinema !== false) io.to(r.id).emit('cinema:throw', { item, from: socket.id, name: self.name, x: Math.random(), to, toName: to ? r.users.get(to)?.name : null }); }).catch(() => {});
-    if (self.acct) fun.bump(self.acct, { sthrow: 1 });
-  });
-
-  // Live rooms: anyone inside can report; after REPORT_LIMIT different people report, the room leaves the Live list
-  socket.on('room:report', ({ reason } = {}, cb) => {
-    if (typeof cb !== 'function') cb = () => {};
-    if (!room || !room.listed) return cb({ error: 'Only Live rooms can be reported' });
-    const me = room.users.get(socket.id);
-    const who = (me && me.did) || socket.handshake.address || socket.id;
-    (room.reports ||= new Set()).add(who);
-    const why = String(reason || '').replace(/[<>]/g, '').slice(0, 120);
-    console.warn(`[report] room=${room.id} name="${room.name}" count=${room.reports.size} reason="${why}"`);
-    if (room.reports.size >= REPORT_LIMIT && room.listed) {
-      room.listed = false;
-      sys(room, 'This room was removed from Live after several reports.');
-      io.to(room.id).emit('meta', roomMeta(room));
-      wallet.saveRoom(roomRecord(room)).catch(() => {});
-    }
-    cb({ ok: true });
-  });
-  socket.on('host:live', ({ on } = {}) => {
-    if (!room || socket.id !== room.hostId || room.private) return;
-    if ((room.reports?.size || 0) >= REPORT_LIMIT) return socket.emit('toast', 'This room was reported and cannot go Live again.');
-    room.listed = !!on;
-    if (room.listed && !room.listedAt) room.listedAt = Date.now();
-    io.to(room.id).emit('meta', roomMeta(room));
-    sys(room, room.listed ? 'The host made this room Live 🔴 – anyone can find and join it.' : 'The host took this room off Live.');
-    wallet.saveRoom(roomRecord(room)).catch(() => {});
-  });
   socket.on('host:set', ({ hostOnly } = {}) => {
     if (!room || socket.id !== room.hostId) return;
     room.hostOnly = !!hostOnly;
     io.to(room.id).emit('host', { hostId: room.hostId, hostOnly: room.hostOnly });
   });
 
-  socket.on('room:theme', async ({ theme } = {}) => {
-    if (!room || socket.id !== room.hostId || !ROOM_THEMES.includes(theme)) return;
-    room.theme = theme;
-    io.to(room.id).emit('meta', roomMeta(room));
-    wallet.saveRoom(roomRecord(room)).catch(() => {});
-  });
   socket.on('room:settings', (s = {}) => {
     if (!room || socket.id !== room.hostId) return;
-    if (typeof s.name === 'string' && s.name.trim()) room.name = s.name.replace(/[<>"'`&\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || room.name;
+    if (typeof s.name === 'string' && s.name.trim()) room.name = s.name.replace(/\s+/g, ' ').trim().slice(0, 40);
     if (typeof s.chat === 'boolean') room.chatOn = s.chat;
     if (typeof s.reactions === 'boolean') room.reactionsOn = s.reactions;
     if (typeof s.waitAll === 'boolean') room.waitAll = s.waitAll;
@@ -1016,17 +829,10 @@ io.on('connection', (socket) => {
 
   /* ----- games ----- */
   const nameOf = (id) => room?.users.get(id)?.name || 'Koi';
-  socket.on('game:new', async ({ type, mode } = {}) => {
+  socket.on('game:new', ({ type, mode } = {}) => {
     if (!room || !GAMES[type] || limited(6, 4000)) return;
     if (room.game && room.game.phase === 'play' && room.game.players.length) {
       if (socket.id !== room.hostId && socket.id !== room.game.host) return socket.emit('toast', 'A game is already running');
-    }
-    // Changing the Couple Corner mode in the lobby keeps everyone who already joined
-    if (room.game && room.game.type === type && room.game.phase === 'lobby' && mode) {
-      if (socket.id !== room.game.host && socket.id !== room.hostId) return socket.emit('toast', 'The game host picks the mode');
-      const probe = GAMES[type].create(room, socket.id, { mode });
-      room.game.mode = probe.mode;
-      return sendGame(room);
     }
     if (room.game) clearTimeout(room.game._t);
     const g = GAMES[type].create(room, socket.id, { mode });
@@ -1055,11 +861,10 @@ io.on('connection', (socket) => {
     GAMES[g.type].start(g, room, () => sendGame(room));
     sendGame(room);
   });
-  socket.on('game:act', async (a = {}) => {
+  socket.on('game:act', (a = {}) => {
     const g = room?.game;
     if (!g || limited(40, 3000)) return;
     const err = GAMES[g.type].act(g, socket.id, a, () => sendGame(room), nameOf);
-    if (g.phase !== 'over') g._awarded = false;
     if (err) socket.emit('toast', err);
     sendGame(room);
   });
@@ -1085,41 +890,10 @@ io.on('connection', (socket) => {
     if (!room || !st || !Array.isArray(st.p) || limited(60, 2000)) return;
     socket.to(room.id).emit('doodle', { p: st.p.slice(0, 200), c: String(st.c || '#ff2d3d').slice(0, 9), w: Math.min(20, Number(st.w) || 4) });
   });
-  // couple: both hold the heart at the same time → it "connects"
-  socket.on('touch', ({ down } = {}) => {
-    const self = me();
-    if (!self || limited(20, 5000)) return;
-    room.touching ||= new Set();
-    if (down) room.touching.add(socket.id); else room.touching.delete(socket.id);
-    for (const id of room.touching) if (!room.users.has(id)) room.touching.delete(id);
-    io.to(room.id).emit('touch', { ids: [...room.touching], match: room.touching.size >= 2 });
-  });
-  socket.on('goodnight', () => {
-    const self = me();
-    if (!self || limited(2, 10000)) return;
-    io.to(room.id).emit('goodnight', { from: socket.id, name: self.name });
-  });
-  socket.on('hand', ({ up } = {}) => {
-    const self = me();
-    if (!self || !room.listed || limited(6, 5000)) return;
-    self.hand = !!up;
-    io.to(room.id).emit('user-updated', publicUser(self));
-    if (up && room.hostId) io.to(room.hostId).emit('toast', `✋ ${self.name} wants to talk`);
-  });
-  socket.on('hand:allow', ({ id, ok } = {}) => {
-    if (!room || socket.id !== room.hostId) return;
-    const u = room.users.get(id);
-    if (!u) return;
-    u.speak = !!ok; u.hand = false;
-    if (!ok) { u.mic = false; u.cam = false; io.to(id).emit('force-mute'); }
-    io.to(room.id).emit('user-updated', publicUser(u));
-    io.to(id).emit('toast', ok ? '🎤 The host let you talk – turn on your mic' : 'The host turned off your mic');
-  });
-  socket.on('nudge', ({ to } = {}) => {
+  socket.on('nudge', () => {
     const self = me();
     if (!self || limited(4, 5000)) return;
-    if (to && room.users.has(to) && to !== socket.id) io.to(to).emit('nudge', { name: self.name });
-    else socket.to(room.id).emit('nudge', { name: self.name });
+    socket.to(room.id).emit('nudge', { name: self.name });
   });
   socket.on('chat:voice', ({ data, dur } = {}) => {
     const self = me();
@@ -1168,16 +942,6 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('watchlist', room.watchlist);
   });
 
-  socket.on('host:remove', (id) => {
-    if (!room || socket.id !== room.hostId || id === socket.id || !room.users.has(id)) return;
-    const u = room.users.get(id);
-    (room.banned ||= new Set());
-    if (u.did) room.banned.add(u.did);
-    sys(room, `${u.name} was removed by the host`);
-    const target = io.sockets.sockets.get(id);
-    if (target) { target.emit('kicked'); setTimeout(() => target.disconnect(true), 300); }
-  });
-
   socket.on('host:transfer', (id) => {
     if (!room || socket.id !== room.hostId || !room.users.has(id)) return;
     room.hostId = id;
@@ -1185,7 +949,7 @@ io.on('connection', (socket) => {
     sys(room, `${room.users.get(id).name} is now the host`);
   });
 
-  socket.on('vb:start', async ({ url } = {}, cb) => {
+  socket.on('vb:start', async ({ url, net } = {}, cb) => {
     if (typeof cb !== 'function') cb = () => {};
     if (!room || !canControl() || limited(3)) return cb({ error: 'Not allowed' });
     if (!process.env.HB_API_KEY) return cb({ error: 'Shared browser is not set up yet' });
@@ -1195,6 +959,7 @@ io.on('connection', (socket) => {
     if (r.vb) return cb({ ok: true, vb: vbPublic(r) });
     if (r.vbStarting) return cb({ error: 'Starting… please wait' });
     r.vbStarting = true;
+    r.vbProfile = net === 'hd' || net === 'low' ? net : 'mid';
     try {
       const vm = await vbCreate(r, u);
       const who = r.users.get(socket.id)?.name || 'Someone';
@@ -1221,13 +986,11 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    social.gone(socket);
     if (!room) return;
     const r = room;
     const self = r.users.get(socket.id);
     r.users.delete(socket.id);
     room = null;
-    try { fun.onLeave(r, self); } catch {}
     socket.to(r.id).emit('user-left', socket.id);
     r.buffering.delete(socket.id);
     autoResume(r);
@@ -1253,7 +1016,7 @@ io.on('connection', (socket) => {
       // paid rooms stay until their time runs out (they come back from the DB after a restart)
       r.cleanup = setTimeout(() => {
         if (r.users.size === 0) { vbKill(r); rooms.delete(r.id); }
-      }, (fun.ghostLive(r) ? 60 : 10) * 60 * 1000);
+      }, 10 * 60 * 1000);
     }
   });
 });
