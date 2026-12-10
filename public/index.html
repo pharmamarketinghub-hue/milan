@@ -90,14 +90,13 @@
   <div class="recent" id="recent"></div>
 
   <div class="sect"><h3>What do you want to do?</h3></div>
-  <div class="quick">
-    <button class="qcard art" data-go="create" data-type="youtube"><img data-art="watch" alt=""><b>Watch Together</b><small>YouTube & music</small></button>
-    <button class="qcard art" data-go="create" data-type="file"><img data-art="movie" alt=""><b>Movie / Show</b><small>Your own file</small></button>
-    <button class="qcard art" data-go="create" data-type="screen"><img data-art="screen" alt=""><b>Screen Share</b><small>Any app or site</small></button>
-    <button class="qcard art" data-go="create" data-type="games"><img data-art="games" alt=""><b>Games</b><small>Ludo, Chess…</small></button>
+  <div class="quick two">
+    <button class="qcard art big" data-go="create" data-type="youtube"><img data-art="movie" alt=""><b>Movie / Show</b><small>YouTube, your file, screen, browser, Netflix…</small></button>
+    <button class="qcard art big" data-go="create" data-type="games"><img data-art="games" alt=""><b>Games</b><small>Chess, Ludo, Draw &amp; Guess…</small></button>
   </div>
 
-  <div class="sect"><h3>For long-distance couples</h3></div>
+  <div class="hidden" aria-hidden="true">
+  
   <div class="meet" id="meetCard">
     <div class="meet-l">
       <small>NEXT MEET</small>
@@ -115,6 +114,8 @@
     <button type="button" data-tool="voice"><img data-art="voice" alt=""><b>Voice Notes</b><small>Talk instead of typing</small></button>
   </div>
 
+  </div>
+
   <a class="appcta" href="/app" id="appCta">
     <img src="/icons/icon-192.png" alt="">
     <div><b>Hoomie for Android</b><small>Share your phone screen and any app’s sound</small></div>
@@ -128,11 +129,21 @@
   <div class="pad">
     <label class="lbl">Room name</label>
     <input id="roomName" maxlength="40" value="Movie Night">
-    <div class="types" id="types">
-      <button class="type" data-type="file"><i class="ic img i-movie lg"></i>Movie / Show</button>
+    <label class="lbl" id="watchLbl">What will you watch?</label>
+    <div class="types five" id="types">
       <button class="type on" data-type="youtube"><svg class="ic lg"><use href="/icons.svg#i-play"/></svg>YouTube</button>
-      <button class="type" data-type="link"><i class="ic img i-link lg"></i>Other Link</button>
-      <button class="type" data-type="browser"><svg class="ic lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>Browser</button>
+      <button class="type" data-type="file"><i class="ic img i-movie lg"></i>My file</button>
+      <button class="type" data-type="screen"><i class="ic img i-screen lg"></i>Screen share</button>
+      <button class="type" data-type="browser"><svg class="ic lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Browser</button>
+      <button class="type" data-type="ott"><svg class="ic lg"><use href="/icons.svg#i-tv"/></svg>Netflix &amp; more</button>
+      <button class="type hidden" data-type="games"></button>
+    </div>
+    <div id="ottWrap" class="hidden">
+      <label class="lbl">Which app?</label>
+      <select id="ottSvcIn"><option>Netflix</option><option>Prime Video</option><option>JioHotstar</option><option>SonyLIV</option><option>ZEE5</option><option>Disney+</option><option>Apple TV+</option><option>Other</option></select>
+      <label class="lbl">Movie / show name</label>
+      <input id="ottNameIn" maxlength="120" placeholder="e.g. Stranger Things">
+      <p class="hint">Everyone plays it on their own account – Hoomie starts it at the same second for all of you, with a 3-2-1 countdown.</p>
     </div>
     <div id="linkWrap">
       <label class="lbl" id="linkLbl">Paste a video or share link</label>
@@ -278,17 +289,31 @@
     $('#recentSect').classList.toggle('hidden', !list.length);
     box.classList.toggle('hidden', !list.length);
     if (!list.length) return;
+    const KIND = { youtube: ['play', 'YouTube'], file: ['clapperboard', 'Movie'], screen: ['cast', 'Screen share'], browser: ['globe', 'Browser'], games: ['gamepad-2', 'Games'], ott: ['tv', 'Netflix & more'], link: ['link', 'Video'] };
+    const ICON = { '▶': 'youtube', '🎬': 'file', '📲': 'screen', '🌐': 'browser', '🎲': 'games', '📺': 'ott', '🔗': 'link' };
+    const svgFor = (k) => k === 'globe'
+      ? '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>'
+      : `<svg class="ic"><use href="/icons.svg#i-${k}"/></svg>`;
     for (const r of list.slice(0, 8)) {
+      const kind = r.kind || ICON[r.icon] || 'youtube';
+      const [ico, label] = KIND[kind] || KIND.youtube;
       const a = document.createElement('a');
       a.className = 'rcard';
       a.href = roomUrl(r.id, r.key);
       const hue = [...r.id].reduce((x, c) => x + c.charCodeAt(0), 0) % 360;
-      a.innerHTML = `<div class="rthumb" style="--h:${hue}"><span>${r.icon || '▶'}</span></div><b></b><small></small>`;
+      a.innerHTML = `<div class="rthumb k-${kind}" style="--h:${hue}">${r.thumb ? '<img alt="" loading="lazy">' : `<span class="rico">${svgFor(ico)}</span>`}<span class="rtag"></span><span class="rlive hidden">● Live</span></div><b></b><small></small>`;
+      if (r.thumb) a.querySelector('img').src = r.thumb;
+      a.querySelector('.rtag').textContent = label;
       a.querySelector('b').textContent = r.name;
       const st = L('streak.' + r.id, null);
       const alive = st && (st.last === new Date().toDateString() || st.last === new Date(Date.now() - 86400000).toDateString());
-      a.querySelector('small').textContent = new Date(r.ts).toLocaleDateString([], { day: 'numeric', month: 'short' }) + (r.key ? ' · 🔒' : '') + (alive && st.n >= 2 ? ` · 🔥 ${st.n}` : '');
+      const code = /^\d{6}$/.test(r.id) ? r.id.slice(0, 3) + ' ' + r.id.slice(3) : '';
+      a.querySelector('small').textContent = (r.title ? r.title.slice(0, 26) + ' · ' : '') + (code || new Date(r.ts).toLocaleDateString([], { day: 'numeric', month: 'short' })) + (r.key ? ' · 🔒' : '') + (alive && st.n >= 2 ? ` · 🔥 ${st.n}` : '');
       box.append(a);
+      fetch('/api/rooms/' + encodeURIComponent(r.id)).then((x) => x.json()).then((j) => {
+        if (!j.exists) a.classList.add('ended');
+        else if (j.users) { const l = a.querySelector('.rlive'); l.textContent = `● ${j.users} watching`; l.classList.remove('hidden'); }
+      }).catch(() => {});
     }
   }
   function renderMeet() {
@@ -369,7 +394,10 @@
   function setType(t) {
     type = t || 'youtube';
     $$('.type').forEach((b) => b.classList.toggle('on', b.dataset.type === type));
-    $('#linkWrap').classList.toggle('hidden', type === 'file' || type === 'screen' || type === 'games');
+    $('#linkWrap').classList.toggle('hidden', type === 'file' || type === 'screen' || type === 'games' || type === 'ott');
+    $('#ottWrap').classList.toggle('hidden', type !== 'ott');
+    $('#types').classList.toggle('hidden', type === 'games'); $('#watchLbl').classList.toggle('hidden', type === 'games');
+    if (type !== 'games' && $('#roomName').value === 'Game Night') $('#roomName').value = 'Movie Night';
     $('#gamesHint').classList.toggle('hidden', type !== 'games');
     if (type === 'games' && $('#roomName').value === 'Movie Night') $('#roomName').value = 'Game Night';
     $('#fileHint').classList.toggle('hidden', type !== 'file');
@@ -398,7 +426,9 @@
 
   $('#createBtn').onclick = async () => {
     const btn = $('#createBtn');
-    const item = (type === 'youtube' || type === 'link') ? parseLink($('#linkIn').value) : null;
+    const item = (type === 'youtube' || type === 'link') ? parseLink($('#linkIn').value)
+      : type === 'ott' ? ($('#ottNameIn').value.trim() ? { kind: 'ott', service: $('#ottSvcIn').value, title: $('#ottNameIn').value.trim() } : { bad: 'ott' }) : null;
+    if (item?.bad === 'ott') { $('#ottNameIn').focus(); return toast('Type the movie or show name'); }
     if (item?.bad) return toast('This link can’t be played. Paste a YouTube link or a direct video link – or leave it empty.');
     btn.disabled = true; btn.textContent = 'Creating…';
     try {
@@ -406,9 +436,9 @@
       if (me.tokens < me.roomCost) { window.HW.openWallet(`A room needs ${me.roomCost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`); return; }
       const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
       if (j.error) { if (j.status === 402) window.HW.openWallet(j.error); else toast(j.error); return; }
-      const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲', browser: '🌐' }[type];
+      const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲', browser: '🌐', ott: '📺' }[type];
       if (type === 'browser') { pendingTool = 'browser'; pendingBu = $('#linkIn').value.trim(); }
-      remember({ id: j.id, key: j.key, name: j.name, icon });
+      remember({ id: j.id, key: j.key, name: j.name, icon, kind: type, thumb: item?.videoId ? `https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg` : null, title: item?.title || '' });
       openCreated(j.id, j.key, j.name, type === 'games');
     } catch (e) { toast(e?.message && !/fetch/i.test(e.message) ? e.message : 'Could not reach the server, please try again'); }
     finally { btn.disabled = false; createLabel(); }

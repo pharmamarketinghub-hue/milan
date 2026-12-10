@@ -36,6 +36,7 @@
   const load = (k, d) => { try { const v = localStorage.getItem('hoomie.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem('hoomie.' + k, JSON.stringify(v)); } catch {} };
   function toast(msg, type) {
+    if (document.body.classList.contains('sleephide') && type !== 'force') return;
     const el = h('div', { class: 'toast ' + (type || '') }, msg);
     $('#toasts').append(el);
     setTimeout(() => el.remove(), type === 'err' ? 7000 : 5000);
@@ -100,6 +101,7 @@
     socket.on('toast', (t) => toast(String(t)));
     socket.on('watchlist', renderWatchlist);
     socket.on('nudge', onNudge);
+    socket.on('memory:start', onBooth);
     socket.on('ott:countdown', ottCountdown);
     socket.on('doodle', (st) => doodleDraw(st, true));
   }
@@ -249,12 +251,25 @@
     return Math.max(0, t);
   }
 
+  // keep the home screen's "Continue Watching" card up to date (thumbnail, what's playing)
+  function rememberRoom(m) {
+    try {
+      const list = load('recent', []);
+      let r = list.find((x) => x.id === roomId);
+      if (!r) { r = { id: roomId, key: roomKey || null, name: S.meta?.name || 'Hoomie', ts: Date.now() }; list.unshift(r); }
+      if (S.meta?.name) r.name = S.meta.name;
+      if (m && m.kind !== 'none') { r.kind = m.kind === 'url' ? 'link' : m.kind; r.title = m.title || ''; r.thumb = m.thumb || (m.kind === 'youtube' ? null : r.thumb) || null; }
+      r.ts = Date.now();
+      save('recent', [r, ...list.filter((x) => x !== r)].slice(0, 12));
+    } catch {}
+  }
   async function applyMedia(m, by, action) {
     if (!m) return;
     if (action === 'wait') toast(`${by || 'Someone'} has slow internet – paused for everyone ⏳`);
     if (action === 'resume') toast('Everyone is ready – playing ▶');
     if (m.seq !== S.media?.seq) bufReported = false;
     S.media = m;
+    rememberRoom(m);
     renderNowPlaying(by, action);
     renderControls();
     if (m.seq !== loadedSeq) {
@@ -947,7 +962,7 @@
   // Face boxes: drag anywhere on the video, double-tap to make bigger/smaller
   function makeTileMovable(el) {
     el.addEventListener('pointerdown', (e) => {
-      if (e.button > 0) return;
+      if (e.button > 0 || document.body.classList.contains('theater')) return;
       const stage = $('#stage');
       const r = el.getBoundingClientRect();
       const ox = e.clientX - r.left, oy = e.clientY - r.top, sx = e.clientX, sy = e.clientY;
@@ -969,14 +984,7 @@
       };
       window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
     });
-    el.addEventListener('dblclick', () => {
-      el.classList.toggle('big');
-      if (el.classList.contains('free')) { // keep it inside the stage after resizing
-        const b = $('#stage').getBoundingClientRect();
-        el.style.left = Math.min(parseFloat(el.style.left) || 0, b.width - el.offsetWidth) + 'px';
-        el.style.top = Math.min(parseFloat(el.style.top) || 0, b.height - el.offsetHeight) + 'px';
-      }
-    });
+    el.addEventListener('dblclick', () => setHalf(el.classList.contains('halfbig') ? null : el.dataset.id));
   }
 
   function renderTiles() {
@@ -1119,9 +1127,11 @@
     b.classList.toggle('live', sharing);
     b.querySelector('.ic-wrap').innerHTML = ic(sharing ? 'x' : 'cast');
     b.querySelector('.lb').textContent = sharing ? 'Stop' : 'Share';
+    b.classList.toggle('hidden', !sharing); // the Share option lives in "More"; while sharing, Stop sits in the dock
   }
 
   function stageChat(text) {
+    return; // chat never covers the movie – the Chat button shows an unread count instead
     const box = $('#stageChat');
     const el = h('div', {}, text);
     box.append(el);
@@ -1147,15 +1157,16 @@
     if (!initial && !m.system) stageChat(m.name + ': ' + (m.voice ? '🎤 voice note' : m.text));
     while (list.children.length > 200) list.firstChild.remove();
     if (near || m.from === S.me || initial) list.scrollTop = list.scrollHeight;
-    const chatHidden = $('#tab-chat').classList.contains('hidden') || (document.body.classList.contains('split') && !document.body.classList.contains('chatopen'));
+    const chatHidden = $('#tab-chat').classList.contains('hidden') || document.body.classList.contains('sidehide') || ((document.body.classList.contains('split') || document.body.classList.contains('theater')) && !document.body.classList.contains('chatopen'));
     if (!initial && !m.system && m.from !== S.me && (chatHidden || document.hidden)) {
       unread++;
       $('#unread').textContent = unread; $('#unread').classList.remove('hidden');
       if (!document.body.classList.contains('chatopen')) fabUnread(unread);
+      else if (document.body.classList.contains('sidehide')) fabUnread(unread);
       document.title = `(${unread}) ${S.meta?.name || 'Hoomie'}`;
     }
   }
-  function fabUnread(n) { const b = $('#fabUnread'); if (!b) return; b.textContent = n; b.classList.toggle('hidden', !n); }
+  function fabUnread(n) { for (const b of [$('#fabUnread'), $('#chatUnread')]) { if (!b) continue; b.textContent = n; b.classList.toggle('hidden', !n); } $('#btnChat')?.classList.toggle('on', document.body.classList.contains('chatopen') || (!document.body.classList.contains('split') && !document.body.classList.contains('sidehide'))); }
   function clearUnread() { fabUnread(0); unread = 0; $('#unread').classList.add('hidden'); document.title = (S.meta?.name || 'Hoomie') + ' · Hoomie'; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#tab-chat').classList.contains('hidden')) clearUnread(); });
 
@@ -1240,8 +1251,46 @@
     if (window.matchMedia('(max-width: 899px)').matches) $('#side').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // Full screen = theater: the movie on one side, people + buttons on the other, nothing on top of the movie.
+  let halfStarted = false;
+  function dockTiles() { const wrap = $('#tiles'); $$('#stage .tile.free').forEach((t) => { t.classList.remove('free', 'big'); t.style.left = t.style.top = ''; wrap.append(t); }); }
+  async function setTheater(on) {
+    if (on === document.body.classList.contains('theater')) return;
+    const NS = isNativeApp() ? nativePlugin('ScreenShare') : null;
+    document.body.classList.toggle('theater', on);
+    document.body.classList.remove('chatopen');
+    if (on) {
+      dockTiles();
+      if (NS) NS.immersive?.({ on: true, landscape: true }).catch(() => {});
+      else { try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch {} try { await screen.orientation?.lock?.('landscape'); } catch {} }
+    } else {
+      setHalf(null, true);
+      if (NS) NS.immersive?.({ on: false }).catch(() => {});
+      else { try { screen.orientation?.unlock?.(); } catch {} try { if (document.fullscreenElement) await document.exitFullscreen(); } catch {} }
+    }
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+  }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('theater') && !isNativeApp()) setTheater(false); });
+  // double-tap someone's video: half the screen for the movie, half for them
+  function setHalf(id, quiet) {
+    $$('.tile.halfbig').forEach((t) => t.classList.remove('halfbig'));
+    if (!id) {
+      document.body.classList.remove('half');
+      if (halfStarted && !quiet) { halfStarted = false; setTheater(false); }
+      halfStarted = false;
+      return;
+    }
+    const el = [...document.querySelectorAll('.tile[data-id]')].find((t) => t.dataset.id === id);
+    if (!el) return;
+    if (!document.body.classList.contains('theater')) { halfStarted = true; setTheater(true); }
+    dockTiles();
+    el.classList.add('halfbig'); $('#tiles').prepend(el);
+    document.body.classList.add('half');
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+  }
+  function toggleFullscreen() { setTheater(!document.body.classList.contains('theater')); }
   let pseudoFs = false;
-  function toggleFullscreen() {
+  function toggleFullscreenOld() {
     const st = $('#stage');
     const NS = isNativeApp() ? nativePlugin('ScreenShare') : null;
     if (document.fullscreenElement) { document.exitFullscreen(); return; }
@@ -1353,6 +1402,37 @@
     return wrap;
   }
   let rec = null, recChunks = [], recStart = 0, recT = null, recCancelled = false;
+  // Hold the Mic button to record a voice note, let go to send, slide away to cancel.
+  function wireMicHold() {
+    const b = $('#btnMic');
+    let t = null, holding = false, sx = 0, sy = 0;
+    const pill = $('#voicePill');
+    const end = (send) => {
+      clearTimeout(t); t = null;
+      if (!holding) return;
+      holding = false; b.classList.remove('holding'); pill.classList.add('hidden');
+      if (!send) recCancelled = true;
+      rec?.stop();
+    };
+    b.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      sx = e.clientX; sy = e.clientY;
+      t = setTimeout(async () => {
+        t = null; holding = true; b.classList.add('holding');
+        b.dataset.swallow = '1';
+        navigator.vibrate?.(30);
+        pill.classList.remove('hidden'); $('#voiceTime').textContent = '0:00';
+        await toggleVoice();
+        if (!rec) end(false);
+      }, 420);
+    });
+    window.addEventListener('pointermove', (e) => { if (holding && Math.hypot(e.clientX - sx, e.clientY - sy) > 90) { pill.classList.add('cancel'); } else pill.classList.remove('cancel'); });
+    window.addEventListener('pointerup', (e) => { if (t) { clearTimeout(t); t = null; } if (holding) end(Math.hypot(e.clientX - sx, e.clientY - sy) <= 90); pill.classList.remove('cancel'); });
+    window.addEventListener('pointercancel', () => end(false));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    // the tap that ends a hold must not also switch the mic
+    b.addEventListener('click', (e) => { if (b.dataset.swallow) { delete b.dataset.swallow; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  }
   async function toggleVoice() {
     if (rec) { rec.stop(); return; }
     if (S.meta && !S.meta.chat) return toast('The host turned chat off');
@@ -1371,9 +1451,10 @@
       const dur = (Date.now() - recStart) / 1000;
       const blob = new Blob(recChunks, { type: rec.mimeType || 'audio/webm' });
       rec = null;
-      if (recCancelled || dur < 0.8) return;
+      $('#voicePill').classList.add('hidden');
+      if (recCancelled || dur < 0.8) { if (!recCancelled) toast('Hold the mic a bit longer to record'); return; }
       const fr = new FileReader();
-      fr.onload = () => socket.emit('chat:voice', { data: fr.result, dur: Math.round(dur) });
+      fr.onload = () => { socket.emit('chat:voice', { data: fr.result, dur: Math.round(dur) }); toast('🎤 Voice note sent'); };
       fr.readAsDataURL(blob);
     };
     rec.start(250);
@@ -1382,6 +1463,7 @@
     recT = setInterval(() => {
       const t = (Date.now() - recStart) / 1000;
       $('#recTime').textContent = fmt(t);
+      $('#voiceTime').textContent = fmt(t);
       if (t >= 60) rec?.stop();
     }, 250);
   }
@@ -1434,6 +1516,7 @@
 
   /* ---------------- nudge ---------------- */
   function onNudge({ name }) {
+    if (document.body.classList.contains('sleephide')) return;
     navigator.vibrate?.([120, 80, 120, 80, 220]);
     toast(`💓 ${name} is missing you`);
     const fx = $('#nudgeFx');
@@ -1507,49 +1590,136 @@
       tick(); clockT = setInterval(tick, 10000);
       $('#sleepUsers').replaceChildren(...[...S.users.values()].map((u) => h('span', { class: 'gp' }, h('i', { style: `background:${avatarBg(u.name)}` }, (u.name[0] || '?').toUpperCase()), u.id === S.me ? 'You' : u.name, u.mic ? ' 🎤' : '')));
       if (!local.mic) toast('Tip: turn your mic on so you can talk 🎤');
-    } else stopNoise();
+    } else { stopNoise(); setSleepHide(false); }
+  }
+  // Hide mode: the phone just looks like a dim bedside clock – no names, faces, app name or pop-ups.
+  // The call keeps running underneath. Double-tap the clock to bring the controls back.
+  let wakeLk = null, realTitle = document.title;
+  async function setSleepHide(on) {
+    document.body.classList.toggle('sleephide', on);
+    if (on) {
+      realTitle = document.title; document.title = 'Clock';
+      $('#sleepDate').textContent = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+      try { wakeLk = await navigator.wakeLock?.request('screen'); } catch {}
+      try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.(); } catch {}
+    } else {
+      document.title = realTitle;
+      try { await wakeLk?.release(); } catch {} wakeLk = null;
+      try { if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
+    }
   }
 
-  /* ---------------- memory card ---------------- */
+  /* ---------------- memories: a 4-shot photo booth for everyone in the room ---------------- */
+  const BOOTH_THEMES = [
+    { name: 'film', bg: '#111', frame: '#1c1c1f', ink: '#f5f5f7', accent: '#ff2d3d', holes: true },
+    { name: 'blush', bg: '#ffe3ea', frame: '#fff', ink: '#4a1020', accent: '#ff4d6d', hearts: true },
+    { name: 'midnight', bg: '#120b2b', frame: '#1e1446', ink: '#f2ecff', accent: '#9b7bff', stars: true },
+  ];
+  let boothBusy = false;
+  const memKey = 'memories';
+  function loadMems() { try { return JSON.parse(localStorage.getItem('hoomie.' + memKey) || '[]'); } catch { return []; } }
+  function saveMem(m) {
+    const list = loadMems().filter((x) => x.id !== m.id);
+    list.unshift(m);
+    for (let n = Math.min(list.length, 12); n > 0; n--) { try { localStorage.setItem('hoomie.' + memKey, JSON.stringify(list.slice(0, n))); break; } catch {} }
+  }
+  function camVideos() {
+    return [...document.querySelectorAll('.tile:not(.novideo)')].map((t) => ({ v: t.querySelector('video'), name: S.users.get(t.dataset.id)?.name || '' })).filter((x) => x.v?.videoWidth);
+  }
+  function shutterSound() {
+    try { const c = actx || new AudioContext(); const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = 1400; g.gain.setValueAtTime(0.15, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.12); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.13); } catch {}
+  }
+  function boothOverlay(text, flash) {
+    const ov = $('#boothOv');
+    ov.classList.remove('hidden');
+    $('#boothTxt').textContent = text;
+    $('#boothTxt').classList.toggle('num', /^\d$/.test(text));
+    if (flash) { ov.classList.add('flash'); setTimeout(() => ov.classList.remove('flash'), 220); }
+  }
+  // someone pressed 📷 – everyone sees the same countdown
+  function onBooth({ by, seed }) { runBooth(by, seed, false); }
   async function makeMemory() {
-    const W = 1080, H = 1350;
+    if (boothBusy) return;
+    if (!camVideos().length) return toast('Turn your camera on first 📷 – then tap the camera button again');
+    const seed = Math.floor(Math.random() * 1000);
+    socket.emit('memory:start', { seed });
+    runBooth(S.me, seed, true);
+  }
+  async function runBooth(by, seed, mine) {
+    if (boothBusy) return; boothBusy = true;
+    const theme = BOOTH_THEMES[seed % BOOTH_THEMES.length];
+    const who = by === S.me ? 'You' : S.users.get(by)?.name || 'Someone';
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const shots = [];
+    try {
+      boothOverlay(`📸 ${who} started a photo booth – get close!`); await sleep(1200);
+      for (let i = 0; i < 4; i++) {
+        for (const n of ['3', '2', '1']) { boothOverlay(`${n}`); await sleep(600); }
+        boothOverlay(i < 3 ? ['😄 Smile!', '😜 Silly face!', '🥰 Cute one!'][i] : '😎 Last one!', true); shutterSound();
+        shots.push(grabShot());
+        await sleep(500);
+      }
+      boothOverlay('✨ Making your strip…');
+      const img = await composeStrip(shots, theme);
+      $('#boothOv').classList.add('hidden');
+      const m = { id: by + ':' + seed, img, ts: Date.now(), room: S.meta?.name || 'Hoomie' };
+      saveMem(m); showMemory(m);
+    } catch (e) { console.warn('booth', e); $('#boothOv').classList.add('hidden'); toast('Could not take the photo – try again'); }
+    finally { boothBusy = false; }
+  }
+  // one frame: every camera side by side
+  function grabShot() {
+    const cams = camVideos().slice(0, 4);
+    const W = 960, H = 540;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+    if (!cams.length) { x.fillStyle = '#333'; x.font = '40px system-ui'; x.textAlign = 'center'; x.fillText('📷 camera off', W / 2, H / 2); return c; }
+    const n = cams.length, cw = W / n;
+    cams.forEach(({ v }, i) => {
+      const r = Math.max(cw / v.videoWidth, H / v.videoHeight), dw = v.videoWidth * r, dh = v.videoHeight * r;
+      x.save(); x.beginPath(); x.rect(i * cw, 0, cw, H); x.clip();
+      try { x.drawImage(v, i * cw + (cw - dw) / 2, (H - dh) / 2, dw, dh); } catch {}
+      x.restore();
+      if (i) { x.fillStyle = '#0006'; x.fillRect(i * cw - 2, 0, 4, H); }
+    });
+    return c;
+  }
+  async function composeStrip(shots, th) {
+    const W = 1080, H = 1920, pad = 70, gap = 26, top = 150, bottom = 300;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d');
-    const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2a0306'); g.addColorStop(0.6, '#0b0b0d'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-    const frames = [];
-    const vids = [...document.querySelectorAll('.tile:not(.novideo) video')].filter((v) => v.videoWidth);
-    const lv = $('#liveVideo'); const fv = $('#fileVideo');
-    const main = [lv, fv].find((v) => !v.classList.contains('hidden') && v.videoWidth);
-    if (main) frames.push(main);
-    frames.push(...vids);
-    const pad = 70, top = 200;
-    if (!frames.length) { x.fillStyle = '#1a1a1d'; x.fillRect(pad, top, W - pad * 2, 760); x.fillStyle = '#9a9aa3'; x.font = '42px system-ui'; x.textAlign = 'center'; x.fillText('Turn your camera on to be in the photo 📷', W / 2, top + 380); }
-    const cols = frames.length > 1 ? 2 : 1;
-    const cw = (W - pad * 2 - (cols - 1) * 24) / cols, chh = frames.length > 2 ? 360 : 760;
-    frames.slice(0, 4).forEach((v, i) => {
-      const cx = pad + (i % cols) * (cw + 24), cy = top + Math.floor(i / cols) * (chh + 24);
-      x.save(); x.beginPath(); x.roundRect(cx, cy, cw, chh, 28); x.clip();
-      const r = Math.max(cw / v.videoWidth, chh / v.videoHeight);
-      const dw = v.videoWidth * r, dh = v.videoHeight * r;
-      try { x.drawImage(v, cx + (cw - dw) / 2, cy + (chh - dh) / 2, dw, dh); } catch {}
+    x.fillStyle = th.bg; x.fillRect(0, 0, W, H);
+    if (th.holes) { x.fillStyle = '#000'; for (let y = 30; y < H; y += 70) { x.fillRect(18, y, 26, 36); x.fillRect(W - 44, y, 26, 36); } }
+    const deco = (sym, n) => { x.font = '44px system-ui'; for (let i = 0; i < n; i++) { x.globalAlpha = 0.35; x.fillText(sym, Math.random() * W, Math.random() * H); } x.globalAlpha = 1; };
+    if (th.hearts) deco('❤', 26);
+    if (th.stars) deco('✦', 40);
+    const sh = (H - top - bottom - gap * 3) / 4, sw = W - pad * 2;
+    shots.forEach((s, i) => {
+      const y = top + i * (sh + gap);
+      x.fillStyle = th.frame; x.beginPath(); x.roundRect(pad - 10, y - 10, sw + 20, sh + 20, 26); x.fill();
+      x.save(); x.beginPath(); x.roundRect(pad, y, sw, sh, 18); x.clip();
+      const r = Math.max(sw / s.width, sh / s.height), dw = s.width * r, dh = s.height * r;
+      x.drawImage(s, pad + (sw - dw) / 2, y + (sh - dh) / 2, dw, dh);
       x.restore();
     });
-    const logo = new Image(); logo.src = '/icons/mark.png';
-    await new Promise((r) => { logo.onload = r; logo.onerror = r; });
-    try { x.drawImage(logo, pad, 60, 140, 140 * (logo.height / logo.width || 0.63)); } catch {}
-    x.fillStyle = '#fff'; x.font = 'bold 56px system-ui'; x.textAlign = 'left'; x.fillText('Hoomie', pad + 160, 130);
-    x.textAlign = 'center'; x.font = 'bold 54px system-ui'; x.fillText(S.meta?.name || 'Movie Night', W / 2, H - 230);
-    x.fillStyle = '#c9c9cf'; x.font = '36px system-ui';
-    x.fillText([...S.users.values()].map((u) => u.name).join(' · '), W / 2, H - 170);
-    x.fillText(new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) + (S.media?.title ? ' · ' + S.media.title.slice(0, 30) : ''), W / 2, H - 115);
-    x.fillStyle = '#ff2d3d'; x.font = '40px system-ui'; x.fillText('❤ Watch Together. Feel Closer.', W / 2, H - 50);
-    const url = c.toDataURL('image/png');
-    $('#memoryImg').src = url; $('#memoryDl').href = url;
-    $('#memorySheet').classList.remove('hidden');
+    x.fillStyle = th.ink; x.textAlign = 'center';
+    x.font = 'bold 64px system-ui'; x.fillText(S.meta?.name || 'Movie Night', W / 2, 105);
+    x.font = '40px system-ui'; x.fillText([...S.users.values()].map((u) => u.name).join(' · ').slice(0, 44), W / 2, H - 200);
+    x.fillStyle = th.accent; x.font = 'bold 40px system-ui';
+    x.fillText(new Date().toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) + '  ·  hoomie', W / 2, H - 120);
+    return c.toDataURL('image/jpeg', 0.86);
+  }
+  function showMemory(m) {
+    $('#memoryImg').src = m.img; $('#memoryDl').href = m.img;
+    $('#memoryDl').download = 'hoomie-' + new Date(m.ts).toISOString().slice(0, 10) + '.jpg';
     $('#memoryShare').onclick = async () => {
-      try { const blob = await (await fetch(url)).blob(); await navigator.share({ files: [new File([blob], 'hoomie-memory.png', { type: 'image/png' })], title: 'Hoomie memory' }); }
+      try { const blob = await (await fetch(m.img)).blob(); await navigator.share({ files: [new File([blob], 'hoomie-memory.jpg', { type: 'image/jpeg' })], title: 'Our Hoomie memory' }); }
       catch { toast('Could not share – tap Save instead'); }
     };
+    const list = loadMems();
+    $('#memGallery').replaceChildren(...list.map((it) => h('button', { type: 'button', class: 'memthumb' + (it.id === m.id ? ' on' : ''), onclick: () => showMemory(it) }, h('img', { src: it.img, alt: '' }))));
+    $('#memGalleryWrap').classList.toggle('hidden', list.length < 2);
+    $('#memorySheet').classList.remove('hidden');
   }
 
   /* ---------------- wiring ---------------- */
@@ -1575,6 +1745,18 @@
     $$('#doodleBar .swatch').forEach((b) => (b.onclick = () => { dColor = b.dataset.c; $$('#doodleBar .swatch').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#btnSleep').onclick = () => setSleep(true);
     $('#sleepExit').onclick = () => setSleep(false);
+    $('#sleepHide').onclick = () => setSleepHide(true);
+    $('#xMemory').onclick = () => { closeSheet(); setTimeout(makeMemory, 200); };
+    $('#xSleep').onclick = () => { closeSheet(); setSleep(true); };
+    $('#xDraw').onclick = () => { closeSheet(); setDoodle(true); };
+    let lastTap = 0;
+    $('#sleepScreen').addEventListener('click', (e) => {
+      if (!document.body.classList.contains('sleephide')) return;
+      const now = Date.now();
+      if (now - lastTap < 400) setSleepHide(false);
+      lastTap = now;
+    });
+    wireMicHold();
     $$('#sounds .chip').forEach((b) => (b.onclick = () => { $$('#sounds .chip').forEach((x) => x.classList.toggle('on', x === b)); makeNoise(b.dataset.s); }));
     $('#btnMemory').onclick = makeMemory;
     $('#memorySheet').addEventListener('click', (e) => { if (e.target.id === 'memorySheet') e.currentTarget.classList.add('hidden'); });
@@ -1591,10 +1773,21 @@
     setHdr(); window.addEventListener('resize', setHdr);
     document.body.classList.add('split');
     $('#btnLayout').onclick = () => { const on = !document.body.classList.contains('split'); document.body.classList.toggle('split', on); document.body.classList.remove('chatopen'); save('split', on); toast(on ? 'Big screen layout: 75% screen, 25% faces' : 'Classic layout'); setTimeout(setHdr, 50); };
+    $('#btnChat').onclick = () => {
+      if (!document.body.classList.contains('split') && !document.body.classList.contains('theater')) {
+        const hide = !document.body.classList.contains('sidehide') || $('#tab-chat').classList.contains('hidden');
+        if ($('#tab-chat').classList.contains('hidden')) { document.body.classList.remove('sidehide'); jumpTab('chat'); fabUnread(0); return; }
+        document.body.classList.toggle('sidehide', !document.body.classList.contains('sidehide'));
+        if (!document.body.classList.contains('sidehide')) { fabUnread(0); setTimeout(() => $('#chatInput').focus(), 50); }
+        return;
+      }
+      $('#chatFab').click();
+    };
+    $('#btnTheaterExit').onclick = () => setTheater(false);
     $('#chatFab').onclick = () => {
       const open = !document.body.classList.contains('chatopen');
       document.body.classList.toggle('chatopen', open);
-      if (open) { jumpTab('chat'); fabUnread(0); try { history.pushState({ hoomieOv: 1, chat: 1 }, ''); } catch {} }
+      if (open) { jumpTab('chat'); fabUnread(0); try { history.pushState({ hoomieOv: 1, chat: 1 }, ''); } catch {} setTimeout(() => $('#chatInput').focus({ preventScroll: true }), 260); }
       else if (history.state?.chat) try { history.back(); } catch {}
     };
     window.addEventListener('popstate', () => document.body.classList.remove('chatopen'));
