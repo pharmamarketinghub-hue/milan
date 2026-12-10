@@ -253,7 +253,7 @@ app.get('/api/ads-config', (req, res) => res.json({
   admobInterstitial: process.env.ADMOB_INTERSTITIAL_ID || '',
   // Monetag vignette on app pages (web + Android app)
   monetagZone: process.env.MONETAG_APP_ZONE === undefined ? '12465527' : process.env.MONETAG_APP_ZONE,
-  // Monetag In-Page Push (picture ads) in the Android app
+  // Monetag In-Page Push (picture ads) in the web app and Android app
   monetagInpage: process.env.MONETAG_INPAGE_ZONE === undefined ? '12465989' : process.env.MONETAG_INPAGE_ZONE,
   adsenseClient: process.env.ADSENSE_CLIENT || null,
 }));
@@ -262,8 +262,7 @@ app.get('/api/ads-config', (req, res) => res.json({
 app.post('/api/rooms/:id/extend', needAcct(async (req, res, a) => {
   const r = await getRoom(String(req.params.id).toLowerCase());
   if (!r) return res.status(404).json({ error: 'This room has ended' });
-  const pay = await wallet.spend(a, wallet.ROOM_COST);
-  if (pay.error) return res.status(402).json(pay);
+  const pay = {}; // rooms are free (no coins)
   r.expiresAt = Math.max(r.expiresAt || Date.now(), Date.now()) + wallet.ROOM_HOURS * 3600000;
   r.warned = false;
   await wallet.saveRoom(roomRecord(r)).catch(() => {});
@@ -275,8 +274,7 @@ app.post('/api/rooms/:id/extend', needAcct(async (req, res, a) => {
 // Create a named room with settings (from the "Create Room" screen) – costs tokens
 app.post('/api/rooms', needAcct(async (req, res, acct) => {
   const b = req.body || {};
-  const pay = await wallet.spend(acct, wallet.ROOM_COST);
-  if (pay.error) return res.status(402).json(pay);
+  const pay = {}; // rooms are free (no coins)
   const id = await newRoomId();
   const room = makeRoom(id);
   room.name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Watch Party';
@@ -422,6 +420,8 @@ setInterval(() => {
   const now = Date.now();
   for (const r of rooms.values()) {
     if (!r.expiresAt) continue;
+    // free rooms: while anyone is inside, the room keeps going; an empty room closes after its time
+    if (r.users.size) { if (r.expiresAt - now < wallet.ROOM_HOURS * 3600000 - 60000) { r.expiresAt = now + wallet.ROOM_HOURS * 3600000; r.warned = false; wallet.saveRoom(roomRecord(r)).catch(() => {}); } continue; }
     if (r.expiresAt <= now) {
       io.to(r.id).emit('room:ended', { reason: 'Room time is over' });
       io.in(r.id).disconnectSockets(true);
@@ -430,7 +430,7 @@ setInterval(() => {
       wallet.dropRoom(r.id).catch(() => {});
     } else if (!r.warned && r.expiresAt - now < 10 * 60000) {
       r.warned = true;
-      sys(r, '⏳ 10 minutes left in this room – anyone can extend it for 5 tokens');
+      sys(r, '⏳ This empty room closes in 10 minutes');
       io.to(r.id).emit('room:warn', { expiresAt: r.expiresAt });
     }
   }
