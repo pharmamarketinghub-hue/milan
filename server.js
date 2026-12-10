@@ -123,6 +123,8 @@ app.use((req, res, next) => {
   }
   if (req.path === '/robots.txt') return res.type('text/plain').send('User-agent: *\nAllow: /\nSitemap: https://hoomie.in/sitemap.xml\n');
   if (req.path === '/sitemap.xml') return res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['', 'download', 'blog', ...(fsP.existsSync(path.join(SITE_DIR, 'blog')) ? fsP.readdirSync(path.join(SITE_DIR, 'blog')).filter((f) => f.endsWith('.html') && f !== 'index.html').map((f) => 'blog/' + f.slice(0, -5)) : []), 'privacy', 'terms', 'contact'].map((p) => `<url><loc>https://hoomie.in/${p}</loc></url>`).join('')}</urlset>`);
+  // Monetag site verification file (website only; the web app keeps its own /sw.js)
+  if (req.path === '/sw.js') return res.type('application/javascript').sendFile(path.join(SITE_DIR, 'monetag-sw.js'));
   if (req.path === '/apk') return res.redirect(302, APK_URL);
   if (req.path === '/app') return res.redirect(302, '/download');
   if (req.path === '/open') return res.redirect(302, appOrigin(req) + '/');
