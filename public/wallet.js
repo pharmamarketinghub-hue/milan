@@ -1,4 +1,4 @@
-// Hoomie wallet client – account, token balance, rewarded ads. Shared by home + room pages.
+// Hoomie account client – guest account + Google sign-in. Shared by home + room pages. (Coins/tokens removed.)
 (function () {
   const KEY = 'hoomie.acct';
   let acct = null;
@@ -26,7 +26,7 @@
       if (j.error) return setTimeout(() => toast(j.error), 500);
       acct = { id: j.id, secret: j.secret };
       try { localStorage.setItem(KEY, JSON.stringify(acct)); } catch {}
-      setTimeout(() => toast('✅ Signed in with Google – your tokens are saved to your account'), 600);
+      setTimeout(() => toast('✅ Signed in with Google'), 600);
     } catch {}
   }
   async function loginGoogle() {
@@ -56,7 +56,7 @@
     try { if (localStorage.getItem('hoomie.gnudge') === new Date().toDateString()) return; localStorage.setItem('hoomie.gnudge', new Date().toDateString()); } catch {}
     const el = document.createElement('div');
     el.className = 'gnudge';
-    el.innerHTML = `<button class="gx" aria-label="Close">✕</button><b>Save your ${me.tokens} tokens</b><p>Sign in with Google so your tokens and rooms stay with you on every phone and laptop.</p>${gBtn('Continue with Google')}`;
+    el.innerHTML = `<button class="gx" aria-label="Close">✕</button><b>Keep your rooms on every device</b><p>Sign in with Google so your name and rooms stay with you on every phone and laptop.</p>${gBtn('Continue with Google')}`;
     document.body.appendChild(el);
     el.querySelector('.gx').onclick = () => el.remove();
     el.querySelector('.gbtn').onclick = loginGoogle;
@@ -70,7 +70,7 @@
       if (j.error) throw new Error(j.error);
       acct = { id: j.id, secret: j.secret };
       try { localStorage.setItem(KEY, JSON.stringify(acct)); } catch {}
-      setTimeout(() => toast(`🎁 Welcome! You got ${j.tokens} free tokens`), 600);
+      // (coins removed: no welcome-token toast)
     }
     return refresh();
   }
@@ -157,42 +157,34 @@
     el.innerHTML = `<div class="wsbg"></div><div class="wscard">
       <div class="wsgrab"></div>
       ${reason ? `<p class="wsreason">${reason}</p>` : ''}
-      <div class="wsbal"><span class="coin">◎</span><b id="wsTokens">${me?.tokens ?? '–'}</b><small>tokens</small></div>
-      <ul class="wsinfo">
-        <li><b>${me?.roomCost ?? 5} tokens</b> = one room for ${me?.roomHours ?? 5} hours</li>
-        <li><b>1 short ad</b> = +1 token</li>
-        <li>Anyone in a room can extend it before time runs out</li>
-      </ul>
-      <button class="primary big block" id="wsAd">▶ Watch ad · +1 token</button>
-      <small class="muted" id="wsLeft">${me ? me.adsLeft + ' ads left today' : ''}</small>
+      <h3 class="wstitle">Your account</h3>
+      <p class="muted small">Rooms are free. Make as many as you like.</p>
       <div class="wsacct" id="wsAcct"></div>
     </div>`;
     document.body.appendChild(el);
     const close = () => el.remove();
     el.querySelector('.wsbg').onclick = close;
-    el.querySelector('#wsAd').onclick = () => watchAd();
     (async () => {
       const box = el.querySelector('#wsAcct');
       if (me?.google) {
-        box.innerHTML = `<div class="wsuser">${me.google.picture ? `<img src="${me.google.picture}" alt="" referrerpolicy="no-referrer">` : ''}<div><b>${(me.google.name || 'Google account').replace(/</g, '&lt;')}</b><small>${(me.google.email || '').replace(/</g, '&lt;')} · tokens saved</small></div><button class="ghost" id="wsOut">Sign out</button></div>`;
+        box.innerHTML = `<div class="wsuser">${me.google.picture ? `<img src="${me.google.picture}" alt="" referrerpolicy="no-referrer">` : ''}<div><b>${(me.google.name || 'Google account').replace(/</g, '&lt;')}</b><small>${(me.google.email || '').replace(/</g, '&lt;')}</small></div><button class="ghost" id="wsOut">Sign out</button></div>`;
         box.querySelector('#wsOut').onclick = logout;
       } else if (await googleOn()) {
-        box.innerHTML = `<p class="wsnote">You are using a guest account. Sign in to keep your tokens and rooms on every device.</p>${gBtn('Continue with Google')}`;
+        box.innerHTML = `<p class="wsnote">You are using a guest account. Sign in to keep your rooms on every device.</p>${gBtn('Continue with Google')}`;
         box.querySelector('.gbtn').onclick = loginGoogle;
       }
     })();
-    const upd = (m) => { if (!document.body.contains(el)) return subs.delete(upd); el.querySelector('#wsTokens').textContent = m.tokens; el.querySelector('#wsLeft').textContent = m.adsLeft + ' ads left today'; };
-    subs.add(upd);
   }
 
   function chip() {
     const b = document.createElement('button');
-    b.className = 'tokchip';
-    b.title = 'Your tokens';
-    b.innerHTML = '<span class="coin">◎</span><b>–</b>';
+    // account button (no coins any more): Google photo when signed in, a person icon for guests
+    b.className = 'acctchip';
+    b.title = 'Your account';
+    b.setAttribute('aria-label', 'Your account');
+    const paint = (m) => { b.innerHTML = m?.google?.picture ? `<img src="${m.google.picture}" alt="" referrerpolicy="no-referrer">` : '<svg class="ic"><use href="/icons.svg#i-users"/></svg>'; };
+    paint(me); subs.add(paint);
     b.onclick = () => openWallet();
-    subs.add((m) => { b.querySelector('b').textContent = m.tokens; b.classList.toggle('low', m.tokens < (m.roomCost || 5)); });
-    if (me) b.querySelector('b').textContent = me.tokens;
     return b;
   }
 
@@ -218,7 +210,7 @@
         const NS = C.Plugins?.ScreenShare;
         if (NS?.openBrowser) NS.openBrowser({ url: APK }).catch(() => window.open(APK, '_blank'));
         else window.open(APK, '_blank');
-        toast('Downloading… open the file and tap Install. Your account and tokens stay safe.');
+        toast('Downloading… open the file and tap Install. Your account stays safe.');
       };
       el.querySelector('.upx').onclick = () => { sessionStorage.setItem('hoomie.updLater', '1'); el.remove(); };
       document.body.append(el);

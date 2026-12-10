@@ -30,11 +30,11 @@
     (document.body || document.documentElement).appendChild(s);
   }
 
-  /* ---------- Monetag In-Page Push: small picture ads that pop in now and then (Android app) ---------- */
+  /* ---------- Monetag In-Page Push: small picture ads that pop in now and then (web app + Android app) ---------- */
   async function inpage() {
     const c = await getCfg();
     const zone = String(c.monetagInpage || '').replace(/\D/g, '');
-    if (!zone || !window.Capacitor?.isNativePlatform?.()) return;
+    if (!zone) return;
     const s = document.createElement('script');
     s.dataset.zone = zone;
     s.src = 'https://nap5k.com/tag.min.js';

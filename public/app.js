@@ -94,7 +94,7 @@
     socket.on('react', (r) => { floatReact(r.emoji, r.name); addReact(r); });
     socket.on('meta', applyMeta);
     socket.on('room:ended', () => roomEnded());
-    socket.on('room:warn', () => { toast('⏳ 10 minutes left – tap the timer to extend'); $('#timeLeft')?.classList.add('warn'); });
+    socket.on('room:warn', () => {});
     socket.on('signal', onSignal);
     socket.on('game', (g) => window.HM.onGame?.(g));
     socket.on('game:stroke', (st) => window.HM.onStroke?.(st));
@@ -1038,7 +1038,7 @@
     if (!meta) return;
     S.meta = meta;
     S.expiresAt = meta.expiresAt || null;
-    $('#timeLeft')?.classList.toggle('hidden', !S.expiresAt);
+    $('#timeLeft')?.classList.add('hidden'); // rooms are free and stay open while people are inside
     if (S.expiresAt && S.expiresAt - Date.now() > 10 * 60000) $('#timeLeft')?.classList.remove('warn');
     $('#roomName').textContent = meta.name;
     document.title = meta.name + ' · Hoomie';
@@ -1337,7 +1337,7 @@
     if (tool === 'voice') { document.querySelector('[data-tab="chat"]')?.click(); flash($('#btnVoice')); return toast('Tap 🎤 to record, tap again to send'); }
   }
 
-  /* ---------------- room time (tokens) ---------------- */
+  /* ---------------- room time (free rooms) ---------------- */
   setInterval(() => {
     if (!S.expiresAt) return;
     const ms = S.expiresAt - (typeof serverNow === 'function' ? serverNow() : Date.now());
@@ -1349,18 +1349,15 @@
   async function extendRoom() {
     const cost = S.meta?.roomCost || 5, hrs = S.meta?.roomHours || 5;
     if (!window.HW) return;
-    const me = window.HW.me || (await window.HW.ensure());
-    if (me.tokens < cost) return window.HW.openWallet(`Extending needs ${cost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`);
-    if (!confirm(`Add ${hrs} more hours to this room for ${cost} tokens? You have ${me.tokens}.`)) return;
     const r = await window.HW.api(`/api/rooms/${roomId}/extend`);
-    if (r.error) { if (r.status === 402) window.HW.openWallet(r.error); else toast(r.error, 'err'); return; }
-    toast(`Room extended by ${hrs} hours ✓ (${r.tokens} tokens left)`);
+    if (r.error) { toast(r.error, 'err'); return; }
+    toast(`Room extended by ${hrs} hours ✓`);
   }
   function roomEnded(fromJoin) {
     if (document.querySelector('.endedscreen')) return;
     const el = document.createElement('div');
     el.className = 'endedscreen';
-    el.innerHTML = `<div><b>${fromJoin ? 'This room has ended' : 'Room time is over'}</b><p>Rooms run for ${S.meta?.roomHours || 5} hours on ${S.meta?.roomCost || 5} tokens. Start a new one from home – your tokens are waiting.</p><a class="btn primary big" href="/">Go to Home</a></div>`;
+    el.innerHTML = `<div><b>${fromJoin ? 'This room has ended' : 'Room time is over'}</b><p>A room closes when everyone has left for a while. Start a new one from home – it’s free.</p><a class="btn primary big" href="/">Go to Home</a></div>`;
     document.body.appendChild(el);
     try { peers?.forEach?.((p) => p.pc?.close?.()); } catch {}
   }

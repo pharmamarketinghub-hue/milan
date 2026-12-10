@@ -1080,3 +1080,9 @@ body.split .tiles, body.theater .tiles, body.theater .dock, body.split .dock { b
 /* the "… is streaming" label shows briefly, then gets out of the movie's way (Stop stays in the dock) */
 .livebanner { animation: lbfade 5s ease forwards; }
 @keyframes lbfade { 0%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* ---- account button (coins removed) ---- */
+.acctchip { width: 38px; height: 38px; border-radius: 50%; display: inline-grid; place-items: center; padding: 0; overflow: hidden; background: var(--panel2, #2b1d36); border: 1px solid #ffffff22; color: #fff; cursor: pointer; }
+.acctchip img { width: 100%; height: 100%; object-fit: cover; }
+.acctchip .ic { width: 18px; height: 18px; }
+.walletsheet .wstitle { margin: 4px 0 2px; font-size: 18px; }

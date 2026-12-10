@@ -172,8 +172,7 @@
       <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-smile"/></svg></span><span class="tt"><b>Reactions</b><small>Send emojis while watching</small></span><input type="checkbox" id="optReact" checked><i></i></label>
     </div>
     </details>
-    <button class="primary big block" id="createBtn">Create Room · ◎ 5</button>
-    <small class="muted center block" id="costNote">5 tokens = 5 hours of watching together</small>
+    <button class="primary big block" id="createBtn">Create Room</button>
   </div>
 </section>
 
@@ -222,8 +221,6 @@
   const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 3500); };
   window.hoomieToast = toast;
   $('#tokSlot').replaceWith(window.HW.chip());
-  const createLabel = () => { const m = window.HW.me; const c = m?.roomCost || 5; $('#createBtn').textContent = `Create Room · ◎ ${c}`; $('#costNote').textContent = m ? `${c} tokens = ${m.roomHours} hours · you have ${m.tokens} tokens` : `${c} tokens = 5 hours of watching together`; };
-  window.HW.onChange(createLabel);
   const isApp = !!window.Capacitor?.isNativePlatform?.();
   const hist = [];
 
@@ -437,15 +434,14 @@
     btn.disabled = true; btn.textContent = 'Creating…';
     try {
       const me = window.HW.me || await window.HW.ensure();
-      if (me.tokens < me.roomCost) { window.HW.openWallet(`A room needs ${me.roomCost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`); return; }
       const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
-      if (j.error) { if (j.status === 402) window.HW.openWallet(j.error); else toast(j.error); return; }
+      if (j.error) { toast(j.error); return; }
       const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲', browser: '🌐', ott: '📺' }[type];
       if (type === 'browser') { pendingTool = 'browser'; pendingBu = $('#linkIn').value.trim(); }
       remember({ id: j.id, key: j.key, name: j.name, icon, kind: type, thumb: item?.videoId ? `https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg` : null, title: item?.title || '' });
       openCreated(j.id, j.key, j.name, type === 'games');
     } catch (e) { toast(e?.message && !/fetch/i.test(e.message) ? e.message : 'Could not reach the server, please try again'); }
-    finally { btn.disabled = false; createLabel(); }
+    finally { btn.disabled = false; btn.textContent = 'Create Room'; }
   };
 
   // ---------- created / share ----------
