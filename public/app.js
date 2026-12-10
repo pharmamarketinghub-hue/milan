@@ -6,7 +6,8 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
   const roomId = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '').toLowerCase();
-  const roomKey = new URLSearchParams(location.search).get('k') || '';
+  let roomKey = new URLSearchParams(location.search).get('k') || '';
+  const fmtCode = (id) => (/^\d{6}$/.test(id) ? id.slice(0, 3) + ' ' + id.slice(3) : id);
 
   function h(tag, props, ...kids) {
     const el = document.createElement(tag);
@@ -35,7 +36,6 @@
   const load = (k, d) => { try { const v = localStorage.getItem('hoomie.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem('hoomie.' + k, JSON.stringify(v)); } catch {} };
   function toast(msg, type) {
-    if (typeof msg === 'string' && document.getElementById('stage')?.classList.contains('fshall')) { try { fhFeed(msg); } catch {} if (type !== 'err') return; }
     const el = h('div', { class: 'toast ' + (type || '') }, msg);
     $('#toasts').append(el);
     setTimeout(() => el.remove(), type === 'err' ? 7000 : 5000);
@@ -43,7 +43,6 @@
   function loadScript(src) {
     return new Promise((res, rej) => { const s = h('script', { src }); s.onload = res; s.onerror = rej; document.head.append(s); });
   }
-  const avOf = (u) => (/^p\d{1,2}$/.test(u?.av?.p || '') ? { bg: `center/cover no-repeat url(/art/av/${u.av.p}.webp)`, ch: '' } : { bg: u?.av?.c ? `linear-gradient(135deg, ${u.av.c}, ${u.av.c}cc)` : avatarBg(u?.name || '?'), ch: u?.av?.e || ((u?.name || '?').trim()[0] || '?').toUpperCase() });
   const avatarBg = (s) => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) | 0; const hue = Math.abs(x) % 360; return `linear-gradient(135deg, hsl(${hue} 70% 45%), hsl(${(hue + 50) % 360} 75% 50%))`; };
   const colorFor = (s) => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) | 0; return `hsl(${Math.abs(x) % 360} 80% 72%)`; };
 
@@ -65,40 +64,13 @@
   const local = { cam: new MediaStream(), mic: null, camTrack: null, screen: null, file: null, native: null };
   const serverNow = () => Date.now() + S.offset;
   const canControl = () => !S.hostOnly || S.me === S.hostId;
-  let lockT = 0;
-  const lockedToast = () => { if (Date.now() - lockT < 1500) return; lockT = Date.now(); toast('🔒 Only the host can play, pause or skip right now.'); };
-
-  async function reportRoom() {
-    const reasons = ['Adult or sexual content', 'Violence or hate', 'Harassment or bullying', 'Pirated movie / copyright', 'Spam or scam', 'Someone under 13'];
-    const pick = await new Promise((done) => {
-      const wrap = h('div', { class: 'hmdlg', role: 'dialog', 'aria-modal': 'true' });
-      const close = (v) => { wrap.remove(); done(v); };
-      wrap.append(h('div', { class: 'hmdlg-card reportcard' },
-        h('b', {}, '⚑ Report this Live room'),
-        h('p', { class: 'muted small' }, 'Reports are anonymous. When several people report a room, it is removed from Live.'),
-        ...reasons.map((r) => h('button', { class: 'ghost-btn block', onclick: () => close(r) }, r)),
-        h('button', { class: 'linkbtn', onclick: () => close(null) }, 'Cancel')));
-      wrap.onclick = (e) => { if (e.target === wrap) close(null); };
-      document.body.append(wrap);
-    });
-    if (!pick) return;
-    socket.emit('room:report', { reason: pick }, (r) => toast(r?.ok ? 'Thanks – your report was sent. You can also leave the room.' : (r?.error || 'Could not send the report')));
-  }
+  const lockedToast = () => toast('The host has locked the controls.');
 
   /* ---------------- socket ---------------- */
   let socket;
   function connect() {
     socket = io({ transports: ['websocket', 'polling'] });
-    try { window.HMFUN?.onSocket?.(socket); } catch (e) { console.warn(e); }
-    socket.on('connect', () => {
-      setNet(true);
-      let creds = null; try { creds = JSON.parse(localStorage.getItem('hoomie.acct') || 'null'); } catch {}
-      if (creds?.id && creds?.secret) socket.emit('hello', { id: creds.id, secret: creds.secret }, () => doJoin());
-      else doJoin();
-    });
-    socket.on('touch', onTouch);
-    socket.on('goodnight', onGoodnight);
-    socket.on('force-mute', () => { if (local.mic) toggleMic(); if (local.camTrack) toggleCam(); });
+    socket.on('connect', () => { setNet(true); doJoin(); });
     socket.on('disconnect', () => { setNet(false); resetPeers(); });
     socket.on('user-joined', (u) => {
       S.users.set(u.id, u);
@@ -119,8 +91,6 @@
     socket.on('vb', (d) => setVb(d));
     socket.on('chat', (m) => addChat(m));
     socket.on('react', (r) => { floatReact(r.emoji, r.name); addReact(r); });
-    socket.on('cinema:throw', throwFx);
-    socket.on('seats', (m) => { S.seats = m || {}; renderHall(); });
     socket.on('meta', applyMeta);
     socket.on('room:ended', () => roomEnded());
     socket.on('room:warn', () => { toast('⏳ 10 minutes left – tap the timer to extend'); $('#timeLeft')?.classList.add('warn'); });
@@ -130,26 +100,18 @@
     socket.on('toast', (t) => toast(String(t)));
     socket.on('watchlist', renderWatchlist);
     socket.on('nudge', onNudge);
-    socket.on('kicked', () => {
-      if (document.querySelector('.endedscreen')) return;
-      const el = h('div', { class: 'endedscreen' }, h('div', {}, h('b', {}, 'You were removed from this room'), h('p', {}, 'The host removed you. You can start your own room from home.'), h('a', { class: 'btn primary big', href: '/' }, 'Go to Home')));
-      document.body.append(el);
-    });
     socket.on('ott:countdown', ottCountdown);
     socket.on('doodle', (st) => doodleDraw(st, true));
   }
 
   function doJoin() {
-    let uid = ''; try { uid = JSON.parse(localStorage.getItem('hoomie.acct') || 'null')?.id || ''; } catch {}
-    const prof = load('profile', null);
-    socket.emit('join', { roomId, name: S.name, key: roomKey, uid, av: prof && (prof.emoji || prof.color || prof.pic) ? { e: prof.emoji || '', c: prof.color || '', p: prof.pic || '' } : null }, async (res) => {
+    socket.emit('join', { roomId, name: S.name, key: roomKey }, async (res) => {
       if (res?.error) {
-        socket.disconnect();
-        if (res.ended) { $('#joinModal').classList.add('hidden'); return roomEnded(true); }
         toast(res.error, 'err');
         $('#joinModal').classList.remove('hidden');
         $('#joinTitle').textContent = 'Could not join';
         $('#joinRoomName').textContent = res.error;
+        if (res.needPin) { $('#joinTitle').textContent = '🔒 Enter room PIN'; $('#pinInput').classList.remove('hidden'); $('#pinInput').value = ''; setTimeout(() => $('#pinInput').focus(), 50); }
         socket.disconnect();
         if (res.ended) roomEnded(true);
         return;
@@ -159,11 +121,6 @@
       S.hostId = res.hostId; S.hostOnly = res.hostOnly; S.queue = res.queue;
       S.offset = res.serverNow - Date.now();
       S.joined = true;
-      try { // remember this room so a reload re-joins without the name screen
-        const rec = (load('recent', []) || []).filter((r) => r && r.id !== roomId);
-        rec.unshift({ id: roomId, key: roomKey || null, name: res.meta?.name || 'Room', icon: '▶', ts: Date.now() });
-        save('recent', rec.slice(0, 12));
-      } catch {}
       $('#chatList').replaceChildren();
       res.chat.forEach((m) => addChat(m, true));
       renderWatchlist(res.watchlist || []);
@@ -171,7 +128,6 @@
       if (new URLSearchParams(location.search).get('games') && !doJoin.opened) { doJoin.opened = true; setTimeout(() => window.HM.openGames?.(), 400); }
       const tool = new URLSearchParams(location.search).get('tool');
       if (tool && !doJoin.toolDone) { doJoin.toolDone = true; setTimeout(() => openTool(tool), 600); }
-      try { if (localStorage.getItem('hoomie.cinema') && !cinemaOn && cinemaAllowed) setCinema(true); } catch {}
       applyMeta(res.meta);
       setVb(res.vb || null);
       $('#reactList').replaceChildren();
@@ -478,9 +434,7 @@
       $('#ottSvc').textContent = m.service;
       $('#ottTitle').textContent = m.title;
       const HOME = { Netflix: 'https://www.netflix.com', 'Prime Video': 'https://www.primevideo.com', JioHotstar: 'https://www.hotstar.com', SonyLIV: 'https://www.sonyliv.com', ZEE5: 'https://www.zee5.com', 'Disney+': 'https://www.disneyplus.com', 'Apple TV+': 'https://tv.apple.com', YouTube: 'https://www.youtube.com' };
-      const q = encodeURIComponent(m.title || '');
-      const SEARCH = { Netflix: 'https://www.netflix.com/search?q=' + q, 'Prime Video': 'https://www.primevideo.com/search/?phrase=' + q, YouTube: 'https://www.youtube.com/results?search_query=' + q };
-      const url = m.url || (m.title && SEARCH[m.service]) || HOME[m.service];
+      const url = m.url || HOME[m.service];
       $('#ottOpen').classList.toggle('hidden', !url);
       if (url) { $('#ottOpen').href = url; $('#ottOpen').textContent = 'Open ' + m.service; }
       return;
@@ -662,41 +616,32 @@
   }
 
   /* ---------------- mic / camera ---------------- */
-  const gated = () => S.meta?.listed && S.me !== S.hostId && !S.users.get(S.me)?.speak;
   async function toggleMic() {
-    if (!local.mic && gated()) return raiseHand();
     if (local.mic) {
       const t = local.mic; local.mic = null;
       for (const p of peers.values()) removeTrackFrom(p, t);
       local.cam.removeTrack(t); t.stop();
-      if (local.micRaw && local.micRaw !== t) local.micRaw.stop();
-      local.micRaw = null; try { window.HMFUN?.micOff?.(); } catch {}
     } else {
       try {
         const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-        local.mic = local.micRaw = s.getAudioTracks()[0];
+        local.mic = s.getAudioTracks()[0];
         local.cam.addTrack(local.mic);
         publishCamTrack(local.mic);
-        try { window.HMFUN?.micOn?.(); } catch {}
       } catch (e) { return toast('Microphone permission was denied. Click the 🔒 in the address bar to allow it.', 'err'); }
     }
     updateMe(); renderTiles(); renderActions();
   }
   async function toggleCam() {
-    if (!local.camTrack && gated()) return raiseHand();
     if (local.camTrack) {
       const t = local.camTrack; local.camTrack = null;
       for (const p of peers.values()) removeTrackFrom(p, t);
       local.cam.removeTrack(t); t.stop();
-      if (local.camRaw && local.camRaw !== t) local.camRaw.stop();
-      local.camRaw = null; try { window.HMFUN?.camOff?.(); } catch {}
     } else {
       try {
         const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } } });
-        local.camTrack = local.camRaw = s.getVideoTracks()[0];
+        local.camTrack = s.getVideoTracks()[0];
         local.cam.addTrack(local.camTrack);
         publishCamTrack(local.camTrack);
-        try { window.HMFUN?.camOn?.(); } catch {}
       } catch (e) { return toast('Camera permission was denied.', 'err'); }
     }
     updateMe(); renderTiles(); renderActions();
@@ -752,7 +697,7 @@
     publishTracks(s, 'screen');
     updateMe();
     socket.emit('live:start', { kind: 'screen' });
-    renderActions(); renderStage(); renderFsHall();
+    renderActions(); renderStage();
   }
 
   function stopScreen(silent) {
@@ -762,7 +707,7 @@
     unpublishStream(s);
     updateMe();
     if (!silent) socket.emit('live:stop');
-    renderActions(); renderStage(); renderFsHall();
+    renderActions(); renderStage();
   }
 
   /* Android app: phone screen + app audio.
@@ -838,15 +783,6 @@
       window.addEventListener('message', onMsg);
       setTimeout(() => { window.removeEventListener('message', onMsg); rej(new Error('port timeout')); }, 15000);
     });
-    // Android 14+: sharing "A single app" keeps the floating window (faces + chat) private
-    const andV = +((navigator.userAgent.match(/Android (\d+)/) || [])[1] || 0);
-    if (andV >= 14 && window.HMConfirm) {
-      let skip = false; try { skip = localStorage.getItem('hoomie.singleAppTip') === '1'; } catch {}
-      if (!skip) {
-        const ok = await HMConfirm('On the next screen, pick “A single app” and choose the app to share (YouTube, Chrome…). Your floating window with faces & chat then stays private: only you see it.', 'Got it', { title: '🔒 Keep your faces private', cancel: 'Don’t show again' });
-        if (!ok) { try { localStorage.setItem('hoomie.singleAppTip', '1'); } catch {} }
-      }
-    }
     let info;
     try { info = await NS.start({ maxWidth: q.maxWidth, fps: q.fps, quality: q.jpeg }); }
     catch (e) {
@@ -968,7 +904,7 @@
     publishTracks(cap, 'file');
     updateMe();
     socket.emit('live:start', { kind: 'file', label: f.name });
-    renderActions(); renderStage(); renderFsHall();
+    renderActions(); renderStage();
   }
   function stopFileStream(silent) {
     if (!local.file) return;
@@ -980,7 +916,7 @@
     if (src) { URL.revokeObjectURL(src); el.removeAttribute('src'); el.load(); }
     updateMe();
     if (!silent) socket.emit('live:stop');
-    renderActions(); renderStage(); renderFsHall();
+    renderActions(); renderStage();
   }
 
   /* ---------------- speaking indicator ---------------- */
@@ -1064,15 +1000,12 @@
       el.classList.toggle('novideo', !hasVideo);
       el.classList.toggle('me', me);
       const av = el.querySelector('.avatar span');
-      const ao = avOf(u);
-      av.textContent = ao.ch;
-      av.style.background = ao.bg;
+      av.textContent = ((u.name || '?').trim()[0] || '?').toUpperCase();
+      av.style.background = avatarBg(u.name || '?');
       el.querySelector('.tname').textContent = (id === S.hostId ? '👑 ' : '') + u.name + (me ? ' (You)' : '') + (u.mic ? ' 🎤' : ' 🔇');
       watchLevel(id, stream, el);
     }
     $('#userCount').textContent = S.users.size;
-    renderFsHall();
-    renderHall();
   }
 
   function applyMeta(meta) {
@@ -1092,11 +1025,6 @@
     $('#setWait').checked = meta.waitAll !== false;
     renderSchedule();
     $('#setReact').checked = !!meta.reactions;
-    document.body.dataset.theme = meta.theme || 'classic';
-    if ($('#setTheme')) $('#setTheme').value = meta.theme || 'classic';
-    $('#liveBadge')?.classList.toggle('hidden', !meta.listed);
-    $('#btnReport')?.classList.toggle('hidden', !meta.listed || S.me === S.hostId);
-    if ($('#setLive')) { $('#setLive').checked = !!meta.listed; $('#setLiveRow').classList.toggle('hidden', !!meta.private || !!meta.hidden); }
     renderInvite();
   }
 
@@ -1112,7 +1040,6 @@
   }
 
   function renderPeople() {
-    renderHall();
     const list = $('#peopleList');
     const iAmHost = S.me === S.hostId;
     $('#hostSettings').classList.toggle('hidden', !iAmHost);
@@ -1121,49 +1048,33 @@
     const users = [...S.users.values()].sort((a, b) => (a.id === S.hostId ? -1 : b.id === S.hostId ? 1 : 0));
     list.replaceChildren(...users.map((u) =>
       h('div', { class: 'row' },
-        h('div', { class: 'av', style: `background:${avOf(u).bg}` }, avOf(u).ch),
+        h('div', { class: 'av', style: `background:${avatarBg(u.name || '?')}` }, ((u.name || '?').trim()[0] || '?').toUpperCase()),
         h('div', { class: 'grow' },
-          h('div', { class: 't' }, u.id === S.me ? 'You' : u.name, u.uname ? h('small', { class: 'uname' }, ' @' + u.uname) : null, u.hand ? ' ✋' : ''),
+          h('div', { class: 't' }, u.id === S.me ? 'You' : u.name),
           h('div', { class: 'c' }, [u.id === S.hostId ? 'Host' : 'Joined', u.mic ? '🎤' : null, u.cam ? '📷' : null, u.lowData ? '🐢' : null].filter(Boolean).join(' · '))),
         u.id === S.hostId ? h('span', { class: 'crown' }, '👑') : null,
-        S.meta?.listed && S.me === S.hostId && u.id !== S.me && (u.hand || u.speak)
-          ? h('button', { class: 'small ' + (u.speak ? 'danger' : 'primary'), onclick: () => socket.emit('hand:allow', { id: u.id, ok: !u.speak }) }, u.speak ? 'Mute' : 'Let talk') : null,
-        iAmHost && u.id !== S.me ? h('button', { class: 'small', onclick: () => socket.emit('host:transfer', u.id) }, 'Make host') : null,
-        iAmHost && u.id !== S.me ? h('button', { class: 'small danger', title: 'Remove from room', onclick: async () => { if (await window.HMConfirm(`Remove ${u.name} from this room? They won't be able to join again.`, 'Remove', { danger: true })) socket.emit('host:remove', u.id); } }, 'Remove') : null)));
+        iAmHost && u.id !== S.me ? h('button', { class: 'small', onclick: () => socket.emit('host:transfer', u.id) }, 'Make host') : null)));
     $('#userCount').textContent = S.users.size;
     renderInvite();
   }
 
   /* ---------------- invite ---------------- */
   const inviteUrl = () => location.origin + '/r/' + roomId + (roomKey ? '?k=' + roomKey : '');
-  // invite Hoomie friends straight into this room (they get a notification)
-  async function loadInviteFriends() {
-    const box = $('#iFriends');
-    if (!box || !window.HW?.me) return;
-    let j; try { j = await fetch('/api/social', { headers: window.HW.headers(), cache: 'no-store' }).then((r) => r.json()); } catch { return; }
-    const fr = (j.friends || []).slice(0, 30);
-    if (!fr.length) { box.replaceChildren(h('p', { class: 'muted small' }, 'Add friends by @username on the home screen (👥) to invite them here in one tap.')); return; }
-    box.replaceChildren(h('b', {}, 'Invite friends'), ...fr.map((f) => h('div', { class: 'frrow' },
-      h('span', { class: 'fav', style: f.color ? `background:linear-gradient(135deg,${f.color},${f.color}bb)` : '' }, f.emoji || (f.name || '?').replace('@', '')[0]?.toUpperCase() || '?'),
-      h('div', { class: 'grow' }, h('b', {}, f.name + (f.partner ? ' ❤️' : '')), h('small', {}, f.online ? 'Online' : 'Offline')),
-      h('button', { class: 'primary small', onclick: async (e) => {
-        const b = e.currentTarget; b.disabled = true;
-        const r = await window.HW.api('/api/friends/invite', { id: f.id });
-        b.textContent = r.error ? 'Try again' : 'Invited ✓'; if (r.error) { b.disabled = false; toast(r.error); }
-      } }, 'Invite'))));
-  }
   function renderInvite() {
     const url = inviteUrl();
     const name = S.meta?.name || 'Hoomie Room';
     $('#iName').textContent = name;
     $('#iMeta').textContent = `👤 ${S.users.size}/12 joined` + (S.meta?.private ? ' · 🔒 Private' : '');
     $('#iLink').textContent = url.replace(/^https?:\/\//, '');
-    const msg = `Watch with me 🍿 "${name}" – join on Hoomie: ${url}`;
+    $('#iCode').textContent = fmtCode(roomId);
+    $('#iPin').textContent = roomKey; $('#iPinWrap').classList.toggle('hidden', !roomKey);
+    $('#iCodeCopy').onclick = async () => { const t = roomId + (roomKey ? ' (PIN ' + roomKey + ')' : ''); try { await navigator.clipboard.writeText(t); toast('Code copied ✓'); } catch { prompt('Room code:', t); } };
+    const msg = `Watch with me 🍿 "${name}" on Hoomie\nRoom code: ${fmtCode(roomId)}${roomKey ? '  PIN: ' + roomKey : ''}\n${url}`;
     $('#iWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     $('#iTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(`Watch with me 🍿 "${name}" on Hoomie`);
   }
   async function copyInvite() {
-    try { await navigator.clipboard.writeText(inviteUrl()); toast('Link copied ✓'); } catch { window.HMCopy('Copy this link:', inviteUrl()); }
+    try { await navigator.clipboard.writeText(inviteUrl()); toast('Link copied ✓'); } catch { prompt('Copy this link:', inviteUrl()); }
   }
   async function shareInvite() {
     if (navigator.share) { try { await navigator.share({ title: 'Hoomie', text: `Watch with me 🍿 "${S.meta?.name || 'Hoomie'}"`, url: inviteUrl() }); } catch {} }
@@ -1194,7 +1105,7 @@
 
   function renderControls() {
     const ok = canControl();
-    for (const id of ['btnPlay', 'btnNext', 'btnBack10', 'btnFwd10', 'seek', 'rate', 'playNow', 'addQueue']) { const el = $('#' + id); el.disabled = false; el.classList.toggle('locked', !ok); el.setAttribute('aria-disabled', String(!ok)); }
+    for (const id of ['btnPlay', 'btnNext', 'btnBack10', 'btnFwd10', 'seek', 'rate', 'playNow', 'addQueue']) $('#' + id).disabled = !ok;
     if (S.media) $('#rate').value = String(S.media.rate || 1);
   }
 
@@ -1210,15 +1121,7 @@
     b.querySelector('.lb').textContent = sharing ? 'Stop' : 'Share';
   }
 
-  function fhFeed(text, who) {
-    const box = $('#fhFeed'); if (!box || !$('#stage').classList.contains('fshall')) return;
-    const el = who ? h('div', {}, h('b', {}, who + ' '), text) : h('div', {}, text);
-    box.append(el);
-    while (box.children.length > 5) box.firstChild.remove();
-    setTimeout(() => el.classList.add('out'), 7000); setTimeout(() => el.remove(), 7700);
-  }
   function stageChat(text) {
-    { const i = text.indexOf(': '); if (i > 0 && i < 40) fhFeed(text.slice(i + 2), text.slice(0, i)); else fhFeed(text); }
     const box = $('#stageChat');
     const el = h('div', {}, text);
     box.append(el);
@@ -1228,21 +1131,6 @@
 
   /* ---------------- chat & reactions ---------------- */
   let unread = 0;
-  // Turns http(s) links in chat text into safe clickable links (text nodes only, never HTML)
-  function linkify(text) {
-    const out = [];
-    const t = String(text || '');
-    const re = /https?:\/\/[^\s<>"']+/g;
-    let last = 0, mm;
-    while ((mm = re.exec(t))) {
-      if (mm.index > last) out.push(t.slice(last, mm.index));
-      const url = mm[0].replace(/[.,!?)]+$/, '');
-      out.push(h('a', { href: url, target: '_blank', rel: 'noopener noreferrer nofollow', class: 'chatlink' }, url));
-      last = mm.index + url.length;
-    }
-    if (last < t.length) out.push(t.slice(last));
-    return out.length ? out : [t];
-  }
   function addChat(m, initial) {
     (S.chatLog ||= []).push(m); if (S.chatLog.length > 20) S.chatLog.shift(); if (pipOn) setTimeout(renderPip, 0);
     const list = $('#chatList');
@@ -1255,7 +1143,7 @@
           h('div', { class: 'av', style: `background:${avatarBg(m.name || '?')}` }, ((m.name || '?').trim()[0] || '?').toUpperCase()),
           h('div', { class: 'mb' },
             h('div', { class: 'mh' }, h('b', {}, mine ? 'You' : m.name), h('span', { class: 'ts' }, time)),
-            m.voice ? voiceBubble(m) : h('div', { class: 'bubble' }, ...linkify(m.text)))));
+            m.voice ? voiceBubble(m) : h('div', { class: 'bubble' }, m.text))));
     if (!initial && !m.system) stageChat(m.name + ': ' + (m.voice ? '🎤 voice note' : m.text));
     while (list.children.length > 200) list.firstChild.remove();
     if (near || m.from === S.me || initial) list.scrollTop = list.scrollHeight;
@@ -1270,272 +1158,6 @@
   function fabUnread(n) { const b = $('#fabUnread'); if (!b) return; b.textContent = n; b.classList.toggle('hidden', !n); }
   function clearUnread() { fabUnread(0); unread = 0; $('#unread').classList.add('hidden'); document.title = (S.meta?.name || 'Hoomie') + ' · Hoomie'; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#tab-chat').classList.contains('hidden')) clearUnread(); });
-
-  /* ---------------- cinema hall mode ---------------- */
-  const THROW_EMOJI = { popcorn: '🍿', tomato: '🍅', heart: '❤️', rose: '🌹', confetti: '🎉' };
-  let cinemaOn = false;
-  function setCinema(on) {
-    cinemaOn = !!on;
-    // the theatre needs the full-height layout (seats sit under the screen)
-    if (cinemaOn) { setCinema.split = document.body.classList.contains('split'); document.body.classList.remove('split'); }
-    else if (setCinema.split) document.body.classList.add('split');
-    document.body.classList.toggle('cinema', cinemaOn);
-    $('#btnCinemaTop')?.classList.toggle('on', cinemaOn);
-    $('#hall').classList.toggle('hidden', !cinemaOn);
-    try { localStorage.setItem('hoomie.cinema', cinemaOn ? '1' : ''); } catch {}
-    if (cinemaOn) { renderHall(); toast('🎬 Cinema hall – tap your seat to throw popcorn at the screen, or a friend’s seat to throw at them'); }
-  }
-  // one muted <video> per person for the cinema seats (sound keeps playing from the normal call tile)
-  const seatVids = new Map();
-  function seatVideo(u) {
-    const me = u.id === S.me;
-    const stream = me ? local.cam : remoteStream(u.id, 'cam');
-    const live = me ? !!local.camTrack : !!(u.cam && stream && stream.getVideoTracks().some((t) => t.readyState === 'live'));
-    let v = seatVids.get(u.id);
-    if (!live) { if (v) { v.srcObject = null; seatVids.delete(u.id); } return null; }
-    if (!v) { v = h('video', { autoplay: true, playsinline: true, class: 'seatcam' + (me ? ' mirror' : '') }); seatVids.set(u.id, v); }
-    v.muted = true;
-    if (v.srcObject !== stream) v.srcObject = stream;
-    setTimeout(() => v.paused && v.play().catch(() => {}), 0);
-    return v;
-  }
-  function renderHall() {
-    if (!cinemaOn) return;
-    const seats = S.seats || {};
-    const people = [...S.users.values()];
-    const ghostList = (window.HMFUN?.ghosts?.() || []).map((g) => ({ id: 'ghost:' + g.k, name: g.name, ghost: true }));
-    // as many seats as people (at least 2, always an even number): 2, 4, 6…
-    const maxIdx = Math.max(-1, ...people.map((u) => (seats[u.id] ?? -1)));
-    let N = Math.max(2, people.length + ghostList.length, maxIdx + 1); if (N % 2) N++;
-    const slots = Array(N).fill(null);
-    for (const u of people) { const k = seats[u.id]; if (k != null && k < N && !slots[k]) slots[k] = u; }
-    for (const u of [...people.filter((u) => !slots.includes(u)), ...ghostList]) { const k = slots.indexOf(null); if (k >= 0) slots[k] = u; else slots.push(u); }
-    const perRow = slots.length <= 4 ? slots.length : slots.length <= 8 ? 4 : 6;
-    const rows = []; for (let k = 0; k < slots.length; k += perRow) rows.push(slots.slice(k, k + perRow).map((u, c) => [u, k + c]));
-    const canMove = (u) => u && !u.ghost && (u.id === S.me || S.me === S.hostId);
-    $('#hallSeats').style.setProperty('--per', perRow);
-    $('#hallSeats').replaceChildren(...rows.map((row, ri) => h('div', { class: 'hrow', style: `--ri:${ri}` }, ...row.map(([u, idx]) => {
-      if (!u) return h('div', { class: 'seat empty', 'data-idx': idx }, h('i', { class: 'back' }));
-      if (u.ghost) return h('div', { class: 'seat ghost', 'data-id': u.id, 'data-idx': idx }, h('span', { class: 'sav' }, '👻'), h('i', { class: 'back' }), h('small', {}, (u.name || '').split(' ')[0].slice(0, 10)));
-      const av = avOf(u);
-      const cv = seatVideo(u); // their camera sits in the seat, not on the movie
-      return h('div', { class: 'seat' + (u.id === S.me ? ' me' : '') + (cv ? ' cam' : '') + (canMove(u) ? ' movable' : ''), 'data-id': u.id, 'data-idx': idx, onclick: () => !window.HMFUN?.justDragged?.() && window.HMFUN?.seatMenu?.(u.id) },
-        h('span', { class: 'sav', style: `background:${cv ? '#000' : av.bg}` }, cv || av.ch),
-        h('i', { class: 'back' }),
-        h('small', {}, (u.id === S.me ? 'You' : (u.name || '').split(' ')[0].slice(0, 10)) + (u.rk ? ' ' + u.rk : '')));
-    }))));
-  }
-  function throwFx(d) {
-    const { item, from, name, x } = d;
-    const emoji = THROW_EMOJI[item]; if (!emoji) return;
-    if (d.to && window.HMFUN?.seatThrow) return window.HMFUN.seatThrow(d, emoji);
-    const st = $('#stage');
-    const fsh = st.classList.contains('fshall');
-    if (!cinemaOn && !fsh) return floatReact(emoji, name);
-    const layer = $('#throwLayer'), stage = layer.getBoundingClientRect();
-    const seat = document.querySelector(fsh ? `#fhSeats .fh-seat[data-id="${CSS.escape(from)}"] .fh-av` : `#hallSeats .seat[data-id="${CSS.escape(from)}"]`);
-    const sr = seat ? seat.getBoundingClientRect() : { left: stage.left + stage.width / 2, top: stage.bottom + 120, width: 0, height: 0 };
-    const sx = sr.left + sr.width / 2 - stage.left, sy = sr.top + sr.height / 2 - stage.top;
-    const tx = stage.width * (0.2 + 0.6 * (x ?? Math.random())), ty = stage.height * (0.25 + 0.38 * Math.random());
-    const seatEl = fsh ? seat?.closest('.fh-seat') : seat;
-    if (seatEl) { seatEl.classList.remove('threw'); void seatEl.offsetWidth; seatEl.classList.add('threw'); }
-    // how many pieces fly, and how they fly
-    const n = item === 'popcorn' ? 6 : item === 'confetti' ? 3 : 1;
-    const dur = item === 'heart' ? 1100 : item === 'rose' ? 1050 : item === 'tomato' ? 820 : 760;
-    for (let k = 0; k < n; k++) {
-      const el = h('span', { class: 'thrown t-' + item }, item === 'confetti' ? '🎉' : emoji);
-      layer.append(el);
-      const jx = (Math.random() - 0.5) * (item === 'popcorn' ? 70 : 24), jy = (Math.random() - 0.5) * (item === 'popcorn' ? 40 : 14);
-      const ex = tx + jx, ey = ty + jy;
-      const peak = Math.min(sy, ey) - 70 - Math.random() * 60; // nice high arc
-      const spin = (item === 'tomato' ? 540 : item === 'rose' ? 200 : item === 'heart' ? 0 : 720) * (Math.random() > 0.5 ? 1 : -1);
-      const s0 = item === 'heart' ? 0.7 : 1.5, s1 = item === 'heart' ? 1.5 : 1.15, s2 = item === 'heart' ? 1.25 : 0.8; // big near you, smaller at the screen
-      const kf = item === 'heart'
-        ? [ // hearts float up and drift, like they are blown
-          { transform: `translate(${sx}px, ${sy}px) scale(${s0})`, opacity: 0 },
-          { transform: `translate(${sx + (ex - sx) * 0.3 - 30}px, ${sy - 40}px) scale(1)`, opacity: 1, offset: 0.2 },
-          { transform: `translate(${(sx + ex) / 2 + 30}px, ${peak}px) scale(${s1})`, opacity: 1, offset: 0.6 },
-          { transform: `translate(${ex}px, ${ey}px) scale(${s2})`, opacity: 1 }]
-        : [
-          { transform: `translate(${sx}px, ${sy}px) scale(${s0}) rotate(0deg)`, opacity: 0.2 },
-          { transform: `translate(${sx + (ex - sx) * 0.12}px, ${sy - 30}px) scale(${s0}) rotate(${spin * 0.15}deg)`, opacity: 1, offset: 0.1 },
-          { transform: `translate(${(sx + ex) / 2}px, ${peak}px) scale(${s1}) rotate(${spin * 0.55}deg)`, opacity: 1, offset: 0.55 },
-          { transform: `translate(${ex}px, ${ey}px) scale(${s2}) rotate(${spin}deg)`, opacity: 1 }];
-      const anim = el.animate(kf, { duration: dur + k * 70, delay: k * 70, easing: 'cubic-bezier(.33,.66,.5,1)', fill: 'forwards' });
-      // a soft shadow under the flying thing
-      const sh = h('i', { class: 'tshadow' }); layer.append(sh);
-      sh.animate([{ transform: `translate(${sx}px, ${sy + 26}px) scale(1.2)`, opacity: 0.35 }, { transform: `translate(${ex}px, ${ey + 22}px) scale(.6)`, opacity: 0.25 }], { duration: dur + k * 70, delay: k * 70, easing: 'cubic-bezier(.33,.66,.5,1)', fill: 'forwards' }).onfinish = () => sh.remove();
-      anim.onfinish = () => impact(el, item, ex, ey, k);
-    }
-  }
-  // what happens when it hits the screen
-  function impact(el, item, x, y, k) {
-    const layer = $('#throwLayer');
-    const end = () => el.remove();
-    if (item === 'tomato') {
-      el.animate([{ transform: `translate(${x}px, ${y}px) scale(.8)` }, { transform: `translate(${x}px, ${y}px) scale(1.5, .45)`, opacity: 1 }, { transform: `translate(${x}px, ${y + 6}px) scale(1.7, .2)`, opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' }).onfinish = end;
-      const sp = h('span', { class: 'splat', style: `left:${x}px;top:${y}px` });
-      layer.append(sp); setTimeout(() => sp.classList.add('drip'), 30); setTimeout(() => sp.remove(), 2800);
-      for (let i = 0; i < 9; i++) { // juice drops flying out
-        const d = h('i', { class: 'juice', style: `left:${x}px;top:${y}px` }); layer.append(d);
-        const a = Math.random() * Math.PI * 2, r = 30 + Math.random() * 60;
-        d.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * r}px), calc(-50% + ${Math.sin(a) * r * 0.7}px)) scale(.9)`, opacity: 1, offset: 0.5 }, { transform: `translate(calc(-50% + ${Math.cos(a) * r * 1.1}px), calc(-50% + ${Math.sin(a) * r * 0.7 + 60}px)) scale(.4)`, opacity: 0 }], { duration: 700 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.5,1)', fill: 'forwards' }).onfinish = () => d.remove();
-      }
-      shake(7); navigator.vibrate?.(35);
-      return;
-    }
-    if (item === 'popcorn') {
-      // bounce off the screen and fall down
-      el.animate([{ transform: `translate(${x}px, ${y}px) scale(.8)` }, { transform: `translate(${x + (Math.random() - 0.5) * 60}px, ${y - 30}px) scale(.85) rotate(${Math.random() * 300}deg)`, offset: 0.3 }, { transform: `translate(${x + (Math.random() - 0.5) * 90}px, ${y + 140 + Math.random() * 80}px) scale(.7) rotate(${Math.random() * 600}deg)`, opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.3,0,.7,1)', fill: 'forwards' }).onfinish = end;
-      if (!k) { shake(2); burst(x, y, ['🍿'], 4, 50, 70); }
-      return;
-    }
-    if (item === 'heart') {
-      el.animate([{ transform: `translate(${x}px, ${y}px) scale(1.25)` }, { transform: `translate(${x}px, ${y}px) scale(2)`, offset: 0.35 }, { transform: `translate(${x}px, ${y}px) scale(2.6)`, opacity: 0 }], { duration: 520, easing: 'ease-out', fill: 'forwards' }).onfinish = end;
-      for (let i = 0; i < 8; i++) { // little hearts rising
-        const p = h('span', { class: 'mini', style: `left:${x}px;top:${y}px` }, ['❤️', '💕', '💖'][i % 3]); layer.append(p);
-        const dx = (Math.random() - 0.5) * 140, up = 80 + Math.random() * 110;
-        p.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% - ${up * 0.5}px)) scale(1)`, opacity: 1, offset: 0.4 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% - ${up}px)) scale(.7)`, opacity: 0 }], { duration: 1300 + Math.random() * 600, easing: 'ease-out', fill: 'forwards' }).onfinish = () => p.remove();
-      }
-      return;
-    }
-    if (item === 'rose') {
-      el.animate([{ transform: `translate(${x}px, ${y}px) scale(.8)` }, { transform: `translate(${x}px, ${y + 10}px) scale(.9) rotate(20deg)`, offset: 0.3 }, { transform: `translate(${x + 20}px, ${y + 170}px) scale(.7) rotate(80deg)`, opacity: 0 }], { duration: 1400, easing: 'ease-in', fill: 'forwards' }).onfinish = end;
-      for (let i = 0; i < 9; i++) { // petals drift down, swaying
-        const p = h('span', { class: 'mini petal', style: `left:${x}px;top:${y}px` }, '🌸'); layer.append(p);
-        const dx = (Math.random() - 0.5) * 160, sw = 20 + Math.random() * 30;
-        p.animate([{ transform: 'translate(-50%,-50%) rotate(0deg) scale(.6)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * 0.4 + sw}px), calc(-50% + 40px)) rotate(120deg) scale(.8)`, opacity: 1, offset: 0.3 }, { transform: `translate(calc(-50% + ${dx * 0.7 - sw}px), calc(-50% + 110px)) rotate(240deg) scale(.7)`, opacity: 0.9, offset: 0.65 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + 190px)) rotate(360deg) scale(.6)`, opacity: 0 }], { duration: 2200 + Math.random() * 900, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => p.remove();
-      }
-      return;
-    }
-    // confetti: pop, then paper falls with gravity
-    el.animate([{ transform: `translate(${x}px, ${y}px) scale(.8)` }, { transform: `translate(${x}px, ${y}px) scale(1.6)`, opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = end;
-    if (k) return;
-    const cols = ['#ff5466', '#ffd166', '#4f8cff', '#2fd39a', '#f4f2ef', '#a07bff'];
-    for (let i = 0; i < 34; i++) {
-      const p = h('i', { class: 'bit', style: `left:${x}px;top:${y}px;background:${cols[i % cols.length]}` }); layer.append(p);
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.4, v = 60 + Math.random() * 120;
-      const px = Math.cos(a) * v, py = Math.sin(a) * v;
-      p.animate([{ transform: 'translate(-50%,-50%) rotate(0deg)', opacity: 1 }, { transform: `translate(calc(-50% + ${px}px), calc(-50% + ${py}px)) rotate(${Math.random() * 360}deg)`, opacity: 1, offset: 0.35 }, { transform: `translate(calc(-50% + ${px * 1.3}px), calc(-50% + ${py + 220}px)) rotate(${Math.random() * 900}deg)`, opacity: 0 }], { duration: 1600 + Math.random() * 700, easing: 'cubic-bezier(.15,.6,.6,1)', fill: 'forwards' }).onfinish = () => p.remove();
-    }
-  }
-  function burst(x, y, chars, count, spread, fall) {
-    const layer = $('#throwLayer');
-    for (let i = 0; i < count; i++) {
-      const p = h('span', { class: 'mini', style: `left:${x}px;top:${y}px` }, chars[i % chars.length]); layer.append(p);
-      const dx = (Math.random() - 0.5) * spread * 2, up = 20 + Math.random() * 40;
-      p.animate([{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * 0.6}px), calc(-50% - ${up}px)) scale(.8) rotate(90deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${fall + Math.random() * 60}px)) scale(.6) rotate(300deg)`, opacity: 0 }], { duration: 1000 + Math.random() * 400, easing: 'cubic-bezier(.3,0,.7,1)', fill: 'forwards' }).onfinish = () => p.remove();
-    }
-  }
-  function shake(px) {
-    const t = $('#stage').querySelector('#streamVideo:not(.hidden), #liveVideo:not(.hidden), #fileVideo:not(.hidden), #ytWrap:not(.hidden)');
-    if (!t || !t.animate) return;
-    t.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${px}px, ${-px / 2}px)` }, { transform: `translate(${-px}px, ${px / 2}px)` }, { transform: `translate(${px / 2}px, 0)` }, { transform: 'translate(0,0)' }], { duration: 260, easing: 'ease-out' });
-  }
-  let lastThrow = 0;
-  $$('#hallThrow button').forEach((b) => (b.onclick = () => {
-    if (S.meta && !S.meta.reactions) return toast('Reactions are turned off in this room');
-    if (Date.now() - lastThrow < 350) return; lastThrow = Date.now();
-    socket?.emit('cinema:throw', b.dataset.t);
-  }));
-  // the admin can switch the 3D hall off for everyone
-  let cinemaAllowed = true;
-  window.HW?.cfgReady?.then((c) => {
-    cinemaAllowed = c.cinema !== false;
-    ['#btnCinemaTop'].forEach((s) => $(s)?.classList.toggle('hidden', !cinemaAllowed));
-    if (!cinemaAllowed && cinemaOn) setCinema(false);
-    syncFsHall();
-  });
-  if ($('#btnCinemaTop')) $('#btnCinemaTop').onclick = () => setCinema(!cinemaOn);
-
-  /* ---------------- full-screen theatre: movie 80% + hall panel 20% (landscape) ---------------- */
-  let fsHallOff = (() => { try { return localStorage.getItem('hoomie.fshall') === 'off'; } catch { return false; } })();
-  let fsLocked = false;
-  const inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || $('#stage').classList.contains('pseudo-fs');
-  function syncFsHall() {
-    const st = $('#stage'); if (!st) return;
-    const fs = inFs(), land = innerWidth > innerHeight, can = fs && cinemaAllowed;
-    st.classList.toggle('port', fs && !land);
-    st.classList.toggle('fsmode', fs);
-    $('#fsBtn').title = fs ? 'Exit full screen' : 'Full screen';
-    $('#fsBtn').innerHTML = `<svg class="ic"><use href="/icons.svg#i-${fs ? 'minimize' : 'maximize'}"/></svg>`;
-    st.classList.toggle('fshall', can && !fsHallOff);
-    st.classList.toggle('fsh-hidden', can && fsHallOff);
-    if (!fs && fsLocked) setFsLock(false);
-    if (can && !fsHallOff) renderFsHall();
-  }
-  function renderFsHall() {
-    const wrap = $('#fhSeats'); if (!wrap || !$('#stage').classList.contains('fshall')) return;
-    const ids = [...S.users.keys()].sort((x, y) => (y === S.me) - (x === S.me));
-    for (const el of [...wrap.children]) if (!S.users.has(el.dataset.id)) el.remove();
-    ids.forEach((id, i) => {
-      const u = S.users.get(id); const me = id === S.me;
-      let el = [...wrap.children].find((x) => x.dataset.id === id);
-      if (!el) el = h('div', { class: 'fh-seat', 'data-id': id }, h('div', { class: 'fh-av' }, h('span', { class: 'fh-ch' })), h('i', { class: 'fh-chair' }), h('small'));
-      if (wrap.children[i] !== el) wrap.insertBefore(el, wrap.children[i] || null);
-      el.classList.toggle('me', me);
-      const stream = me ? local.cam : remoteStream(id, 'cam');
-      const hasVideo = me ? !!local.camTrack : !!(u.cam && stream && stream.getVideoTracks().some((t) => t.readyState === 'live'));
-      const av = el.querySelector('.fh-av'), ao = avOf(u);
-      let v = av.querySelector('video');
-      if (hasVideo) {
-        if (!v) { v = h('video', { autoplay: true, playsinline: true }); av.append(v); }
-        v.muted = true; // the sound already plays from the normal call tile
-        if (v.srcObject !== stream) v.srcObject = stream;
-        if (v.paused) v.play().catch(() => {});
-      } else if (v) { v.srcObject = null; v.remove(); }
-      av.style.background = hasVideo ? '#000' : ao.bg;
-      av.querySelector('.fh-ch').textContent = hasVideo ? '' : ao.ch;
-      el.querySelector('small').textContent = (me ? 'You' : (u.name || '').split(' ')[0].slice(0, 10)) + (u.mic ? '' : ' 🔇');
-    });
-    const meU = S.users.get(S.me);
-    $('#fhBtns [data-f="mic"]')?.classList.toggle('off', !meU?.mic);
-    $('#fhBtns [data-f="cam"]')?.classList.toggle('off', !local.camTrack);
-    $('#fhBtns [data-f="stop"]')?.classList.toggle('hidden', !(local.file || local.screen));
-  }
-  function setFsLock(on) {
-    fsLocked = !!on;
-    const st = $('#stage');
-    st.classList.toggle('fs-locked', fsLocked);
-    if (fsLocked) st.classList.remove('ctl-on');
-    $('#fhLock').textContent = fsLocked ? '🔒' : '🔓';
-    $('#fhLock').title = fsLocked ? 'Unlock' : 'Lock screen';
-    const sv = $('#streamVideo'); if (sv) sv.controls = !fsLocked;
-    $('#fhChat')?.classList.add('hidden');
-    if (fsLocked) fhFeed('🔒 Screen locked – tap 🔒 to unlock'); else fhFeed('🔓 Unlocked');
-  }
-  // while locked, taps on the movie do nothing (no accidental pause / seek / exit)
-  ['click', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'dblclick'].forEach((ev) => $('#stage').addEventListener(ev, (e) => {
-    if (!fsLocked || e.target.closest('#fhLock')) return;
-    e.stopPropagation(); if (e.cancelable && ev !== 'touchstart') e.preventDefault();
-  }, true));
-  $('#fhLock').onclick = (e) => { e.stopPropagation(); setFsLock(!fsLocked); };
-  $('#fhHide').onclick = (e) => { e.stopPropagation(); fsHallOff = true; try { localStorage.setItem('hoomie.fshall', 'off'); } catch {} syncFsHall(); };
-  $('#fhShow').onclick = (e) => { e.stopPropagation(); fsHallOff = false; try { localStorage.setItem('hoomie.fshall', ''); } catch {} syncFsHall(); };
-  $$('#fhBtns button').forEach((b) => (b.onclick = (e) => {
-    e.stopPropagation();
-    if (b.dataset.t) {
-      if (S.meta && !S.meta.reactions) return toast('Reactions are turned off in this room');
-      if (Date.now() - lastThrow < 350) return; lastThrow = Date.now();
-      return socket?.emit('cinema:throw', b.dataset.t);
-    }
-    const f = b.dataset.f;
-    if (f === 'mic') $('#btnMic').click();
-    else if (f === 'cam') $('#btnCam').click();
-    else if (f === 'exit') toggleFullscreen();
-    else if (f === 'stop') $('#stopLive').click();
-    else if (f === 'chat') { const c = $('#fhChat'); c.classList.toggle('hidden'); if (!c.classList.contains('hidden')) $('#fhChatIn').focus(); }
-    setTimeout(renderFsHall, 400);
-  }));
-  $('#fhChat').onsubmit = (e) => {
-    e.preventDefault(); e.stopPropagation();
-    const t = $('#fhChatIn').value.trim(); if (!t) return;
-    $('#chatInput').value = t; $('#chatForm').requestSubmit ? $('#chatForm').requestSubmit() : $('#chatForm').dispatchEvent(new Event('submit', { cancelable: true }));
-    $('#fhChatIn').value = '';
-  };
-  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => setTimeout(syncFsHall, 60)));
-  addEventListener('resize', () => syncFsHall());
-  addEventListener('orientationchange', () => setTimeout(syncFsHall, 300));
 
   function floatReact(emoji, name) {
     const el = h('div', { class: 'floater', style: `left:${8 + Math.random() * 80}%` }, emoji, h('small', {}, name));
@@ -1624,19 +1246,17 @@
     const NS = isNativeApp() ? nativePlugin('ScreenShare') : null;
     if (document.fullscreenElement) { document.exitFullscreen(); return; }
     if (pseudoFs) {
-      pseudoFs = false; st.classList.remove('pseudo-fs'); document.body.classList.remove('pfs');
+      pseudoFs = false; st.classList.remove('pseudo-fs');
       NS?.immersive?.({ on: false }).catch(() => {});
-      setTimeout(syncFsHall, 60); setTimeout(syncFsHall, 700);
       return;
     }
     if (NS || !(st.requestFullscreen || st.webkitRequestFullscreen)) {
-      pseudoFs = true; st.classList.add('pseudo-fs'); document.body.classList.add('pfs');
+      pseudoFs = true; st.classList.add('pseudo-fs');
       NS?.immersive?.({ on: true, landscape: true }).catch(() => {});
-      setTimeout(syncFsHall, 60); setTimeout(syncFsHall, 700);
       return;
     }
     const p = (st.requestFullscreen || st.webkitRequestFullscreen).call(st);
-    Promise.resolve(p).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => { pseudoFs = true; st.classList.add('pseudo-fs'); document.body.classList.add('pfs'); setTimeout(syncFsHall, 60); });
+    Promise.resolve(p).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => { pseudoFs = true; st.classList.add('pseudo-fs'); });
   }
 
   /* ---------------- toolkit shortcuts from the home screen ---------------- */
@@ -1644,15 +1264,7 @@
   function openTool(tool) {
     const alone = S.users.size < 2;
     if (tool === 'sleep') return setSleep(true);
-    if (tool === 'touch') { flash($('#btnTouch')); return toast(alone ? 'Invite your person – then both press and hold ❤ together' : 'Press and hold ❤ together – your phones buzz when you connect'); }
-    if (tool === 'night') return alone ? (flash($('#btnNight')), toast('Invite your person – then tap 🌙 to say good night')) : socket.emit('goodnight');
-    if (tool === 'browser') {
-      const bu = (new URLSearchParams(location.search).get('bu') || '').slice(0, 300);
-      // a web app tile was tapped: open it straight away in the shared browser, no extra taps
-      if (bu && S.config?.vbrowser) { const q = new URLSearchParams(location.search); q.delete('tool'); q.delete('bu'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); return vbStart(bu); }
-      $('#optBrowser').click(); if (bu) $('#brUrl').value = bu; return;
-    }
-    if (tool === 'file') { $('#addSheet').classList.remove('hidden'); const t = $('#pickStreamFile')?.closest('label'); if (t) { t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 2400); } return toast('Tap “My movie file” and pick a video – everyone in the room will see it'); }
+    if (tool === 'browser') { $('#optBrowser').click(); const bu = new URLSearchParams(location.search).get('bu'); if (bu) $('#brUrl').value = bu.slice(0, 300); return; }
     if (tool === 'memory') return alone ? (toast('Memories work best together – invite your person, turn cameras on, then tap 📷'), flash($('#btnMemory'))) : makeMemory();
     if (tool === 'nudge') { flash($('#btnNudge')); return toast(alone ? 'Invite your person – then tap 💓 any time to buzz their phone' : 'Tap 💓 to buzz their phone'); }
     if (tool === 'voice') { document.querySelector('[data-tab="chat"]')?.click(); flash($('#btnVoice')); return toast('Tap 🎤 to record, tap again to send'); }
@@ -1672,7 +1284,7 @@
     if (!window.HW) return;
     const me = window.HW.me || (await window.HW.ensure());
     if (me.tokens < cost) return window.HW.openWallet(`Extending needs ${cost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`);
-    if (!(await window.HMConfirm(`Add ${hrs} more hours to this room for ${cost} tokens? You have ${me.tokens}.`, 'Extend'))) return;
+    if (!confirm(`Add ${hrs} more hours to this room for ${cost} tokens? You have ${me.tokens}.`)) return;
     const r = await window.HW.api(`/api/rooms/${roomId}/extend`);
     if (r.error) { if (r.status === 402) window.HW.openWallet(r.error); else toast(r.error, 'err'); return; }
     toast(`Room extended by ${hrs} hours ✓ (${r.tokens} tokens left)`);
@@ -1701,7 +1313,7 @@
     const tick = () => {
       const left = Math.ceil((at - serverNow()) / 1000);
       if (left <= 0) { el.textContent = 'PLAY ▶'; navigator.vibrate?.(200); setTimeout(() => el.classList.add('hidden'), 900); return; }
-      el.replaceChildren(h('small', {}, by ? by + ' started the countdown' : 'Get ready'), h('b', {}, String(left)), h('small', {}, 'Press play in your app at zero'));
+      el.innerHTML = `<small>${by ? by + ' started the countdown' : 'Get ready'}</small><b>${left}</b><small>Press play in your app at zero</small>`;
       setTimeout(tick, 100);
     };
     tick();
@@ -1821,34 +1433,6 @@
   }
 
   /* ---------------- nudge ---------------- */
-  function raiseHand() {
-    const meU = S.users.get(S.me);
-    const up = !meU?.hand;
-    socket.emit('hand', { up });
-    toast(up ? '✋ Hand raised – the host will let you talk' : 'Hand lowered');
-  }
-  /* ---- couple: Touch Heart + Good Night ---- */
-  function onTouch({ ids, match }) {
-    const btn = $('#btnTouch');
-    if (!btn) return;
-    const other = ids.some((id) => id !== S.me);
-    btn.classList.toggle('other', other);
-    if (match && !btn.dataset.matched) {
-      btn.dataset.matched = '1';
-      try { navigator.vibrate?.([80, 60, 80, 60, 200]); } catch {}
-      const fx = h('div', { class: 'touchfx' }, h('div', { class: 'tfheart' }, '❤️'), h('b', {}, 'Connected ❤️'), h('small', {}, 'You are both holding the heart'));
-      document.body.append(fx); setTimeout(() => fx.remove(), 2600);
-    }
-    if (!match) delete btn.dataset.matched;
-    if (other && !ids.includes(S.me) && !btn.dataset.hinted) { btn.dataset.hinted = '1'; toast('💞 Someone is holding the heart – press and hold ❤️ too'); setTimeout(() => delete btn.dataset.hinted, 15000); }
-  }
-  function onGoodnight({ from, name }) {
-    const fx = h('div', { class: 'gnfx' }, h('div', { class: 'gnmoon' }, '🌙'), h('b', {}, from === S.me ? 'Good night sent 🌙' : `${name} says good night 🌙`), h('small', {}, 'Sleep together keeps the call on with soft sounds'),
-      h('div', { class: 'row2' }, h('button', { class: 'ghost-btn', onclick: () => fx.remove() }, 'Close'), h('button', { class: 'primary', onclick: () => { fx.remove(); $('#btnSleep')?.click(); } }, 'Sleep together')));
-    document.body.append(fx);
-    try { navigator.vibrate?.(60); } catch {}
-    setTimeout(() => fx.remove(), 9000);
-  }
   function onNudge({ name }) {
     navigator.vibrate?.([120, 80, 120, 80, 220]);
     toast(`💓 ${name} is missing you`);
@@ -1970,7 +1554,7 @@
 
   /* ---------------- wiring ---------------- */
   function wire() {
-    $('#btnInvite').onclick = () => { openInvite(); loadInviteFriends(); };
+    $('#btnInvite').onclick = openInvite;
     $('#btnGames').onclick = () => window.HM.openGames?.();
     $('#timeLeft')?.addEventListener('click', extendRoom);
     $('#ottStart').onclick = () => {
@@ -1985,19 +1569,7 @@
     $('#btnVoice').onclick = toggleVoice;
     $('#recCancel').onclick = () => { recCancelled = true; rec?.stop(); };
     $('#watchForm').onsubmit = (e) => { e.preventDefault(); const v = $('#watchInput').value.trim(); if (v) socket.emit('watch:add', { text: v }); $('#watchInput').value = ''; };
-    const sendNudge = (to, name) => { socket.emit('nudge', to ? { to } : {}); toast('💓 Sent' + (name ? ' to ' + name : '')); const b = $('#btnNudge'); b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 800); };
-    $('#btnNudge').onclick = () => {
-      const others = [...S.users.values()].filter((u) => u.id !== S.me);
-      if (others.length <= 1) return sendNudge(others[0]?.id, others[0]?.name);
-      // more than one person: choose who gets the buzz
-      const wrap = h('div', { class: 'hmdlg' });
-      const close = () => wrap.remove();
-      wrap.onclick = (e) => { if (e.target === wrap) close(); };
-      wrap.append(h('div', { class: 'hmdlg-card' }, h('b', {}, '💓 Who are you missing?'),
-        h('div', { class: 'nudgepick' }, ...others.map((u) => h('button', { type: 'button', onclick: () => { close(); sendNudge(u.id, u.name); } }, h('i', { style: `background:${avatarBg(u.name)}` }, (u.name[0] || '?').toUpperCase()), u.name))),
-        h('div', { class: 'hmdlg-row' }, h('button', { type: 'button', class: 'hmdlg-btn ghost', onclick: close }, 'Cancel'))));
-      document.body.append(wrap);
-    };
+    $('#btnNudge').onclick = () => { socket.emit('nudge'); toast('💓 Sent'); const b = $('#btnNudge'); b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 800); };
     $('#btnDoodle').onclick = () => setDoodle(!doodleOn);
     $('#doodleDone').onclick = () => setDoodle(false);
     $$('#doodleBar .swatch').forEach((b) => (b.onclick = () => { dColor = b.dataset.c; $$('#doodleBar .swatch').forEach((x) => x.classList.toggle('on', x === b)); }));
@@ -2017,8 +1589,8 @@
     // 75 / 25 split layout on phones (on by default; header button switches it)
     const setHdr = () => document.documentElement.style.setProperty('--hdr', ($('.rhead')?.offsetHeight || 56) + 'px');
     setHdr(); window.addEventListener('resize', setHdr);
-    document.body.classList.toggle('split', true);
-    // the 75/25 layout is now always on (its toggle button was removed)
+    document.body.classList.add('split');
+    $('#btnLayout').onclick = () => { const on = !document.body.classList.contains('split'); document.body.classList.toggle('split', on); document.body.classList.remove('chatopen'); save('split', on); toast(on ? 'Big screen layout: 75% screen, 25% faces' : 'Classic layout'); setTimeout(setHdr, 50); };
     $('#chatFab').onclick = () => {
       const open = !document.body.classList.contains('chatopen');
       document.body.classList.toggle('chatopen', open);
@@ -2030,17 +1602,6 @@
     $('#pasteUrl').onclick = async () => { try { $('#urlInput').value = await navigator.clipboard.readText(); } catch { toast('Long-press the box to paste'); } };
     $('#typeYt').onclick = () => $('#urlInput').focus();
     $('#setChat').onchange = (e) => socket.emit('room:settings', { chat: e.target.checked });
-    $('#setLive').onchange = (e) => socket.emit('host:live', { on: e.target.checked });
-    $('#setTheme')?.addEventListener('change', (e) => socket.emit('room:theme', { theme: e.target.value }));
-    $('#btnReport').onclick = reportRoom;
-    const tb = $('#btnTouch');
-    if (tb) {
-      const down = (e) => { e.preventDefault(); tb.classList.add('holding'); socket.emit('touch', { down: true }); };
-      const up = () => { if (!tb.classList.contains('holding')) return; tb.classList.remove('holding'); socket.emit('touch', { down: false }); };
-      tb.addEventListener('pointerdown', down); tb.addEventListener('pointerup', up); tb.addEventListener('pointerleave', up); tb.addEventListener('pointercancel', up);
-      tb.addEventListener('contextmenu', (e) => e.preventDefault());
-    }
-    $('#btnNight')?.addEventListener('click', () => socket.emit('goodnight'));
     $('#setReact').onchange = (e) => socket.emit('room:settings', { reactions: e.target.checked });
     $('#btnBack10').onclick = () => skip(-10);
     $('#btnFwd10').onclick = () => skip(10);
@@ -2048,7 +1609,6 @@
     const stage = $('#stage');
     let hideT = null;
     const showCtl = () => {
-      if (stage.classList.contains('fs-locked')) return;
       stage.classList.add('ctl-on');
       clearTimeout(hideT);
       hideT = setTimeout(() => { if (S.media?.playing && !seekingNow()) stage.classList.remove('ctl-on'); }, 3500);
@@ -2088,7 +1648,6 @@
     $('#vol').oninput = (e) => setVolume(e.target.value / 100);
     $('#btnFs').onclick = toggleFullscreen;
     $('#exitFs').onclick = toggleFullscreen;
-    $('#fsBtn').onclick = (e) => { e.stopPropagation(); toggleFullscreen(); };
     $('#ytShield').addEventListener('dblclick', () => $('#btnFs').click());
 
     document.addEventListener('keydown', (e) => {
@@ -2103,7 +1662,7 @@
       const d = ready ? P.dur() : 0;
       const c = ready ? P.cur() : expected();
       if (!seeking) { $('#tCur').textContent = fmt(c); seek.value = d ? Math.round((c / d) * 1000) : 0; }
-      $('#tDur').textContent = fmt(Math.round(d));
+      $('#tDur').textContent = fmt(d);
       const want = m?.playing ? 'pause' : 'play';
       if ($('#btnPlay').dataset.i !== want) { $('#btnPlay').dataset.i = want; $('#btnPlay').innerHTML = ic(want); }
       checkBuffering();
@@ -2147,22 +1706,9 @@
     const vbOn = () => !!S.config?.vbrowser;
     let brOwnMode = false;
     $('#brForm').onsubmit = (e) => { e.preventDefault(); const v = $('#brUrl').value; if (vbOn() && !brOwnMode) vbStart(v.trim()); else brOpen(brToUrl(v)); };
-    // "My web apps" saved on the home screen show up here too
-    try {
-      const mine = JSON.parse(localStorage.getItem('hoomie.webapps') || '[]').filter((w) => w && /^https?:\/\//.test(w.u)).slice(0, 24);
-      const box = $('#myWebApps');
-      if (box && mine.length) { box.replaceChildren(...mine.map((w) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.u = w.u; b.textContent = '★ ' + w.n; return b; })); box.classList.remove('hidden'); }
-    } catch {}
-    // featured apps from the Hoomie team
-    fetch('/api/webapps').then((r) => r.json()).then((j) => {
-      const box = $('#myWebApps'); if (!box) return;
-      const go = (u) => (vbOn() && !brOwnMode ? vbStart(u) : brOpen(u));
-      for (const w of (j.apps || []).filter((x) => /^https?:\/\//.test(x.u)).slice(0, 24)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.u = w.u; b.textContent = w.n; b.onclick = () => go(w.u); box.prepend(b); }
-      if (box.children.length) box.classList.remove('hidden');
-    }).catch(() => {});
     $$('#browserSheet .brchips button').forEach((b) => (b.onclick = () => (vbOn() && !brOwnMode ? vbStart(b.dataset.u) : brOpen(b.dataset.u))));
     $('#brOwn').onclick = () => { brOwnMode = true; $('#brOwn').classList.add('hidden'); $('#brHintVb').classList.add('hidden'); $('#brHint').classList.remove('hidden'); };
-    $('#vbClose').onclick = async () => { if (await window.HMConfirm('Close the shared browser for everyone?', 'Close', { danger: true })) socket.emit('vb:stop'); };
+    $('#vbClose').onclick = () => { if (confirm('Close the shared browser for everyone?')) socket.emit('vb:stop'); };
     $('#vbFull').onclick = () => { const w = $('#vbWrap'); if (document.fullscreenElement) document.exitFullscreen(); else (w.requestFullscreen || w.webkitRequestFullscreen)?.call(w); };
     $('#brShare').onclick = async () => {
       $('#browserSheet').classList.add('hidden');
@@ -2215,7 +1761,7 @@
     };
     $('#pickStreamFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; closeSheet(); if (f) startFileStream(f); };
 
-    $('#reactPicker').replaceChildren(...REACTS.map((em) => h('button', { title: 'React ' + em, 'aria-label': 'React ' + em, onclick: () => { if (S.meta && !S.meta.reactions) return toast('The host turned reactions off'); socket.emit('react', em); } }, em)));
+    $('#reactPicker').replaceChildren(...REACTS.map((em) => h('button', { title: 'React', onclick: () => { if (S.meta && !S.meta.reactions) return toast('The host turned reactions off'); socket.emit('react', em); } }, em)));
     $('#reactList').replaceChildren(h('div', { class: 'empty' }, 'No reactions yet – tap an emoji above ❤️'));
 
     $$('.tabs button').forEach((b) => (b.onclick = () => {
@@ -2236,7 +1782,7 @@
     // Slow internet and no choice made yet: switch on Low data automatically (smaller videos sent to you, smoother calls)
     try {
       const c = navigator.connection;
-      if (localStorage.getItem('hoomie.lowData') == null && c && (c.saveData || /(^|-)2g|^3g/.test(c.effectiveType || ''))) {
+      if (localStorage.getItem('hoomie.lowData') == null && c && (c.saveData || /2g|3g/.test(c.effectiveType || '') || (c.downlink && c.downlink < 1.5))) {
         S.lowData = true; setTimeout(() => toast('Slow internet – Low data mode is on for smoother calls (Settings to change)'), 2500);
       }
     } catch {}
@@ -2261,10 +1807,15 @@
     e.preventDefault();
     S.name = $('#nameInput').value.trim() || 'Guest ' + Math.floor(100 + Math.random() * 900);
     save('name', S.name);
+    if (!$('#pinInput').classList.contains('hidden')) {
+      const pin = $('#pinInput').value.replace(/\D/g, '');
+      if (!pin) { $('#pinInput').focus(); return toast('Type the 4-digit room PIN'); }
+      roomKey = pin;
+      const u = new URL(location.href); u.searchParams.set('k', pin); history.replaceState(history.state, '', u);
+    }
     $('#joinModal').classList.add('hidden');
     try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
     try { const r = await fetch('/api/config'); S.config = await r.json(); } catch {}
-    if (!S.config.search && $('#urlInput')) $('#urlInput').placeholder = 'Paste a YouTube link';
     connect();
   }
 
@@ -2272,38 +1823,28 @@
   window.HM = {
     h, ic, toast, avatarBg,
     socket: () => socket,
-    users: () => S.users,
-    local, peers, S,
-    cinemaOn: () => cinemaOn,
-    renderHall: () => { try { renderHall(); renderFsHall(); } catch {} },
-    swapTrack(oldT, newT) { // send a different mic/camera track to everyone without hanging up
-      if (!oldT || !newT || oldT === newT) return;
-      for (const p of peers.values()) {
-        const e = p.senders.get(oldT.id);
-        if (e) { e.sender.replaceTrack(newT).catch(() => {}); p.senders.delete(oldT.id); p.senders.set(newT.id, e); }
-      }
-      try { local.cam.removeTrack(oldT); local.cam.addTrack(newT); } catch {}
-      if (local.mic === oldT) local.mic = newT;
-      if (local.camTrack === oldT) local.camTrack = newT;
-      renderTiles();
-    },
     me: () => S.me,
     isHost: () => S.me === S.hostId,
     nameOf: (id) => S.users.get(id)?.name || 'Someone',
   };
   wire();
   renderActions();
-  $('#joinRoomName').textContent = 'Room: ' + roomId;
-  fetch('/api/rooms/' + roomId + (roomKey ? '?k=' + encodeURIComponent(roomKey) : '')).then((r) => r.json()).then((j) => {
-    if (j.exists) { $('#joinTitle').textContent = j.name; $('#joinRoomName').textContent = `👤 ${j.users} joined` + (j.private ? ' · 🔒 Private' : ''); $('#roomName').textContent = j.name; }
+  $('#emptyCode').textContent = fmtCode(roomId);
+  $('#emptyAdd').onclick = (e) => { e.stopPropagation(); $('#btnAdd').click(); };
+  $('#emptyInvite').onclick = (e) => { e.stopPropagation(); $('#btnInvite').click(); };
+  $('#joinRoomName').textContent = 'Room code ' + fmtCode(roomId);
+  fetch('/api/rooms/' + roomId).then((r) => r.json()).then((j) => {
+    if (j.exists) {
+      $('#joinTitle').textContent = j.name; $('#roomName').textContent = j.name;
+      $('#joinRoomName').textContent = `Code ${fmtCode(roomId)} · 👤 ${j.users} joined` + (j.private ? ' · 🔒 PIN' : '');
+      if (j.private && !roomKey) $('#pinInput').classList.remove('hidden');
+    } else {
+      $('#joinTitle').textContent = 'Room not found';
+      $('#joinRoomName').textContent = 'This room has ended or the code is wrong. Go back and check the code.';
+    }
   }).catch(() => {});
   if ('serviceWorker' in navigator && !isNativeApp()) navigator.serviceWorker.register('/sw.js').catch(() => {});
   $('#nameInput').value = load('name', '');
   $('#nameInput').focus();
   $('#joinForm').onsubmit = start;
-  // Returning to a room you were already in (page reload, or the host after "Enter room"): join straight away
-  try {
-    const known = load('name', '') && (load('recent', []) || []).some((r) => r && r.id === roomId);
-    if (known) start({ preventDefault() {} });
-  } catch {}
 })();

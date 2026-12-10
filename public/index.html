@@ -1,20 +1,17 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script>try{var k=JSON.parse(localStorage.getItem('hoomie.skin')||'""');if(k)document.documentElement.dataset.skin=k;var l=JSON.parse(localStorage.getItem('hoomie.look')||'""');if(l)document.documentElement.dataset.look=l}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Hoomie – Watch Together. Feel Closer.</title>
 <meta name="description" content="Hoomie: watch YouTube, music, movies and screen share with your people – perfectly in sync. Free, no signup.">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Hoomie"><meta property="og:title" content="Hoomie – Watch Together. Feel Closer."><meta property="og:description" content="Watch YouTube and movies in sync, video call, chat and play games with your people. Free, no signup."><meta property="og:image" content="https://hoomie.in/site/img/tour-poster.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="/style.css">
 <script src="/artfallback.js"></script>
 <script src="/wallet.js"></script>
-<script src="/socket.io/socket.io.js" defer></script>
 </head>
 <body class="home">
 
@@ -32,18 +29,11 @@
 <section class="screen onboard hidden" id="sOnboard">
   <div class="slides" id="slides">
     <div class="slide">
-      <div class="art art-sync"><svg class="h3art big" viewBox="0 0 240 150" aria-hidden="true">
-      <defs><linearGradient id="h3g2" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".5" style="stop-color:var(--acc)" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".0"/></linearGradient></defs>
-      <rect x="18" y="22" width="78" height="106" rx="14" fill="#16161a" stroke="rgba(255,255,255,.14)"/>
-      <rect x="144" y="22" width="78" height="106" rx="14" fill="#16161a" stroke="rgba(255,255,255,.14)"/>
-      <rect x="26" y="34" width="62" height="40" rx="7" fill="#232329"/><rect x="152" y="34" width="62" height="40" rx="7" fill="#232329"/>
-      <path d="M52 47 l12 7 -12 7z" fill="#f4f2ef"/><path d="M178 47 l12 7 -12 7z" fill="#f4f2ef"/>
-      <rect x="26" y="82" width="62" height="3" rx="1.5" fill="#2e2e35"/><rect x="26" y="82" width="38" height="3" rx="1.5" style="fill:var(--acc)"/>
-      <rect x="152" y="82" width="62" height="3" rx="1.5" fill="#2e2e35"/><rect x="152" y="82" width="38" height="3" rx="1.5" style="fill:var(--acc)"/>
-      <circle cx="40" cy="106" r="9" fill="#2a2a31"/><circle cx="200" cy="106" r="9" fill="#2a2a31"/>
-      <path d="M96 75 C 112 55, 128 95, 144 75" fill="none" stroke="url(#h3g2)" stroke-width="2" stroke-dasharray="3 5" class="h3wave"/>
-      <path d="M120 70 c-3-4-9-2-9 3 0 4 9 9 9 9s9-5 9-9c0-5-6-7-9-3z" style="fill:var(--acc)"/>
-    </svg></div>
+      <div class="art art-people">
+        <div class="pcard p1"><div class="face" style="--h:350">A</div><span class="playdot">▶</span></div>
+        <div class="pcard p2"><div class="face" style="--h:20">R</div></div>
+        <span class="heart h1">❤</span><span class="heart h2">❤</span>
+      </div>
       <h2>Watch Movies<br>Together</h2>
       <p>Create a room, invite your person and watch in sync – no matter the distance.</p>
     </div>
@@ -55,7 +45,7 @@
         <div class="tile t4"><img data-art="screen" alt=""></div>
       </div>
       <h2>Watch, Play &amp; Stay<br>Together</h2>
-      <p>YouTube, movies, screen share, Ludo, Snakes &amp; Ladders, Couple Corner and sleep calls – together, even when apart.</p>
+      <p>YouTube, movies, screen share, Ludo, Chess, Couple Quiz and sleep calls – together, even when apart.</p>
     </div>
   </div>
   <div class="onfoot">
@@ -67,28 +57,14 @@
 <!-- 3. Get started -->
 <section class="screen started hidden" id="sStart">
   <div class="started-in">
-    <div class="start-art sync"><svg class="h3art" viewBox="0 0 240 150" aria-hidden="true">
-      <defs><linearGradient id="h3g3" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".5" style="stop-color:var(--acc)" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".0"/></linearGradient></defs>
-      <rect x="18" y="22" width="78" height="106" rx="14" fill="#16161a" stroke="rgba(255,255,255,.14)"/>
-      <rect x="144" y="22" width="78" height="106" rx="14" fill="#16161a" stroke="rgba(255,255,255,.14)"/>
-      <rect x="26" y="34" width="62" height="40" rx="7" fill="#232329"/><rect x="152" y="34" width="62" height="40" rx="7" fill="#232329"/>
-      <path d="M52 47 l12 7 -12 7z" fill="#f4f2ef"/><path d="M178 47 l12 7 -12 7z" fill="#f4f2ef"/>
-      <rect x="26" y="82" width="62" height="3" rx="1.5" fill="#2e2e35"/><rect x="26" y="82" width="38" height="3" rx="1.5" style="fill:var(--acc)"/>
-      <rect x="152" y="82" width="62" height="3" rx="1.5" fill="#2e2e35"/><rect x="152" y="82" width="38" height="3" rx="1.5" style="fill:var(--acc)"/>
-      <circle cx="40" cy="106" r="9" fill="#2a2a31"/><circle cx="200" cy="106" r="9" fill="#2a2a31"/>
-      <path d="M96 75 C 112 55, 128 95, 144 75" fill="none" stroke="url(#h3g3)" stroke-width="2" stroke-dasharray="3 5" class="h3wave"/>
-      <path d="M120 70 c-3-4-9-2-9 3 0 4 9 9 9 9s9-5 9-9c0-5-6-7-9-3z" style="fill:var(--acc)"/>
-    </svg></div>
-    <div class="start-brand"><img src="/icons/mark.png" alt="" class="mark-md"><div class="wordmark sm">Hoomie</div></div>
-    <h2>Welcome 👋</h2>
-    <p class="muted">Watch, call and play together. No password needed.</p>
-    <div id="gStart" class="gstart hidden"></div>
-    <div class="ordiv" id="orDiv"><span>or continue as a guest</span></div>
+    <img src="/icons/mark.png" alt="" class="mark-md">
+    <div class="wordmark sm">Hoomie</div>
+    <h2>Get Started</h2>
+    <p class="muted">Just enter your name – no account or password needed</p>
     <form id="nameForm" class="stack">
       <input id="nameIn" maxlength="24" placeholder="Your name" autocomplete="nickname" enterkeyhint="go">
       <button class="primary big block">Continue</button>
     </form>
-    <p class="legal-note">By continuing you agree to our <a href="https://hoomie.in/terms" target="_blank" rel="noopener">Terms</a> and <a href="https://hoomie.in/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
   </div>
 </section>
 
@@ -97,92 +73,46 @@
   <header class="apphead">
     <div class="brandrow"><img src="/icons/mark.png" alt=""><b>Hoomie</b></div>
     <span id="tokSlot"></span>
-    <button class="icon-btn hbtn" id="friendsBtn" title="Friends" aria-label="Friends"><img class="himg" src="/art/ic/friends.webp?v=1" alt="" decoding="async" width="240" height="240"><i class="hbadge hidden" id="frBadge"></i></button>
-    <button class="icon-btn hbtn" id="bellBtn" title="Notifications" aria-label="Notifications"><img class="himg" src="/art/ic/bell.webp?v=1" alt="" decoding="async" width="240" height="240"><i class="hbadge hidden" id="bellBadge"></i></button>
-    <button class="avatar-btn" id="meBtn" title="Profile &amp; settings"></button>
+    <button class="avatar-btn" id="meBtn" title="Change name"></button>
   </header>
-
-  <div class="hero hero3">
-    <div class="h3img" id="heroSlides"><img class="hs on" src="/art/hero3-1.webp?v=1" alt="" decoding="async" width="1600" height="900" fetchpriority="high" data-k="Movie nights, together"><img class="hs" src="/art/hero3-2.webp?v=1" alt="" decoding="async" width="1600" height="900" loading="lazy" data-k="Game night with friends"><img class="hs" src="/art/hero3-3.webp?v=1" alt="" decoding="async" width="1600" height="900" loading="lazy" data-k="Long-distance dates"><img class="hs" src="/art/hero3-4.webp?v=1" alt="" decoding="async" width="1600" height="900" loading="lazy" data-k="Same show, same laugh"><span class="htag hidden" id="heroTag">Offer</span><div class="hdots" id="heroDots"><button type="button" aria-label="Slide 1" class="on"></button><button type="button" aria-label="Slide 2"></button><button type="button" aria-label="Slide 3"></button><button type="button" aria-label="Slide 4"></button></div></div>
-    <div class="hero-txt">
-      <div class="kicker"><i class="kdot"></i><span id="heroKick">Movie nights, together</span></div>
-      <h2>Watch together,<br><span>miles apart.</span></h2>
-      <p>Movies, YouTube, screen share and games – with video call, perfectly in sync.</p>
-      <div class="row">
-        <button class="primary" data-go="create" data-type="youtube"><svg class="ic"><use href="/icons.svg#i-plus"/></svg> Start a room</button>
-        <button class="ghost-btn" id="joinBtnHome"><svg class="ic"><use href="/icons.svg#i-link"/></svg> Join</button>
-      </div>
-    </div>
+  <div class="startcard">
+    <h2>Watch together 🍿</h2>
+    <p class="muted">Start a room, or type your friend’s room code.</p>
+    <button class="primary big block" data-go="create" data-type="youtube">＋ Create a room</button>
+    <form class="quickjoin" id="quickJoin" autocomplete="off">
+      <input id="qjCode" placeholder="Room code" inputmode="numeric" enterkeyhint="go" aria-label="Room code">
+      <button class="ghost-btn" type="submit">Join</button>
+    </form>
+    <button class="hidden" id="joinBtnHome" type="button"></button>
   </div>
 
-  <a class="annbar hidden" id="annBar" target="_blank" rel="noopener"><span id="annText"></span></a>
+  <div class="sect" id="recentSect"><h3>Continue Watching</h3></div>
+  <div class="recent" id="recent"></div>
 
-  <div class="sect"><h3>Start with</h3></div>
-  <div class="quick q3">
-    <button class="qcard" data-go="create" data-type="youtube"><span class="qi"><img class="cimg" src="/art/ic/watch.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>YouTube &amp; music</b><small>Paste any link</small></button>
-    <button class="qcard" data-go="create" data-type="file"><span class="qi"><img class="cimg" src="/art/ic/movie.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Movie or show</b><small>Play your own file</small></button>
-    <button class="qcard" data-go="create" data-type="screen"><span class="qi"><img class="cimg" src="/art/ic/screen.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Screen share</b><small>Any app or website</small></button>
-    <button class="qcard" data-go="create" data-type="games"><span class="qi"><img class="cimg" src="/art/ic/games.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Games</b><small>Ludo, chess and more</small></button>
+  <div class="sect"><h3>What do you want to do?</h3></div>
+  <div class="quick">
+    <button class="qcard art" data-go="create" data-type="youtube"><img data-art="watch" alt=""><b>Watch Together</b><small>YouTube & music</small></button>
+    <button class="qcard art" data-go="create" data-type="file"><img data-art="movie" alt=""><b>Movie / Show</b><small>Your own file</small></button>
+    <button class="qcard art" data-go="create" data-type="screen"><img data-art="screen" alt=""><b>Screen Share</b><small>Any app or site</small></button>
+    <button class="qcard art" data-go="create" data-type="games"><img data-art="games" alt=""><b>Games</b><small>Ludo, Chess…</small></button>
   </div>
 
-  <div class="promos hidden" id="promoRow"></div>
-
-  <div class="dqcard" id="dqCard"></div>
-
-  <div class="sect"><h3><span class="livedot"></span> Live now</h3><span class="sectbtns"><button class="linkbtn" id="liveRandom" type="button">🎲 Surprise me</button><button class="linkbtn" id="liveRefresh" type="button">Refresh</button></span></div>
-  <div class="chips livecats" id="liveCats"></div>
-  <div class="liverow" id="liveRow"><div class="empty-card">Loading live rooms…</div></div>
-
-  <div class="sect"><h3>Web apps</h3><button class="linkbtn" id="waEdit" type="button">Edit</button></div>
-  <div class="warow" id="waRow"></div>
-
-  <div class="sect"><h3>Play together</h3><button class="linkbtn" data-go="create" data-type="games" type="button">See all</button></div>
-  <div class="gamerow">
-    <button class="gtile" data-go="create" data-type="games"><img data-art="ludo" alt=""><b>Ludo</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="chess" alt=""><b>Chess</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="emojiquiz" alt=""><b>Emoji Movie Quiz</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="reaction" alt=""><b>Reaction Duel</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="draw" alt=""><b>Draw &amp; Guess</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="couple" alt=""><b>Couple Corner</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="snakes" alt=""><b>Snakes &amp; Ladders</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="memorygame" alt=""><b>Memory Match</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="wordchain" alt=""><b>Word Chain</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="rps" alt=""><b>Rock Paper Scissors</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="antakshari" alt=""><b>Antakshari</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="tambola" alt=""><b>Tambola</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="predict" alt=""><b>Match Predictor</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="c4" alt=""><b>Connect 4</b></button>
-    <button class="gtile" data-go="create" data-type="games"><img data-art="ttt" alt=""><b>Tic-Tac-Toe</b></button>
-  </div>
-
-
-  <button class="morebtn" id="homeMoreBtn" type="button"><span>More – meet countdown, couple tools</span><b>▾</b></button>
-  <div class="homemore hidden" id="homeMore">
+  <div class="sect"><h3>For long-distance couples</h3></div>
   <div class="meet" id="meetCard">
-    <span class="mi"><img class="cimg" src="/art/ic/meet.webp?v=1" alt="" decoding="async" width="240" height="240"></span>
     <div class="meet-l">
       <small>NEXT MEET</small>
       <b id="meetCount">When do you meet next?</b>
       <span id="meetSub" class="muted small">Set a date – the countdown shows here</span>
     </div>
-    <label class="icon-btn" title="Set date"><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
+    <label class="icon-btn" title="Set date"><svg class="ic "><use href="/icons.svg#i-calendar-clock"/></svg><input type="date" id="meetDate" class="hidden-date"></label>
   </div>
 
-  <div class="sect"><h3>For the two of you</h3></div>
-  <div class="feat f3">
-    <button type="button" data-tool="dq"><span class="ti"><img class="cimg" src="/art/ic/dq.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Daily question</b></button>
-    <button type="button" data-tool="touch"><span class="ti"><img class="cimg" src="/art/ic/touch.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Touch heart</b></button>
-    <button type="button" data-tool="night"><span class="ti"><img class="cimg" src="/art/ic/night.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Good night</b></button>
-    <button type="button" data-tool="sleep"><span class="ti"><img class="cimg" src="/art/ic/sleep.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Sleep together</b></button>
-    <button type="button" data-tool="nudge"><span class="ti"><img class="cimg" src="/art/ic/nudge.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Miss you</b></button>
-    <button type="button" data-tool="memory"><span class="ti"><img class="cimg" src="/art/ic/memory.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Memories</b></button>
-    <button type="button" data-tool="schedule"><span class="ti"><img class="cimg" src="/art/ic/schedule.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Movie night plan</b></button>
-    <button type="button" data-tool="voice"><span class="ti"><img class="cimg" src="/art/ic/voice.webp?v=1" alt="" decoding="async" width="240" height="240"></span><b>Voice notes</b></button>
-  </div>
-
-  <div class="sect"><h3>Continue watching</h3></div>
-  <div class="recent" id="recent"></div>
-
+  <div class="feat">
+    <button type="button" data-tool="sleep"><img data-art="sleep" alt=""><b>Sleep Together</b><small>Stay on call with calming sounds</small></button>
+    <button type="button" data-tool="nudge"><img data-art="nudge" alt=""><b>Miss You 💓</b><small>One tap – their phone buzzes</small></button>
+    <button type="button" data-tool="memory"><img data-art="memory" alt=""><b>Memories</b><small>Photo cards of your time together</small></button>
+    <button type="button" data-tool="schedule"><img data-art="schedule" alt=""><b>Movie Night Plan</b><small>Countdown + calendar</small></button>
+    <button type="button" data-tool="voice"><img data-art="voice" alt=""><b>Voice Notes</b><small>Talk instead of typing</small></button>
   </div>
 
   <a class="appcta" href="/app" id="appCta">
@@ -198,17 +128,8 @@
   <div class="pad">
     <label class="lbl">Room name</label>
     <input id="roomName" maxlength="40" value="Movie Night">
-    <div class="themefield hidden" id="themeField">
-      <label class="lbl">Room theme</label>
-      <select id="roomTheme"><option value="classic">Classic</option><option value="diwali">🪔 Diwali</option><option value="holi">🎨 Holi</option><option value="valentine">💘 Valentine</option><option value="night">🌌 Night sky</option></select>
-    </div>
-    <div class="livefields" id="liveFields">
-      <label class="lbl">Live category</label>
-      <select id="roomCat"><option value="hangout">🛋️ Hangout</option><option value="movies">🎬 Movies</option><option value="music">🎵 Music</option><option value="gaming">🎮 Gaming</option><option value="cricket">🏏 Cricket</option><option value="chat">💬 Chat</option><option value="hindi">🇮🇳 Hindi</option></select>
-      <input id="roomDesc" maxlength="120" placeholder="One line about your Live room (optional)">
-    </div>
     <div class="types" id="types">
-      <button class="type" data-type="file"><i class="ic img i-movie lg"></i>My movie file</button>
+      <button class="type" data-type="file"><i class="ic img i-movie lg"></i>Movie / Show</button>
       <button class="type on" data-type="youtube"><svg class="ic lg"><use href="/icons.svg#i-play"/></svg>YouTube</button>
       <button class="type" data-type="link"><i class="ic img i-link lg"></i>Other Link</button>
       <button class="type" data-type="browser"><svg class="ic lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>Browser</button>
@@ -221,19 +142,21 @@
       </div>
       <p class="hint" id="linkHint">Optional – you can also add it inside the room.</p>
     </div>
-    <p class="hint hidden" id="fileHint">Inside the room tap <b>+</b> → <b>My movie file</b> and pick a video from your phone or PC. It plays for you and everyone in the room sees it live. Works best in Chrome or the Hoomie app; MP4 files work best.</p>
+    <p class="hint hidden" id="fileHint">Inside the room choose <b>File sync</b> (everyone has the same movie) or <b>File stream</b> (only you have it).</p>
     <p class="hint hidden" id="screenHint">Inside the room tap <b>Share</b>. To share from a phone you need the Hoomie Android app.</p>
 
     <p class="hint hidden" id="gamesHint">Create the room – <b>Games</b> opens inside: Ludo, Chess, Draw &amp; Guess, Couple Quiz…</p>
+    <details class="moreopts">
+      <summary>More options <small class="muted">· private room, schedule, chat</small></summary>
     <label class="lbl">Schedule movie night <small class="muted">(optional)</small></label>
     <input type="datetime-local" id="schedIn">
     <label class="lbl">Room Settings</label>
     <div class="settings">
-      <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-lock"/></svg></span><span class="tt"><b>Private Room</b><small>Only people with the invite link can join</small></span><input type="checkbox" id="optPrivate"><i></i></label>
-      <label class="toggle" id="optLiveRow"><span class="ti"><svg class="ic "><use href="/icons.svg#i-radio"/></svg></span><span class="tt"><b>Go Live</b><small>Show in Live – anyone can find and join</small></span><input type="checkbox" id="optLive"><i></i></label>
-      <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-message-circle"/></svg></span><span class="tt"><b>Chat</b><small>Talk while watching</small></span><input type="checkbox" id="optChat" checked><i></i></label>
+      <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-lock"/></svg></span><span class="tt"><b>Private Room</b><small>Friends need a 4-digit PIN to join</small></span><input type="checkbox" id="optPrivate"><i></i></label>
+      <label class="toggle"><span class="ti"><i class="ic img i-chat"></i></span><span class="tt"><b>Chat</b><small>Talk while watching</small></span><input type="checkbox" id="optChat" checked><i></i></label>
       <label class="toggle"><span class="ti"><svg class="ic "><use href="/icons.svg#i-smile"/></svg></span><span class="tt"><b>Reactions</b><small>Send emojis while watching</small></span><input type="checkbox" id="optReact" checked><i></i></label>
     </div>
+    </details>
     <button class="primary big block" id="createBtn">Create Room · ◎ 5</button>
     <small class="muted center block" id="costNote">5 tokens = 5 hours of watching together</small>
   </div>
@@ -248,6 +171,7 @@
       <b id="cName">Movie Night</b>
       <small id="cMeta">👤 0/12 joined</small>
     </div>
+    <div class="codebox" id="cCodeBox"><small>Room code</small><b id="cCode">000 000</b><span class="pin hidden" id="cPinWrap">PIN <b id="cPin"></b></span><button type="button" class="ghost-btn small" id="cCodeCopy">Copy code</button></div>
     <div class="linkbox"><span id="cLink"></span><button class="icon-btn" id="cCopy" title="Copy"><svg class="ic "><use href="/icons.svg#i-copy"/></svg></button></div>
     <button class="primary big block" id="cShare"><i class="ic img i-invite"></i> Share Invite</button>
     <div class="sharerow">
@@ -260,126 +184,16 @@
   </div>
 </section>
 
-<!-- 9. Our Story -->
-<section class="screen premium-scr allfree hidden" id="sPremium">
-  <header class="navhead"><button class="back" data-back><svg class="ic "><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Our Story</h2><span></span></header>
-  <div class="pad">
-    <div id="prExtras">
-      <div class="sect"><h3>📖 Our Story</h3></div>
-      <div id="prArchive" class="prlist"></div>
-      <div class="sect"><h3>🎞️ Watch history</h3></div>
-      <div id="prHistory" class="prlist"></div>
-    </div>
-  </div>
-</section>
-
-<!-- 8. Friends -->
-<section class="screen friends-scr hidden" id="sFriends">
-  <header class="navhead"><button class="back" data-back><svg class="ic "><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Friends</h2><span></span></header>
-  <div class="pad">
-    <div class="mycode" id="myCode"></div>
-    <form class="addfr" id="addFr"><span>@</span><input id="addFrIn" placeholder="Add a friend by username" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="21"><button class="primary">Add</button></form>
-    <div id="frReqs"></div>
-    <div class="sect"><h3>Your friends</h3><small class="muted" id="frCount"></small></div>
-    <div class="frlist" id="frList"></div>
-  </div>
-</section>
-
-<div class="sheet-wrap hidden" id="waSheet">
-  <div class="sheet">
-    <div class="grab"></div>
-    <h3>Add a web app</h3>
-    <p class="muted small">Any website you watch or use together. It opens in the room's shared browser for everyone.</p>
-    <label class="lbl" for="waName">Name</label>
-    <input id="waName" type="text" maxlength="24" placeholder="e.g. My movies" autocomplete="off">
-    <label class="lbl" for="waUrl">Website link</label>
-    <input id="waUrl" type="text" inputmode="url" maxlength="400" placeholder="https://…" autocomplete="off">
-    <div class="row" style="margin-top:14px;gap:10px"><button class="ghost-btn" type="button" id="waCancel">Cancel</button><button class="primary" type="button" id="waSave" style="flex:1">Add</button></div>
-  </div>
-</div>
-
-<div class="sheet-wrap hidden" id="notifSheet">
-  <div class="sheet">
-    <div class="grab"></div>
-    <h3>Notifications</h3>
-    <div class="nlist" id="nList"></div>
-  </div>
-</div>
-
-<!-- 7. Settings & profile -->
-<section class="screen settings-scr hidden" id="sSettings">
-  <header class="navhead"><button class="back" data-back><svg class="ic "><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Settings</h2><span></span></header>
-  <div class="pad">
-    <div class="pfcard">
-      <div class="pfav" id="pfAv">R</div>
-      <div class="pfmeta"><b id="pfShowName">Your name</b><small id="pfShowBio" class="muted">Add a short bio</small></div>
-    </div>
-
-    <label class="lbl">Profile</label>
-    <div class="settings pfform">
-      <div class="field"><span>Name</span><input id="pfName" maxlength="24" placeholder="Your name" autocomplete="nickname"></div>
-      <div class="field"><span>Username</span><div class="unamebox"><b>@</b><input id="pfUname" maxlength="20" placeholder="pick_a_username" autocapitalize="none" autocomplete="off" spellcheck="false"></div></div>
-      <div class="unamehint" id="unameHint">Friends can add you with your username</div>
-      <div class="field"><span>Bio</span><input id="pfBio" maxlength="80" placeholder="Movie lover · Bangalore ↔ Delhi"></div>
-      <div class="field col"><span>Profile picture</span><div class="pics" id="pfPic"></div></div>
-      <div class="field col"><span>Or an emoji</span><div class="emojis" id="pfEmoji"></div></div>
-      <div class="field col"><span>Colour</span><div class="swatches" id="pfColor"></div></div>
-    </div>
-    <button class="primary big block" id="pfSave">Save profile</button>
-
-    <label class="lbl">App style</label>
-    <div class="looks" id="looks"></div>
-    <label class="lbl">Colour</label>
-    <div class="skins" id="skins"></div>
-
-    <a class="prrow storyrow hidden" id="setAdmin" href="/hoomie-admin"><span>🛠️</span><span class="st"><b>Admin panel</b><small>Users, tokens, ads and web apps</small></span><span>›</span></a>
-    <button class="rankcard" id="rankCard" type="button"><span class="rc-e">🐣</span><span class="rc-t"><b>Your rank</b><small>Watch together to earn XP</small><i class="rc-bar"><i></i></i></span><span class="rc-s">🔥 0</span></button>
-    <button class="prrow storyrow" id="setPremium" type="button"><span>📖</span><span class="st"><b>Our Story &amp; watch history</b><small id="setPremSub">Every daily answer and everything you watched together</small></span><span>›</span></button>
-
-    <label class="lbl">Account</label>
-    <div class="settings">
-      <div class="srow" id="acctGoogle"></div>
-      <div class="srow"><span class="si">◎</span><span class="st"><b>Tokens</b><small id="acctTokens">–</small></span><button class="ghost-btn small" id="acctGet" type="button">Get more</button></div>
-      <div class="srow"><span class="si">#</span><span class="st"><b>Account ID</b><small id="acctId">–</small></span><button class="ghost-btn small" id="acctCopy" type="button">Copy</button></div>
-    </div>
-
-    <label class="lbl">Notifications</label>
-    <div class="settings">
-      <div class="srow"><span class="si">🔔</span><span class="st"><b>Push notifications</b><small id="pushState">Friend requests, invites and nudges</small></span><button class="ghost-btn small" id="pushBtn" type="button">Turn on</button></div>
-    </div>
-
-    <label class="lbl">Watching</label>
-    <div class="settings">
-      <div class="srow"><span class="si">🎞️</span><span class="st"><b>Video quality</b><small>For screen share and camera</small></span>
-        <select id="prQuality"><option value="saver">Data saver</option><option value="hd">HD</option><option value="ultra">Ultra</option></select></div>
-      <label class="toggle"><span class="ti">🐢</span><span class="tt"><b>Low data mode</b><small>Smaller video on slow internet</small></span><input type="checkbox" id="prLow"><i></i></label>
-      <label class="toggle"><span class="ti">🔴</span><span class="tt"><b>Go Live by default</b><small>New public rooms show in Live</small></span><input type="checkbox" id="prLive"><i></i></label>
-    </div>
-
-    <label class="lbl">Help &amp; legal</label>
-    <div class="settings links">
-      <a class="srow" href="https://hoomie.in/#video" target="_blank" rel="noopener"><span class="si">▶</span><span class="st"><b>How to use Hoomie</b><small>1-minute video</small></span><span>›</span></a>
-      <a class="srow" href="mailto:teamhoomie@gmail.com"><span class="si">✉</span><span class="st"><b>Contact us</b><small>teamhoomie@gmail.com</small></span><span>›</span></a>
-      <a class="srow" href="https://hoomie.in/privacy" target="_blank" rel="noopener"><span class="si">🔒</span><span class="st"><b>Privacy Policy</b></span><span>›</span></a>
-      <a class="srow" href="https://hoomie.in/terms" target="_blank" rel="noopener"><span class="si">📄</span><span class="st"><b>Terms of Use</b></span><span>›</span></a>
-    </div>
-
-    <label class="lbl">Danger zone</label>
-    <div class="settings">
-      <button class="srow danger-row" id="resetDev" type="button"><span class="si">↺</span><span class="st"><b>Reset this device</b><small>Clears your name, recent rooms and settings here</small></span></button>
-      <button class="srow danger-row" id="delAcct" type="button"><span class="si">🗑</span><span class="st"><b>Delete my account</b><small>Removes your tokens, profile and Google link</small></span></button>
-    </div>
-    <p class="muted small center">Hoomie · made in India by Team Hoomie</p>
-  </div>
-</section>
-
 <!-- Join sheet -->
 <div class="sheet-wrap hidden" id="joinSheet">
   <form class="sheet" id="joinForm">
     <div class="grab"></div>
-    <h3>Join a room</h3>
-    <input id="codeIn" placeholder="Room code or invite link" autocomplete="off">
-    <button class="primary big block">Join</button>
+    <h3>Join with code</h3>
+    <p class="muted small">Ask your friend for the 6-digit room code, or paste their invite link.</p>
+    <input id="codeIn" class="codein" placeholder="123 456" autocomplete="off" inputmode="numeric" enterkeyhint="go">
+    <input id="pinIn" class="codein hidden" placeholder="Room PIN" autocomplete="off" inputmode="numeric" maxlength="4">
+    <p class="joinerr hidden" id="joinErr"></p>
+    <button class="primary big block" id="joinGo">Join</button>
   </form>
 </div>
 <div id="toasts" class="toasts"></div>
@@ -393,115 +207,7 @@
   const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 3500); };
   window.hoomieToast = toast;
   $('#tokSlot').replaceWith(window.HW.chip());
-  // ---------- My web apps (saved on this device) ----------
-  (() => {
-    const row = $('#waRow'); if (!row) return;
-    let editing = false;
-    const get = () => { try { return (L('webapps', []) || []).filter((w) => w && /^https?:\/\//.test(w.u)); } catch { return []; } };
-    const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-    const norm = (v) => { v = String(v || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : ''; } catch { return ''; } };
-    const open = (w) => { setType('browser'); $('#linkIn').value = w.u; if (w.n) $('#roomName').value = w.n.slice(0, 40); show('sCreate'); };
-    let feat = []; // apps the Hoomie team adds for everyone (admin panel)
-    const normU = (u) => String(u || '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
-    const featTile = (w) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'watile fa';
-      const ic = document.createElement('span'); ic.className = 'waic';
-      if (w.img) { ic.classList.add('full'); ic.style.backgroundImage = `url(${w.img})`; }
-      else { const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(host(w.u)); im.onerror = () => { im.remove(); ic.textContent = ((w.n || '?').trim()[0] || '?').toUpperCase(); }; ic.append(im); }
-      const t = document.createElement('b'); t.textContent = w.n;
-      b.append(ic, t); b.onclick = () => open(w); return b;
-    };
-    function render() {
-      const list = get();
-      const featU = new Set(feat.map((w) => normU(w.u)));
-      row.replaceChildren(...(editing ? [] : feat.map(featTile)), ...list.map((w, i) => (editing || !featU.has(normU(w.u))) ? (() => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'watile';
-        const ic = document.createElement('span'); ic.className = 'waic';
-        const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = 'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(host(w.u));
-        im.onerror = () => { im.remove(); ic.textContent = ((w.n || '?').trim()[0] || '?').toUpperCase(); };
-        ic.append(im);
-        const t = document.createElement('b'); t.textContent = w.n;
-        b.append(ic, t);
-        if (editing) { const x = document.createElement('i'); x.className = 'wax'; x.textContent = '×'; b.append(x); b.onclick = () => { const l = get(); l.splice(i, 1); S('webapps', l); render(); }; }
-        else b.onclick = () => open(w);
-        return b;
-      })() : null).filter(Boolean), (() => { const a = document.createElement('button'); a.type = 'button'; a.className = 'watile add'; a.innerHTML = '<span class="waic">+</span><b>Add</b>'; a.onclick = () => { $('#waName').value = ''; $('#waUrl').value = ''; $('#waSheet').classList.remove('hidden'); setTimeout(() => $('#waUrl').focus(), 50); }; return a; })());
-      $('#waEdit').classList.toggle('hidden', !list.length);
-      $('#waEdit').textContent = editing ? 'Done' : 'Edit';
-    }
-    $('#waEdit').onclick = () => { editing = !editing; render(); };
-    $('#waCancel').onclick = () => $('#waSheet').classList.add('hidden');
-    $('#waSheet').onclick = (e) => { if (e.target.id === 'waSheet') $('#waSheet').classList.add('hidden'); };
-    $('#waSave').onclick = () => {
-      const u = norm($('#waUrl').value); if (!u) return toast('Please enter a valid website link');
-      const n = ($('#waName').value.trim() || host(u)).slice(0, 24);
-      const l = get().filter((w) => w.u !== u); l.push({ n, u }); S('webapps', l.slice(-24));
-      $('#waSheet').classList.add('hidden'); render(); toast('Added ' + n);
-    };
-    render();
-    fetch('/api/webapps').then((r) => r.json()).then((j) => { { const seen = new Set(); feat = (j.apps || []).filter((w) => w && /^https?:\/\//.test(w.u) && !seen.has(normU(w.u)) && seen.add(normU(w.u))); } if (feat.length) render(); }).catch(() => {});
-  })();
-
-  // ---------- "More" on home (less-used sections stay folded) ----------
-  (() => {
-    const btn = $('#homeMoreBtn'), box = $('#homeMore'); if (!btn || !box) return;
-    const set = (on) => { box.classList.toggle('hidden', !on); btn.classList.toggle('open', on); btn.querySelector('b').textContent = on ? '▴' : '▾'; };
-    set(!!L('homeMore', false));
-    btn.onclick = () => { const on = box.classList.contains('hidden'); S('homeMore', on); set(on); };
-  })();
-
-  // ---------- hero slider ----------
-  (() => {
-    const box = $('#heroSlides'); if (!box) return;
-    let slides = [...box.querySelectorAll('.hs')], dots = [...box.querySelectorAll('.hdots button')];
-    let i = 0, t = null;
-    const go = (n) => {
-      i = (n + slides.length) % slides.length;
-      slides.forEach((im, k) => im.classList.toggle('on', k === i)); dots.forEach((d, k) => d.classList.toggle('on', k === i));
-      const s = slides[i], k = $('#heroKick'); if (k) k.textContent = s.dataset.k;
-      box.classList.toggle('promo', !!s.dataset.link); $('#heroTag')?.classList.toggle('hidden', !s.dataset.offer);
-    };
-    box.addEventListener('click', (e) => { const s = slides[i]; if (s?.dataset.link && !e.target.closest('.hdots')) window.open(s.dataset.link, '_blank', 'noopener'); });
-    // offers from the admin panel join the slider
-    window.HW.cfgReady.then((c) => {
-      const hero = (c.promos || []).filter((p) => p.place === 'hero' && p.img);
-      if (!hero.length) return;
-      const dbox = box.querySelector('.hdots');
-      for (const p of hero) {
-        const im = document.createElement('img'); im.className = 'hs'; im.src = p.img; im.alt = p.title || ''; im.loading = 'lazy'; im.dataset.k = p.title || 'Special offer'; im.dataset.offer = '1'; if (p.link) im.dataset.link = p.link;
-        box.insertBefore(im, dbox);
-        const d = document.createElement('button'); d.type = 'button'; d.setAttribute('aria-label', 'Offer'); dbox.append(d);
-      }
-      slides = [...box.querySelectorAll('.hs')]; dots = [...box.querySelectorAll('.hdots button')];
-      dots.forEach((d, k) => (d.onclick = (e) => { e.stopPropagation(); go(k); play(); }));
-    });
-    const play = () => { clearInterval(t); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) t = setInterval(() => { if (!document.hidden && !$('#sHome').classList.contains('hidden')) go(i + 1); }, 5000); };
-    dots.forEach((d, k) => (d.onclick = () => { go(k); play(); }));
-    let sx = null;
-    box.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
-    box.addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { go(i + (dx < 0 ? 1 : -1)); play(); } });
-    play();
-  })();
-  const adminRow = () => { const m = window.HW.me; $('#setAdmin')?.classList.toggle('hidden', !m?.admin); if (m?.banned && !adminRow.told) { adminRow.told = 1; toast('This account has been blocked. Contact teamhoomie@gmail.com'); } };
-  window.HW.onChange(adminRow);
-  // announcement + banner ads from the admin panel
-  window.HW.cfgReady.then((c) => {
-    if (c.announce) { const a = $('#annBar'); $('#annText').textContent = c.announce; if (c.announceLink) a.href = c.announceLink; else a.removeAttribute('href'); a.classList.remove('hidden'); }
-    const ban = (c.promos || []).filter((p) => p.place === 'banner');
-    if (ban.length) {
-      $('#promoRow').replaceChildren(...ban.map((p) => {
-        const el = document.createElement(p.link ? 'a' : 'div'); el.className = 'promo' + (p.img ? ' hasimg' : '');
-        if (p.link) { el.href = p.link; el.target = '_blank'; el.rel = 'noopener sponsored'; }
-        if (p.img) { const im = document.createElement('img'); im.src = p.img; im.alt = p.title || ''; im.loading = 'lazy'; el.append(im); }
-        if (p.title || p.sub) { const tx = document.createElement('div'); tx.className = 'ptx'; tx.innerHTML = '<small>Sponsored</small>'; const b = document.createElement('b'); b.textContent = p.title || ''; const s = document.createElement('span'); s.textContent = p.sub || ''; tx.append(b, s); el.append(tx); }
-        return el;
-      }));
-      $('#promoRow').classList.remove('hidden');
-    }
-    if (c.liveRooms === false) { $$('.livecats, #liveRow').forEach((e) => e.classList.add('hidden')); $('#liveRefresh')?.closest('.sect')?.classList.add('hidden'); $('#optLive')?.closest('label')?.classList.add('hidden'); }
-    createLabel();
-  });
-  const createLabel = () => { const m = window.HW.me; if (window.HW.cfg?.tokens === false) { $('#createBtn').textContent = 'Create Room'; $('#costNote').textContent = `Free · ${m?.roomHours || 5}-hour room`; return; } const c = m?.roomCost || 5; $('#createBtn').textContent = `Create Room · ◎ ${c}`; $('#costNote').textContent = m ? `${c} tokens = ${m.roomHours} hours · you have ${m.tokens} tokens` : `${c} tokens = 5 hours of watching together`; };
+  const createLabel = () => { const m = window.HW.me; const c = m?.roomCost || 5; $('#createBtn').textContent = `Create Room · ◎ ${c}`; $('#costNote').textContent = m ? `${c} tokens = ${m.roomHours} hours · you have ${m.tokens} tokens` : `${c} tokens = 5 hours of watching together`; };
   window.HW.onChange(createLabel);
   const isApp = !!window.Capacitor?.isNativePlatform?.();
   const hist = [];
@@ -555,26 +261,23 @@
     const n = $('#nameIn').value.trim();
     if (!n) return $('#nameIn').focus();
     S('name', n.slice(0, 24));
-    window.HW?.api('/api/profile', { name: n.slice(0, 24), ...L('profile', {}) }).catch(() => {});
     renderHome(); show('sHome', false);
   };
-  $('#meBtn').onclick = () => { renderSettings(); show('sSettings'); };
+  $('#meBtn').onclick = () => { $('#nameIn').value = L('name', ''); show('sStart'); };
 
   // ---------- home ----------
   function initials(n) { return ((n || '?').trim()[0] || '?').toUpperCase(); }
   function renderHome() {
     renderMeet();
-    paintAv($('#meBtn'), L('name', ''));
-    loadLive();
+    $('#meBtn').textContent = initials(L('name', ''));
     if (isApp || !/Android/i.test(navigator.userAgent)) $('#appCta').classList.add('hidden');
     if (!isApp && !/Android/i.test(navigator.userAgent)) $('#appCta').classList.remove('hidden');
     const list = L('recent', []);
     const box = $('#recent');
     box.replaceChildren();
-    if (!list.length) {
-      box.innerHTML = '<div class="empty-card">No rooms yet. Tap <b>Start a room</b> to create your first one.</div>';
-      return;
-    }
+    $('#recentSect').classList.toggle('hidden', !list.length);
+    box.classList.toggle('hidden', !list.length);
+    if (!list.length) return;
     for (const r of list.slice(0, 8)) {
       const a = document.createElement('a');
       a.className = 'rcard';
@@ -588,402 +291,6 @@
       box.append(a);
     }
   }
-
-  // ---------- avatar / profile ----------
-  const EMOJIS = ['', '😎', '🥰', '🍿', '🎬', '🎮', '🎧', '🌙', '🔥', '🌸', '🐼', '🦊', '🐱', '🐶', '🦄', '👑', '⚡', '🌈', '☕', '🍕', '💃', '🕺', '🧸', '🚀'];
-  const COLORS = ['#e50914', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b', '#f5f5f4'];
-  const prof = () => L('profile', { emoji: '', color: '', pic: '', bio: '' });
-  const PICS = Array.from({ length: 18 }, (_, i) => 'p' + (i + 1));
-  const SKINS = [['', 'Coral', '#ff5466'], ['ocean', 'Ocean', '#4f8cff'], ['emerald', 'Emerald', '#2fd39a'], ['violet', 'Violet', '#a07bff'], ['sunset', 'Sunset', '#ff9a4d'], ['blush', 'Blush', '#ff7eb6'], ['gold', 'Gold', '#e8c26a'], ['mono', 'Mono', '#f4f2ef']];
-  const LOOKS = [['', 'Classic', 'Clean dark cards'], ['glass', 'Glass', 'Frosted, glowing'], ['neon', 'Neon', 'Sharp, retro glow'], ['bubble', 'Bubble', 'Soft & round'], ['minimal', 'Minimal', 'Pure black']];
-  function applyLook(k) { if (k) document.documentElement.dataset.look = k; else delete document.documentElement.dataset.look; }
-  function applySkin(k) { if (k) document.documentElement.dataset.skin = k; else delete document.documentElement.dataset.skin; }
-  function paintAv(el, name, p = prof()) {
-    if (p.pic && PICS.includes(p.pic)) { el.textContent = ''; el.style.background = `center/cover no-repeat url(/art/av/${p.pic}.webp)`; el.classList.add('has-pic'); return; }
-    el.classList.remove('has-pic');
-    el.textContent = p.emoji || initials(name);
-    el.style.background = p.color ? `linear-gradient(135deg, ${p.color}, ${p.color}bb)` : '';
-    el.classList.toggle('has-emoji', !!p.emoji);
-  }
-  let draft = null;
-  function renderSettings() {
-    const p = prof();
-    draft = { emoji: p.emoji || '', color: p.color || '', pic: p.pic || '' };
-    $('#pfName').value = L('name', '');
-    $('#pfBio').value = p.bio || '';
-    const allE = [...EMOJIS, ...EXTRA_EMOJIS];
-    $('#pfEmoji').replaceChildren(...allE.map((e) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo' + (e === draft.emoji ? ' on' : ''); b.textContent = e || initials($('#pfName').value || L('name', '')); b.title = e ? 'Use ' + e : 'Use your initial'; b.onclick = () => { draft.emoji = e; draft.pic = ''; renderDraft(); }; return b; }));
-    $('#pfColor').replaceChildren(...COLORS.map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (c === draft.color ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); b.onclick = () => { draft.color = c; draft.pic = ''; renderDraft(); }; return b; }));
-    $('#pfPic').replaceChildren(...PICS.map((k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pic' + (k === draft.pic ? ' on' : '') + (k ? '' : ' none'); if (k) b.style.backgroundImage = `url(/art/av/${k}.webp)`; else b.textContent = 'Aa'; b.setAttribute('aria-label', k ? 'Picture ' + k.slice(1) : 'No picture'); b.onclick = () => { draft.pic = k; renderDraft(); }; return b; }));
-    const lk = L('look', '');
-    $('#looks').replaceChildren(...LOOKS.map(([k, n, d]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'look' + (k === lk ? ' on' : ''); b.innerHTML = `<div class="lp ${k || 'classic'}"><span></span><span></span><span></span></div><b>${n}</b><small>${d}</small>`; b.onclick = () => { S('look', k); applyLook(k); $$('#looks .look').forEach((x) => x.classList.toggle('on', x === b)); }; return b; }));
-    const sk = L('skin', '');
-    $('#skins').replaceChildren(...SKINS.map(([k, n, c]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'skin' + (k === sk ? ' on' : ''); b.innerHTML = `<i style="background:${c}"></i>${n}`; b.onclick = () => { S('skin', k); applySkin(k); $$('#skins .skin').forEach((x) => x.classList.toggle('on', x === b)); }; return b; }));
-    $('#prQuality').value = L('quality', 'hd');
-    $('#prLow').checked = !!L('lowData', false);
-    $('#prLive').checked = !!L('goLive', false);
-    $('#pfUname').value = window.HW?.me?.uname || '';
-    $('#unameHint').textContent = 'Friends can add you with your username'; $('#unameHint').className = 'unamehint';
-    renderDraft(); renderAccount(); renderPush();
-  }
-  function renderDraft() {
-    const name = $('#pfName').value.trim() || L('name', '') || 'You';
-    paintAv($('#pfAv'), name, { ...draft });
-    $('#pfShowName').textContent = name;
-    $('#pfShowBio').textContent = $('#pfBio').value.trim() || 'Add a short bio';
-    $$('#pfEmoji .emo').forEach((b, i) => b.classList.toggle('on', [...EMOJIS, ...EXTRA_EMOJIS][i] === draft.emoji));
-    $$('#pfColor .sw').forEach((b, i) => b.classList.toggle('on', COLORS[i] === draft.color));
-    $$('#pfPic .pic').forEach((b, i) => b.classList.toggle('on', PICS[i] === draft.pic));
-  }
-  $('#pfName').oninput = renderDraft; $('#pfBio').oninput = renderDraft;
-  $('#pfSave').onclick = async () => {
-    const name = $('#pfName').value.trim().slice(0, 24);
-    if (!name) { toast('Please type your name'); return $('#pfName').focus(); }
-    if (!(await saveUname())) return;
-    const p = { emoji: draft.emoji, color: draft.color, pic: draft.pic || '', bio: $('#pfBio').value.trim().slice(0, 80) };
-    S('name', name); S('profile', p);
-    renderHome();
-    try { await window.HW.api('/api/profile', { name, ...p }); toast('Profile saved ✓'); } catch { toast('Saved on this phone – will sync when you are online'); }
-  };
-  function renderAccount() {
-    const m = window.HW?.me;
-    const g = $('#acctGoogle');
-    if (m?.google) {
-      g.innerHTML = '<span class="si">G</span><span class="st"><b>Signed in with Google</b><small></small></span><button class="ghost-btn small" type="button">Sign out</button>';
-      g.querySelector('small').textContent = m.google.email || m.google.name || '';
-      g.querySelector('button').onclick = () => window.HW.logout();
-    } else {
-      g.innerHTML = '<span class="si">G</span><span class="st"><b>Sign in with Google</b><small>Get 40 free tokens and keep your account on every device</small></span><button class="ghost-btn small" type="button">Sign in</button>';
-      g.querySelector('button').onclick = () => window.HW.loginGoogle();
-    }
-    $('#acctTokens').textContent = m ? `${m.tokens} tokens · a room costs ${m.roomCost}` : '–';
-    $('#acctId').textContent = m?.id || '–';
-  }
-  $('#acctGet').onclick = () => window.HW.openWallet?.();
-  $('#acctCopy').onclick = () => { const id = window.HW?.me?.id; if (id) window.HMCopy ? window.HMCopy('Your account ID (share it with support if you need help):', id) : navigator.clipboard?.writeText(id); };
-  $('#prQuality').onchange = (e) => S('quality', e.target.value);
-  $('#prLow').onchange = (e) => S('lowData', e.target.checked);
-  $('#prLive').onchange = (e) => { S('goLive', e.target.checked); $('#optLive').checked = e.target.checked; };
-  $('#resetDev').onclick = async () => {
-    if (!(await window.HMConfirm('Reset Hoomie on this device? Your name, recent rooms and settings here will be cleared. Your account and tokens stay safe if you are signed in with Google.', 'Reset', { danger: true }))) return;
-    try { Object.keys(localStorage).filter((k) => k.startsWith('hoomie.') && k !== 'hoomie.acct').forEach((k) => localStorage.removeItem(k)); } catch {}
-    location.href = '/';
-  };
-  $('#delAcct').onclick = async () => {
-    if (!(await window.HMConfirm('Delete your Hoomie account? Your tokens, profile and Google link are removed for good. This cannot be undone.', 'Delete forever', { danger: true }))) return;
-    try { await window.HW.api('/api/account/delete', {}); } catch {}
-    try { Object.keys(localStorage).filter((k) => k.startsWith('hoomie.')).forEach((k) => localStorage.removeItem(k)); } catch {}
-    location.href = '/';
-  };
-  window.HW?.onChange((m) => {
-    if (!m) return;
-    // profile follows the account (Google sign-in) to every device
-    const p = m.profile || {};
-    if (p.name && p.name !== L('name', '')) S('name', p.name);
-    if (!L('name', '') && m.google?.name) S('name', m.google.name.slice(0, 24));
-    if (p.emoji || p.color || p.bio || p.pic) S('profile', { emoji: p.emoji || '', color: p.color || '', pic: p.pic || '', bio: p.bio || '' });
-    if (L('name', '') && !$('#sStart').classList.contains('hidden')) { renderHome(); show('sHome', false); }
-    if (!$('#sHome').classList.contains('hidden')) paintAv($('#meBtn'), L('name', ''));
-    if (!$('#sSettings').classList.contains('hidden')) renderAccount();
-  });
-
-  // ---------- login screen: Google option ----------
-  (async () => {
-    try {
-      const cfg = await fetch('/api/auth/config').then((r) => r.json());
-      if (!cfg.google) { $('#orDiv').classList.add('hidden'); return; }
-      const box = $('#gStart');
-      box.classList.remove('hidden');
-      box.innerHTML = '<button class="gbtn big" type="button"><svg viewBox="0 0 48 48" width="20" height="20"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Continue with Google</span><em>+40 tokens</em></button>';
-      box.querySelector('button').onclick = () => window.HW.loginGoogle();
-    } catch { $('#orDiv').classList.add('hidden'); }
-  })();
-
-  // ---------- Live rooms ----------
-  async function loadLive() {
-    const row = $('#liveRow');
-    try {
-      const j = await fetch('/api/live', { cache: 'no-store' }).then((r) => r.json());
-      const list = (j.rooms || []).filter((r) => liveCat === 'all' || r.cat === liveCat);
-      if (!list.length && liveCat !== 'all') { row.innerHTML = '<div class="empty-card">No Live rooms in this category right now.</div>'; return; }
-      if (!list.length) { row.innerHTML = '<div class="empty-card">No one is live right now. Start a room and turn on <b>Go Live</b> to be the first.</div>'; return; }
-      row.replaceChildren(...list.map((r) => {
-        const a = document.createElement('button');
-        a.type = 'button'; a.className = 'livecard';
-        const art = r.thumb ? `url(${r.thumb})` : `url(/art/${r.kind === 'game' ? 'games' : r.kind === 'screen' ? 'screen' : 'watch'}.webp?v=2)`;
-        a.innerHTML = '<div class="lthumb"><span class="lpill">LIVE</span><span class="lviewers"></span></div><b></b><small></small><span class="lhost"></span>';
-        a.querySelector('.lthumb').style.backgroundImage = art;
-        a.querySelector('.lviewers').textContent = r.users ? `👥 ${r.users}/${r.max}` : `👻 ${r.ghosts || 0} ghosts`;
-        a.querySelector('b').textContent = r.name;
-        a.querySelector('small').textContent = r.what;
-        a.querySelector('.lhost').textContent = (r.desc ? r.desc + ' · ' : '') + (r.host ? 'Host: ' + r.host : '');
-        a.onclick = () => joinLive(r);
-        return a;
-      }));
-    } catch { row.innerHTML = '<div class="empty-card">Could not load Live rooms. Check your internet and tap Refresh.</div>'; }
-  }
-  /* ---------- Random Watch Party: peek into a random Live room ---------- */
-  let rndList = [], rndT = null;
-  async function surprise() {
-    try { rndList = ((await fetch('/api/live', { cache: 'no-store' }).then((r) => r.json())).rooms || []).filter((r) => r.users < r.max); } catch { rndList = []; }
-    if (!rndList.length) return toast('Nobody is live right now – start a room and Go Live!');
-    showRandom();
-  }
-  function showRandom() {
-    clearInterval(rndT);
-    const r = rndList.splice(Math.floor(Math.random() * rndList.length), 1)[0];
-    let m = $('#rndSheet');
-    if (!m) { m = document.createElement('div'); m.id = 'rndSheet'; m.className = 'sheet-wrap'; document.body.append(m); m.addEventListener('click', (e) => { if (e.target === m) { clearInterval(rndT); m.remove(); } }); }
-    if (!r) { m.remove(); return toast('That was every Live room – try again in a bit'); }
-    const art = r.thumb ? `url(${r.thumb})` : `url(/art/${r.kind === 'game' ? 'games' : r.kind === 'screen' ? 'screen' : 'watch'}.webp?v=2)`;
-    m.innerHTML = `<div class="sheet rndsheet"><div class="rnd-thumb"><span class="lpill">LIVE</span><span class="rnd-n"></span></div><b class="rnd-name"></b><small class="rnd-what"></small><div class="rnd-meta"></div><div class="rnd-time"><i></i></div><div class="row2"><button class="ghost-btn" id="rndNext">🎲 Next</button><button class="primary" id="rndJoin">Join</button></div></div>`;
-    $('.rnd-thumb', m).style.backgroundImage = art;
-    $('.rnd-name', m).textContent = r.name; $('.rnd-what', m).textContent = r.what;
-    $('.rnd-n', m).textContent = r.users ? `👥 ${r.users}/${r.max}` : `👻 ${r.ghosts || 0} ghosts`;
-    $('.rnd-meta', m).textContent = (r.desc ? r.desc + ' · ' : '') + (r.host ? 'Host: ' + r.host : '');
-    $('#rndNext', m).onclick = () => showRandom();
-    $('#rndJoin', m).onclick = () => { clearInterval(rndT); m.remove(); joinLive(r); };
-    // 10 second preview, then the next room
-    const t0 = Date.now(), bar = $('.rnd-time i', m);
-    rndT = setInterval(() => { const p = (Date.now() - t0) / 10000; bar.style.width = Math.min(100, p * 100) + '%'; if (p >= 1) { if (rndList.length) showRandom(); else clearInterval(rndT); } }, 100);
-  }
-  $('#liveRandom').onclick = surprise;
-
-  /* ---------- rank, streak, badges, leaderboard ---------- */
-  async function loadRank() {
-    try {
-      await window.HW?.ensure?.();
-      const r = await fetch('/api/me/stats', { headers: window.HW?.headers?.() || {} }); if (!r.ok) return;
-      const st = await r.json(), k = st.rank;
-      $('#rankCard .rc-e').textContent = k.emoji;
-      $('#rankCard .rc-t b').textContent = `${k.name} · Level ${k.level}`;
-      $('#rankCard .rc-t small').textContent = k.to ? `${st.xp} XP · ${k.to - st.xp} XP to ${k.next}` : `${st.xp} XP · top rank!`;
-      $('#rankCard .rc-bar i').style.width = (k.to ? Math.min(100, ((st.xp - k.from) / (k.to - k.from)) * 100) : 100) + '%';
-      $('#rankCard .rc-s').textContent = `🔥 ${st.streak}`;
-      $('#rankCard').onclick = () => openRanks(st);
-    } catch {}
-  }
-  async function openRanks(st) {
-    let m = document.createElement('div'); m.className = 'sheet-wrap'; document.body.append(m);
-    m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
-    const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const k = st.rank;
-    m.innerHTML = `<div class="sheet ranksheet"><div class="fun-head"><h3>🏆 Your rank</h3><button class="icon-btn" data-x aria-label="Close">✕</button></div>
-      <div class="rs-me"><span>${k.emoji}</span><div><b>${esc(k.name)}</b><small>Level ${k.level} · ${st.xp} XP</small></div></div>
-      <div class="rs-stats"><span><b>🔥 ${st.streak}</b><small>day streak</small></span><span><b>${Math.floor(st.minutes / 60)}h ${st.minutes % 60}m</b><small>watched</small></span><span><b>${st.wins}</b><small>game wins</small></span><span><b>${st.best}</b><small>best streak</small></span></div>
-      <h4>🏅 Badges</h4><div class="fun-badges">${st.badges.map((b) => `<span class="${b.got ? 'got' : ''}" title="${esc(b.d)}">${b.e}<small>${esc(b.n)}</small></span>`).join('')}</div>
-      <p class="muted small">Earn XP by watching together (2 XP a minute), winning games (+20), solving puzzles (+15), hosting rooms friends join (+10) and keeping your daily streak (+10).</p>
-      <h4>🌍 Leaderboard</h4><div class="lb" id="lbList"><p class="muted small">Loading…</p></div></div>`;
-    try {
-      const j = await fetch('/api/leaderboard', { cache: 'no-store' }).then((r) => r.json());
-      $('#lbList', m).innerHTML = (j.list || []).map((x) => `<div class="lbrow"><span class="lbpos">${x.pos <= 3 ? ['🥇', '🥈', '🥉'][x.pos - 1] : x.pos}</span><span class="lbe">${x.rank.emoji}</span><b>${esc(x.name)}</b><small>${x.xp} XP</small></div>`).join('') || '<p class="muted small">No one on the board yet – watch a movie together to be first!</p>';
-    } catch { $('#lbList', m).innerHTML = '<p class="muted small">Could not load the leaderboard.</p>'; }
-  }
-  loadRank();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadRank(); });
-
-  async function joinLive(r) {
-    if (r.users >= r.max) return toast('This room is full');
-    if (!L('liveRulesOk18', false)) {
-      const ok = await window.HMConfirm('Live rooms are for people aged 18 or over. You are joining a public room with people you may not know.\n\n• Be kind – no hate, bullying or adult content\n• Don’t share your phone number or address\n• Tap ⚑ in the room to report anything wrong', 'I am 18+, continue');
-      if (!ok) return;
-      S('liveRulesOk18', true);
-    }
-    location.href = roomUrl(r.id);
-  }
-  $('#liveRefresh').onclick = loadLive;
-  setInterval(() => { if (!document.hidden && !$('#sHome').classList.contains('hidden')) loadLive(); }, 30000);
-  if ($('#chipLive')) $('#chipLive').onclick = () => { $('#liveRow').scrollIntoView({ behavior: 'smooth', block: 'center' }); loadLive(); };
-  $('#optLive').checked = !!L('goLive', false);
-  const syncLiveFields = () => $('#liveFields').classList.toggle('hidden', !$('#optLive').checked || $('#optPrivate').checked);
-  $('#optLive').addEventListener('change', async (e) => { if (e.target.checked && !L('liveRulesOk18', false)) { const ok = await window.HMConfirm('Live rooms are public and only for people aged 18 or over. Anyone on Hoomie can find and join.\n\nNo adult content, hate or pirated movies – rooms that get reported are removed.', 'I am 18+, go Live'); if (!ok) { e.target.checked = false; syncLiveFields(); return; } S('liveRulesOk18', true); } });
-  $('#optLive').addEventListener('change', syncLiveFields); $('#optPrivate').addEventListener('change', syncLiveFields); syncLiveFields();
-  $('#optPrivate').addEventListener('change', (e) => { $('#optLiveRow').classList.toggle('disabled', e.target.checked); if (e.target.checked) $('#optLive').checked = false; });
-
-
-  // ---------- friends, notifications, daily couple question ----------
-  const P = async (u, b) => { const r = await window.HW.api(u, b); if (r && r.error) throw new Error(r.error); return r; };
-  const GET = (path) => fetch(path, { headers: window.HW.headers(), cache: 'no-store' }).then((r) => r.json());
-  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let SOC = null;
-  const avHtml = (f, cls = 'fav') => /^p\d{1,2}$/.test(f.pic || '') ? `<span class="${cls}" style="background:center/cover no-repeat url(/art/av/${f.pic}.webp)"></span>` : `<span class="${cls}" style="${f.color ? `background:linear-gradient(135deg,${esc(f.color)},${esc(f.color)}bb)` : ''}">${esc(f.emoji || (f.name || '?').replace('@', '').trim()[0]?.toUpperCase() || '?')}</span>`;
-  async function loadSocial() {
-    if (!window.HW?.me) return;
-    try { SOC = await GET('/api/social'); } catch { return; }
-    $('#bellBadge').textContent = SOC.unread > 9 ? '9+' : SOC.unread;
-    $('#bellBadge').classList.toggle('hidden', !SOC.unread);
-    $('#frBadge').textContent = SOC.requests.length;
-    $('#frBadge').classList.toggle('hidden', !SOC.requests.length);
-    if (!$('#sFriends').classList.contains('hidden')) renderFriends();
-    if (!$('#notifSheet').classList.contains('hidden')) renderNotifs();
-  }
-  function renderFriends() {
-    if (!SOC) return;
-    const u = SOC.me.uname;
-    $('#myCode').innerHTML = u
-      ? `<div><small class="muted">Your username</small><b>@${esc(u)}</b></div><button class="ghost-btn small" type="button" id="shareMe">Share</button>`
-      : `<div><b>Pick a username</b><small class="muted">Friends add you with it</small></div><button class="primary small" type="button" id="pickU">Set it</button>`;
-    $('#shareMe')?.addEventListener('click', () => { const t = `Add me on Hoomie: @${u} – https://hoomie.in`; navigator.share ? navigator.share({ text: t }).catch(() => {}) : window.HMCopy('Share this with your friends:', t); });
-    $('#pickU')?.addEventListener('click', () => { renderSettings(); show('sSettings'); setTimeout(() => $('#pfUname').focus(), 300); });
-    $('#frReqs').innerHTML = SOC.requests.length ? '<div class="sect"><h3>Friend requests</h3></div>' + SOC.requests.map((r) => `<div class="frrow">${avHtml(r)}<div class="grow"><b>${esc(r.name)}</b><small>@${esc(r.uname)}</small></div><button class="ghost-btn small" data-dec="${esc(r.id)}">Decline</button><button class="primary small" data-acc="${esc(r.id)}">Accept</button></div>`).join('') : '';
-    $('#frCount').textContent = SOC.friends.length ? `${SOC.friends.filter((f) => f.online).length} online` : '';
-    $('#frList').innerHTML = SOC.friends.length ? SOC.friends.map((f) => `
-      <div class="frrow${f.partner ? ' partner' : ''}">
-        <div class="favwrap">${avHtml(f)}<i class="dot ${f.online ? 'on' : ''}"></i></div>
-        <div class="grow"><b>${esc(f.name)}${f.partner ? ' ❤️' : ''}</b><small>@${esc(f.uname)} · ${f.room ? 'In “' + esc(f.room.name) + '”' : f.online ? 'Online' : 'Offline'}</small>${f.bio ? `<small class="bio">${esc(f.bio)}</small>` : ''}</div>
-        ${f.room ? `<button class="primary small" data-join="${esc(f.room.id)}">Join</button>` : ''}
-        <button class="icon-btn" title="Miss you" data-nudge="${esc(f.id)}">💓</button>
-        <button class="icon-btn" title="More" data-more="${esc(f.id)}">⋯</button>
-      </div>`).join('') : '<div class="empty-card">No friends yet. Ask your friends for their Hoomie username and add them above.</div>';
-  }
-  $('#frReqs').onclick = async (e) => {
-    const acc = e.target.dataset.acc, dec = e.target.dataset.dec;
-    if (!acc && !dec) return;
-    await P('/api/friends/respond', { id: acc || dec, accept: !!acc }).catch((er) => toast(er.message));
-    if (acc) toast('You are now friends 🎉');
-    loadSocial();
-  };
-  $('#frList').onclick = async (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.join) return (location.href = roomUrl(b.dataset.join));
-    if (b.dataset.nudge) { try { await P('/api/friends/nudge', { id: b.dataset.nudge }); toast('💓 Sent'); } catch (er) { toast(er.message); } return; }
-    if (b.dataset.more) {
-      const f = SOC.friends.find((x) => x.id === b.dataset.more); if (!f) return;
-      const choice = await moreMenu(f);
-      if (choice === 'partner') { const r = await P('/api/friends/partner', { id: f.partner || f.partnerAsked ? null : f.id }).catch((er) => toast(er.message)); if (r) toast(f.partner || f.partnerAsked ? 'Partner removed' : r.mutual ? 'You are partners now ❤️' : '❤️ Partner request sent'); }
-      if (choice === 'remove' && await window.HMConfirm(`Remove ${f.name} from your friends?`, 'Remove', { danger: true })) await P('/api/friends/remove', { id: f.id }).catch(() => {});
-      loadSocial(); renderDQ();
-    }
-  };
-  function moreMenu(f) {
-    return new Promise((done) => {
-      const w = document.createElement('div'); w.className = 'hmdlg';
-      w.innerHTML = `<div class="hmdlg-card reportcard"><b>${esc(f.name)}</b><button class="ghost-btn block" data-v="partner">${f.partner || f.partnerAsked ? '💔 Remove as partner' : '❤️ Make my partner'}</button><button class="ghost-btn block" data-v="remove">Remove friend</button><button class="linkbtn" data-v="">Cancel</button></div>`;
-      w.onclick = (e) => { const v = e.target.dataset?.v; if (v !== undefined || e.target === w) { w.remove(); done(v || null); } };
-      document.body.append(w);
-    });
-  }
-  $('#addFr').onsubmit = async (e) => {
-    e.preventDefault();
-    const u = $('#addFrIn').value.trim().replace(/^@/, '');
-    if (!u) return;
-    try { const r = await P('/api/friends/request', { u }); toast(r.friends ? 'You are now friends 🎉' : r.already ? 'Already friends' : 'Request sent ✓'); $('#addFrIn').value = ''; } catch (er) { toast(er.message); }
-    loadSocial();
-  };
-  $('#friendsBtn').onclick = () => { show('sFriends'); renderFriends(); loadSocial(); };
-  // notifications
-  const NTXT = { freq: (n) => `<b>${esc(n.from?.name)}</b> sent you a friend request`, faccept: (n) => `<b>${esc(n.from?.name)}</b> accepted your friend request`, invite: (n) => `<b>${esc(n.from?.name)}</b> invited you to “${esc(n.d?.name)}”`, nudge: (n) => `<b>${esc(n.from?.name)}</b> misses you 💓`, pask: (n) => `<b>${esc(n.from?.name)}</b> picked you as their partner ❤️`, pdone: (n) => `You and <b>${esc(n.from?.name)}</b> are partners ❤️`, dq: (n) => `<b>${esc(n.from?.name)}</b> answered today’s couple question` };
-  function renderNotifs() {
-    const list = SOC?.notifs || [];
-    $('#nList').innerHTML = list.length ? list.map((n) => `<button class="nrow${n.read ? '' : ' unread'}" data-t="${esc(n.t)}" data-url="${esc(n.d?.url || '')}">${n.from ? avHtml(n.from) : '<span class="fav">🔔</span>'}<span class="grow"><span class="ntxt">${(NTXT[n.t] || (() => 'Update'))(n)}</span><small>${new Date(n.ts).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></span></button>`).join('') : '<div class="empty-card">No notifications yet.</div>';
-  }
-  $('#nList').onclick = (e) => {
-    const b = e.target.closest('.nrow'); if (!b) return;
-    $('#notifSheet').classList.add('hidden');
-    if (b.dataset.url) return (location.href = b.dataset.url);
-    if (['freq', 'faccept', 'pask', 'pdone'].includes(b.dataset.t)) { show('sFriends'); renderFriends(); }
-    if (b.dataset.t === 'dq') $('#dqCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-  $('#bellBtn').onclick = async () => {
-    $('#notifSheet').classList.remove('hidden'); renderNotifs();
-    if (SOC?.unread) { await P('/api/notifs/read', {}).catch(() => {}); loadSocial(); }
-  };
-  $('#notifSheet').onclick = (e) => { if (e.target.id === 'notifSheet') e.target.classList.add('hidden'); };
-
-  // Daily Couple Question
-  async function renderDQ() {
-    const box = $('#dqCard');
-    if (!window.HW?.me) return;
-    let d; try { d = await GET('/api/dq'); } catch { return; }
-    if (!d.partner) {
-      box.innerHTML = `<div class="dqhead"><span>💞 Daily Couple Question</span></div><p class="dqq">${esc(d.q)}</p><p class="muted small">Pick your partner in Friends to answer together – answers show when you both reply.</p><button class="ghost-btn small" type="button" id="dqFriends">Open Friends</button>`;
-      $('#dqFriends').onclick = () => $('#friendsBtn').click();
-      return;
-    }
-    const head = `<div class="dqhead"><span>💞 Today with ${esc(d.partner.name)}</span>${d.streak > 1 ? `<span class="dqstreak">🔥 ${d.streak}</span>` : ''}</div><p class="dqq">${esc(d.q)}</p>`;
-    if (!d.mine) {
-      box.innerHTML = head + `<form id="dqForm" class="dqform"><textarea maxlength="300" rows="2" placeholder="Your answer… ${d.partnerDone ? esc(d.partner.name) + ' already answered!' : ''}"></textarea><button class="primary small">Send</button></form>`;
-      $('#dqForm').onsubmit = async (e) => { e.preventDefault(); const a = e.target.querySelector('textarea').value.trim(); if (!a) return; try { await P('/api/dq', { a }); renderDQ(); } catch (er) { toast(er.message); } };
-    } else if (!d.theirs) {
-      box.innerHTML = head + `<div class="dqans"><small>You</small><p>${esc(d.mine)}</p></div><p class="muted small">Waiting for ${esc(d.partner.name)} to answer… we will notify you.</p>`;
-    } else {
-      box.innerHTML = head + `<div class="dqans"><small>You</small><p>${esc(d.mine)}</p></div><div class="dqans them"><small>${esc(d.partner.name)}</small><p>${esc(d.theirs)}</p></div>`;
-    }
-  }
-
-  // Username in Settings
-  let unameT = 0;
-  $('#pfUname').oninput = () => {
-    const v = $('#pfUname').value.toLowerCase().replace(/[^a-z0-9_.]/g, '');
-    if (v !== $('#pfUname').value) $('#pfUname').value = v;
-    clearTimeout(unameT);
-    const hint = $('#unameHint');
-    if (!v || v === (window.HW?.me?.uname || '')) { hint.textContent = 'Friends can add you with your username'; hint.className = 'unamehint'; return; }
-    hint.textContent = 'Checking…'; hint.className = 'unamehint';
-    unameT = setTimeout(async () => { try { const r = await GET('/api/username/check?u=' + encodeURIComponent(v)); hint.textContent = r.ok ? `@${v} is available ✓` : r.error; hint.className = 'unamehint ' + (r.ok ? 'ok' : 'bad'); } catch {} }, 400);
-  };
-  async function saveUname() {
-    const v = $('#pfUname').value.trim();
-    if (!v || v === (window.HW?.me?.uname || '')) return true;
-    try { await P('/api/username', { u: v }); await window.HW.refresh(); return true; } catch (er) { toast(er.message); $('#unameHint').textContent = er.message; $('#unameHint').className = 'unamehint bad'; return false; }
-  }
-
-  // Push notifications (browsers; the Android app shows them inside Hoomie)
-  function urlB64(b) { const p = '='.repeat((4 - (b.length % 4)) % 4); const r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); }
-  function renderPush() {
-    const btn = $('#pushBtn'), st = $('#pushState');
-    if (isApp || !('serviceWorker' in navigator) || !('PushManager' in window)) { btn.classList.add('hidden'); st.textContent = isApp ? 'In the app you see them under 🔔 on the home screen' : 'This browser does not support push'; return; }
-    if (Notification.permission === 'granted' && L('pushOn', false)) { btn.textContent = 'Test'; st.textContent = 'On ✓ – friend requests, invites and nudges'; }
-    else if (Notification.permission === 'denied') { btn.classList.add('hidden'); st.textContent = 'Blocked – allow notifications for Hoomie in your browser settings'; }
-  }
-  $('#pushBtn').onclick = async () => {
-    try {
-      if (L('pushOn', false) && Notification.permission === 'granted') { await P('/api/push/test', {}); return toast('Test notification sent 🔔'); }
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') { renderPush(); return toast('Notifications were not allowed'); }
-      const key = SOC?.pushKey || (await GET('/api/social')).pushKey;
-      if (!key) return toast('Notifications are not ready on the server yet');
-      const reg = await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(key) }));
-      await P('/api/push/sub', { sub: sub.toJSON() });
-      S('pushOn', true); renderPush(); toast('Notifications are on 🔔');
-    } catch (er) { toast('Could not turn on notifications: ' + (er.message || er)); }
-  };
-
-  // live connection on the home screen: online status, instant notifications, "miss you" buzz
-  function connectHome() {
-    if (!window.io || window.__homeSock) return;
-    let creds = null; try { creds = JSON.parse(localStorage.getItem('hoomie.acct') || 'null'); } catch {}
-    if (!creds?.id) return;
-    const sk = (window.__homeSock = window.io({ transports: ['websocket', 'polling'] }));
-    sk.on('connect', () => sk.emit('hello', { id: creds.id, secret: creds.secret }, () => {}));
-    sk.on('notif', (n) => { const t = (NTXT[n.t] || (() => 'New notification'))(n).replace(/<[^>]+>/g, ''); toast('🔔 ' + t); loadSocial(); if (n.t === 'dq' || n.t === 'pdone') renderDQ(); });
-    sk.on('buzz', ({ from }) => { try { navigator.vibrate?.([200, 100, 200]); } catch {} toast(`💓 ${from?.name || 'Someone'} misses you`); });
-  }
-  window.HW?.onChange((m) => { if (!m) return; loadSocial(); renderDQ(); setTimeout(connectHome, 500); });
-  setInterval(() => { if (!document.hidden) loadSocial(); }, 45000);
-  const qtab = new URLSearchParams(location.search).get('tab');
-  if (qtab) setTimeout(() => { if (qtab === 'friends') $('#friendsBtn').click(); if (qtab === 'dq') $('#dqCard').scrollIntoView({ block: 'center' }); }, 2500);
-
-  // Live categories
-  const LCATS = [['all', 'All'], ['movies', '🎬 Movies'], ['music', '🎵 Music'], ['gaming', '🎮 Gaming'], ['cricket', '🏏 Cricket'], ['chat', '💬 Chat'], ['hindi', '🇮🇳 Hindi'], ['hangout', '🛋️ Hangout']];
-  let liveCat = 'all';
-  $('#liveCats').replaceChildren(...LCATS.map(([k, t]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (k === liveCat ? ' on' : ''); b.textContent = t; b.onclick = () => { liveCat = k; $$('#liveCats .chip').forEach((c) => c.classList.toggle('on', c === b)); loadLive(); }; return b; }));
-
-
-  // ---------- Our Story (daily answers + watch history) ----------
-  const EXTRA_EMOJIS = ['👑', '💎', '✨', '🦋', '🌹', '🪐', '🎀', '🐉'];
-  async function loadStory() {
-    try {
-      const ar = await GET('/api/premium/dq-archive');
-      $('#prArchive').innerHTML = ar.items?.length ? ar.items.map((x) => `<div class="pritem"><small>${new Date(x.d).toLocaleDateString([], { day: 'numeric', month: 'short' })}</small><b>${esc(x.q)}</b><p>You: ${esc(x.mine)}</p>${x.theirs ? `<p class="them">${esc(ar.partner)}: ${esc(x.theirs)}</p>` : ''}</div>`).join('') : '<div class="empty-card">Answer the Daily Couple Question – every answer is saved here.</div>';
-      const hi = await GET('/api/premium/history');
-      $('#prHistory').innerHTML = hi.items?.length ? hi.items.slice(0, 40).map((x) => `<div class="pritem row">${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy">` : '<span class="phico">🎬</span>'}<div><b>${esc(x.title)}</b><small>${new Date(x.ts).toLocaleDateString([], { day: 'numeric', month: 'short' })} · ${esc(x.room)}${x.with?.length ? ' · with ' + esc(x.with.join(', ')) : ''}</small></div></div>`).join('') : '<div class="empty-card">Videos you watch together show up here.</div>';
-    } catch {}
-  }
-  function openStory() { show('sPremium'); loadStory(); }
-  $('#setPremium').onclick = openStory;
-
   function renderMeet() {
     const d = L('meet', '');
     $('#meetDate').value = d;
@@ -992,16 +299,13 @@
     $('#meetCount').textContent = days > 0 ? `${days} day${days > 1 ? 's' : ''} to go ❤️` : days === 0 ? 'You meet today! 🥳' : 'Met already? Set a new date';
     $('#meetSub').textContent = new Date(d + 'T00:00').toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   }
-  $('#meetDate').onchange = (e) => { S('meet', e.target.value); renderMeet(); window.HW?.api('/api/prefs', { meet: e.target.value }).catch(() => {}); };
-  // next-meet date follows your account (Google sign-in) to every phone and laptop
-  window.HW?.onChange((m) => { if (m && m.meet && m.meet !== L('meet', '')) { S('meet', m.meet); renderMeet(); } });
+  $('#meetDate').onchange = (e) => { S('meet', e.target.value); renderMeet(); };
   $('#meetCard').onclick = (e) => { if (e.target.id !== 'meetDate') { try { $('#meetDate').showPicker(); } catch { $('#meetDate').click(); } } };
   function roomUrl(id, key) { return '/r/' + id + (key ? '?k=' + key : ''); }
 
   // ---------- Long Distance Toolkit: open the tool in your latest live room, or create one ----------
   let pendingTool = null, pendingBu = '';
   async function openTool(tool) {
-    if (tool === 'dq') { $('#dqCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (tool === 'schedule') {
       pendingTool = null;
       setType('youtube'); show('sCreate');
@@ -1031,15 +335,33 @@
   // join
   $('#joinBtnHome').onclick = () => { $('#joinSheet').classList.remove('hidden'); setTimeout(() => $('#codeIn').focus(), 50); };
   $('#joinSheet').onclick = (e) => { if (e.target.id === 'joinSheet') e.currentTarget.classList.add('hidden'); };
-  $('#joinForm').onsubmit = (e) => {
+  $('#quickJoin').onsubmit = (e) => {
+    e.preventDefault();
+    $('#codeIn').value = $('#qjCode').value.trim();
+    $('#joinSheet').classList.remove('hidden');
+    if ($('#codeIn').value) $('#joinForm').requestSubmit(); else setTimeout(() => $('#codeIn').focus(), 50);
+  };
+  const joinErr = (t) => { $('#joinErr').textContent = t || ''; $('#joinErr').classList.toggle('hidden', !t); };
+  $('#codeIn').oninput = () => { joinErr(''); $('#pinIn').classList.add('hidden'); $('#pinIn').value = ''; };
+  $('#joinForm').onsubmit = async (e) => {
     e.preventDefault();
     let v = $('#codeIn').value.trim();
-    if (!v) return;
+    if (!v) return joinErr('Type the room code');
     let key = '';
     try { const u = new URL(v); key = u.searchParams.get('k') || ''; v = u.pathname; } catch {}
     const m = v.match(/\/r\/([a-z0-9-]+)/i);
     if (m) v = m[1];
-    location.href = roomUrl(v.toLowerCase().replace(/[^a-z0-9-]/g, ''), key);
+    const id = v.toLowerCase().replace(/[^a-z0-9-]/g, '');
+    if (id.length < 3) return joinErr('That code looks too short – room codes have 6 digits');
+    if (!key) key = $('#pinIn').value.replace(/\D/g, '');
+    const btn = $('#joinGo'); btn.disabled = true; btn.textContent = 'Checking…';
+    try {
+      const j = await fetch('/api/rooms/' + encodeURIComponent(id)).then((r) => r.json());
+      if (!j.exists) return joinErr('No room with this code. It may have ended – check the code with your friend.');
+      if (j.private && !key) { $('#pinIn').classList.remove('hidden'); $('#pinIn').focus(); return joinErr('🔒 This room has a PIN – ask the host for it.'); }
+      location.href = roomUrl(id, key);
+    } catch { joinErr('Could not reach the server – check your internet'); }
+    finally { btn.disabled = false; btn.textContent = 'Join'; }
   };
 
   // ---------- create ----------
@@ -1082,11 +404,10 @@
     try {
       const me = window.HW.me || await window.HW.ensure();
       if (me.tokens < me.roomCost) { window.HW.openWallet(`A room needs ${me.roomCost} tokens – you have ${me.tokens}. Watch short ads to earn tokens.`); return; }
-      const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, theme: $('#roomTheme').value, live: !$('#optPrivate').checked && $('#optLive').checked, cat: $('#roomCat').value, desc: $('#roomDesc').value, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
+      const j = await window.HW.api('/api/rooms', { name: $('#roomName').value, private: $('#optPrivate').checked, chat: $('#optChat').checked, reactions: $('#optReact').checked, item, scheduledAt: $('#schedIn').value ? new Date($('#schedIn').value).getTime() : null });
       if (j.error) { if (j.status === 402) window.HW.openWallet(j.error); else toast(j.error); return; }
       const icon = { file: '🎬', youtube: '▶', link: '🔗', screen: '📲', games: '🎲', browser: '🌐' }[type];
       if (type === 'browser') { pendingTool = 'browser'; pendingBu = $('#linkIn').value.trim(); }
-      if (type === 'file') pendingTool = 'file';
       remember({ id: j.id, key: j.key, name: j.name, icon });
       openCreated(j.id, j.key, j.name, type === 'games');
     } catch (e) { toast(e?.message && !/fetch/i.test(e.message) ? e.message : 'Could not reach the server, please try again'); }
@@ -1095,12 +416,19 @@
 
   // ---------- created / share ----------
   let shareUrl = '';
+  const fmtCode = (id) => (/^\d{6}$/.test(id) ? id.slice(0, 3) + ' ' + id.slice(3) : id);
+  let shareCode = '';
   function openCreated(id, key, name, games) {
     shareUrl = location.origin + roomUrl(id, key);
+    shareCode = fmtCode(id);
+    $('#cCode').textContent = shareCode;
+    $('#cPin').textContent = key || '';
+    $('#cPinWrap').classList.toggle('hidden', !key);
+    $('#cCodeCopy').onclick = async () => { const t = id + (key ? ' (PIN ' + key + ')' : ''); try { await navigator.clipboard.writeText(t); toast('Code copied ✓'); } catch { prompt('Room code:', t); } };
     $('#cName').textContent = name;
     $('#cMeta').textContent = '👤 0/12 joined' + (key ? ' · 🔒 Private' : '');
     $('#cLink').textContent = shareUrl.replace(/^https?:\/\//, '');
-    const msg = `Watch with me 🍿 "${name}" – join on Hoomie: ${shareUrl}`;
+    const msg = `Watch with me 🍿 "${name}" on Hoomie\nRoom code: ${shareCode}${key ? '  PIN: ' + key : ''}\n${shareUrl}`;
     $('#cWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     $('#cTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(shareUrl) + '&text=' + encodeURIComponent(`Watch with me 🍿 "${name}" on Hoomie`);
     const extra = games ? 'games=1' : pendingTool ? 'tool=' + pendingTool + (pendingTool === 'browser' && pendingBu ? '&bu=' + encodeURIComponent(pendingBu) : '') : '';
@@ -1110,7 +438,7 @@
     show('sCreated');
   }
   async function copy() {
-    try { await navigator.clipboard.writeText(shareUrl); toast('Link copied ✓'); } catch { window.HMCopy ? window.HMCopy('Copy this link:', shareUrl) : toast(shareUrl); }
+    try { await navigator.clipboard.writeText(shareUrl); toast('Link copied ✓'); } catch { prompt('Copy this link:', shareUrl); }
   }
   $('#cCopy').onclick = copy; $('#cCopy2').onclick = copy;
   const nativeShare = async () => {
