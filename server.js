@@ -895,6 +895,12 @@ io.on('connection', (socket) => {
     if (!self || limited(4, 5000)) return;
     socket.to(room.id).emit('nudge', { name: self.name });
   });
+  // photo booth: everyone in the room gets the same countdown
+  socket.on('memory:start', ({ seed } = {}) => {
+    const self = me();
+    if (!self || limited(3, 10000)) return;
+    socket.to(room.id).emit('memory:start', { by: socket.id, seed: Math.abs(Number(seed) || 0) % 1000 });
+  });
   socket.on('chat:voice', ({ data, dur } = {}) => {
     const self = me();
     if (!self || limited(4) || !room.chatOn) return;
