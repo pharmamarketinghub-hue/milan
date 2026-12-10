@@ -24,6 +24,7 @@ const perms = [
   'android.permission.FOREGROUND_SERVICE_MICROPHONE',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.WAKE_LOCK',
+  'android.permission.ACCESS_NOTIFICATION_POLICY',
 ];
 const permXml = perms.filter((p) => !m.includes(`"${p}"`)).map((p) => `    <uses-permission android:name="${p}" />`).join('\n');
 m = m.replace(/(\s*)<application/, `\n${permXml}\n$1<application`);
@@ -54,10 +55,10 @@ g = g.replace(/versionCode\s+\d+/, `versionCode ${run}`).replace(/versionName\s+
 const signing = `
     signingConfigs {
         milan {
-            storeFile file(System.getenv("KS_FILE") ?: "../../milan.keystore")
-            storePassword System.getenv("KS_PASS")
-            keyAlias System.getenv("KS_ALIAS") ?: "milan"
-            keyPassword System.getenv("KS_PASS")
+            storeFile file("../../milan.keystore")
+            storePassword "milan123"
+            keyAlias "milan"
+            keyPassword "milan123"
         }
     }`;
 g = g.replace(/android\s*\{/, (s) => s + signing);
