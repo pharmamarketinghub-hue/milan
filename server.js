@@ -249,6 +249,10 @@ app.get('/api/ads-config', (req, res) => res.json({
   // Google's public TEST ids until the real AdMob unit is set in Render env vars
   admobRewarded: process.env.ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917',
   admobTesting: !process.env.ADMOB_REWARDED_ID,
+  // video ad between breaks / mid-movie (Android): only runs once a real AdMob interstitial unit is set
+  admobInterstitial: process.env.ADMOB_INTERSTITIAL_ID || '',
+  // Monetag vignette on app pages (web + Android app)
+  monetagZone: process.env.MONETAG_APP_ZONE === undefined ? '' : process.env.MONETAG_APP_ZONE,
   adsenseClient: process.env.ADSENSE_CLIENT || null,
 }));
 
