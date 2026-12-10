@@ -253,6 +253,8 @@ app.get('/api/ads-config', (req, res) => res.json({
   admobInterstitial: process.env.ADMOB_INTERSTITIAL_ID || '',
   // Monetag vignette on app pages (web + Android app)
   monetagZone: process.env.MONETAG_APP_ZONE === undefined ? '12465527' : process.env.MONETAG_APP_ZONE,
+  // Monetag In-Page Push (picture ads) in the Android app
+  monetagInpage: process.env.MONETAG_INPAGE_ZONE === undefined ? '12465989' : process.env.MONETAG_INPAGE_ZONE,
   adsenseClient: process.env.ADSENSE_CLIENT || null,
 }));
 
