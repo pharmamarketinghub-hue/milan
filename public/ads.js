@@ -30,6 +30,23 @@
     (document.body || document.documentElement).appendChild(s);
   }
 
+  /* ---------- Monetag In-Page Push: small picture ads that pop in now and then (Android app) ---------- */
+  async function inpage() {
+    const c = await getCfg();
+    const zone = String(c.monetagInpage || '').replace(/\D/g, '');
+    if (!zone || !window.Capacitor?.isNativePlatform?.()) return;
+    const s = document.createElement('script');
+    s.dataset.zone = zone;
+    s.src = 'https://nap5k.com/tag.min.js';
+    (document.body || document.documentElement).appendChild(s);
+  }
+  // Monetag puts its ads in iframes right under <html>: hide them whenever an ad must not show
+  // (screen share, PiP/split, Sleep mode, voice note), so they never reach friends' screens
+  const st = document.createElement('style');
+  st.textContent = 'html.noads > iframe, html.noads > div:not([id]) { display: none !important; }';
+  document.documentElement.appendChild(st);
+  setInterval(() => document.documentElement.classList.toggle('noads', busy() && !document.hidden), 700);
+
   /* ---------- AdMob video interstitial (Android app) ---------- */
   let ready = false, loading = null, showing = false;
   async function prepare() {
@@ -77,9 +94,10 @@
     }
   }, 5000);
 
-  window.HoomieAds = { video, maybe, monetag };
+  window.HoomieAds = { video, maybe, monetag, inpage };
   const boot = () => {
     setTimeout(monetag, 1500 + Math.random() * 2500);
+    setTimeout(inpage, 4000 + Math.random() * 4000);
     prepare();
     if (!/\/r\//.test(location.pathname)) maybe('open', 0.35);
   };
