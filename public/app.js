@@ -790,8 +790,26 @@
       h('div', { class: 'pipchat' }, ...last.map((m) => h('p', {}, h('b', {}, (m.name || '') + ': '), m.text || (m.voice ? '🎤 voice note' : '')))));
   }
 
+  // Ask once for "Do Not Disturb" access, so message pop-ups never appear on the shared screen.
+  async function askNotifPrivacy(NS) {
+    if (!NS?.privacyStatus || load('privacyAsked', false)) return false;
+    let st; try { st = await NS.privacyStatus(); } catch { return false; }
+    if (st?.dnd) return false;
+    return await new Promise((done) => {
+      document.querySelector('.privsheet')?.remove();
+      const close = (abort) => { el.remove(); done(abort); };
+      const el = h('div', { class: 'sheet-wrap privsheet' },
+        h('div', { class: 'sheet' }, h('div', { class: 'grab' }),
+          h('h3', {}, '🔒 Hide your notifications'),
+          h('p', { class: 'muted small' }, 'While you share, Hoomie can switch on Do Not Disturb so WhatsApp or any other message never pops up for your friends. The top bar with notification icons is also cut out. Allow "Hoomie" on the next screen, then come back.'),
+          h('button', { class: 'primary big block', onclick: async () => { save('privacyAsked', true); try { await NS.openPrivacySettings(); } catch {} toast('Turn on Hoomie, come back, then tap Share again'); close(true); } }, 'Allow'),
+          h('button', { class: 'linkbtn', onclick: () => { save('privacyAsked', true); close(false); } }, 'Not now – share anyway')));
+      document.body.append(el);
+    });
+  }
   async function startNativeScreen() {
     const NS = nativePlugin('ScreenShare');
+    if (await askNotifPrivacy(NS)) return;
     const q = NATIVE_Q[S.quality] || NATIVE_Q.hd;
     const portP = new Promise((res, rej) => {
       const onMsg = (e) => { if (e.data === 'milan-screen' && e.ports?.[0]) { window.removeEventListener('message', onMsg); res(e.ports[0]); } };
@@ -799,7 +817,7 @@
       setTimeout(() => { window.removeEventListener('message', onMsg); rej(new Error('port timeout')); }, 15000);
     });
     let info;
-    try { info = await NS.start({ maxWidth: q.maxWidth, fps: q.fps, quality: q.jpeg }); }
+    try { info = await NS.start({ maxWidth: q.maxWidth, fps: q.fps, quality: q.jpeg, privacy: true }); }
     catch (e) {
       if (!/denied|cancel/i.test(String(e?.message || e))) toast('Screen share could not start: ' + (e?.message || e), 'err');
       return;

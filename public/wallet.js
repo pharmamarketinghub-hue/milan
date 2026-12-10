@@ -9,42 +9,7 @@
 
   const headers = () => (acct ? { 'x-hoomie': acct.id + ':' + acct.secret, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' });
   const emit = () => subs.forEach((f) => { try { f(me); } catch {} });
-  const toast = (t) => (window.HM?.toast || window.hoomieToast || ((m) => console.log('[Hoomie]', m)))(t);
-
-  /* ---------- in-app dialogs (native confirm()/prompt() are blocked in Android WebView and in-app browsers) ---------- */
-  function hmDialog({ title = '', text = '', ok = 'OK', cancel = 'Cancel', value = null, danger = false }) {
-    return new Promise((resolve) => {
-      const wrap = document.createElement('div');
-      wrap.className = 'hmdlg';
-      wrap.setAttribute('role', 'dialog');
-      wrap.setAttribute('aria-modal', 'true');
-      const card = document.createElement('div');
-      card.className = 'hmdlg-card';
-      if (title) { const b = document.createElement('b'); b.textContent = title; card.append(b); }
-      if (text) { const p = document.createElement('p'); p.textContent = text; card.append(p); }
-      let inp = null;
-      if (value != null) {
-        inp = document.createElement('input');
-        inp.className = 'hmdlg-in'; inp.readOnly = true; inp.value = value;
-        inp.onfocus = () => inp.select();
-        card.append(inp);
-      }
-      const row = document.createElement('div');
-      row.className = 'hmdlg-row';
-      const done = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
-      if (cancel) { const c = document.createElement('button'); c.type = 'button'; c.className = 'hmdlg-btn ghost'; c.textContent = cancel; c.onclick = () => done(false); row.append(c); }
-      const o = document.createElement('button'); o.type = 'button'; o.className = 'hmdlg-btn' + (danger ? ' danger' : ''); o.textContent = ok; o.onclick = () => done(true); row.append(o);
-      card.append(row);
-      wrap.append(card);
-      wrap.addEventListener('click', (e) => { if (e.target === wrap) done(false); });
-      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
-      document.addEventListener('keydown', onKey, true);
-      document.body.append(wrap);
-      setTimeout(() => (inp || o).focus(), 30);
-    });
-  }
-  window.HMConfirm = (text, ok = 'Yes', opts = {}) => hmDialog({ text, ok, ...opts });
-  window.HMCopy = (text, value) => hmDialog({ text, value, ok: 'Done', cancel: null });
+  const toast = (t) => (window.HM?.toast || window.hoomieToast || alert)(t);
 
   /* ---------- Google sign-in ---------- */
   let authCfg = null;
@@ -72,8 +37,8 @@
       location.href = j.url;
     } catch { toast('Could not start Google login, check your internet'); }
   }
-  async function logout() {
-    if (!(await window.HMConfirm('Sign out of your Google account on this device?', 'Sign out'))) return;
+  function logout() {
+    if (!confirm('Sign out of your Google account on this device?')) return;
     acct = null; me = null;
     try { localStorage.removeItem(KEY); } catch {}
     location.reload();
@@ -91,9 +56,8 @@
     try { if (localStorage.getItem('hoomie.gnudge') === new Date().toDateString()) return; localStorage.setItem('hoomie.gnudge', new Date().toDateString()); } catch {}
     const el = document.createElement('div');
     el.className = 'gnudge';
-    el.innerHTML = `<button class="gx" aria-label="Close">✕</button><b>Get 40 free tokens</b><p>Sign in with Google: +40 tokens once, and your tokens and rooms stay with you on every phone and laptop.</p>${gBtn('Continue with Google')}`;
-    const spot = document.querySelector('#sHome #meetCard');
-    if (spot) { el.classList.add('inline'); spot.after(el); } else document.body.appendChild(el);
+    el.innerHTML = `<button class="gx" aria-label="Close">✕</button><b>Save your ${me.tokens} tokens</b><p>Sign in with Google so your tokens and rooms stay with you on every phone and laptop.</p>${gBtn('Continue with Google')}`;
+    document.body.appendChild(el);
     el.querySelector('.gx').onclick = () => el.remove();
     el.querySelector('.gbtn').onclick = loginGoogle;
   }
@@ -106,7 +70,7 @@
       if (j.error) throw new Error(j.error);
       acct = { id: j.id, secret: j.secret };
       try { localStorage.setItem(KEY, JSON.stringify(acct)); } catch {}
-      setTimeout(() => toast(`🎁 Welcome! You got ${j.tokens} free tokens – sign in with Google for 40 more`), 600);
+      setTimeout(() => toast(`🎁 Welcome! You got ${j.tokens} free tokens`), 600);
     }
     return refresh();
   }
@@ -132,12 +96,8 @@
   async function showNativeAd() {
     const AdMob = window.Capacitor.Plugins.AdMob;
     adsCfg = adsCfg || (await (await fetch('/api/ads-config')).json());
-    // old APKs carry Google's test app id – they must keep using the test unit
-    const nb = (await window.Capacitor.Plugins?.ScreenShare?.info?.().catch(() => null))?.build || 0;
-    const real = nb >= (adsCfg.admobMinBuild || 0) && !adsCfg.admobTesting;
-    const unit = real ? adsCfg.admobRewarded : (adsCfg.admobTestUnit || adsCfg.admobRewarded);
-    if (!admobReady) { await AdMob.initialize({ initializeForTesting: !real }); admobReady = true; }
-    await AdMob.prepareRewardVideoAd({ adId: unit, isTesting: !real });
+    if (!admobReady) { await AdMob.initialize({ initializeForTesting: adsCfg.admobTesting }); admobReady = true; }
+    await AdMob.prepareRewardVideoAd({ adId: adsCfg.admobRewarded, isTesting: adsCfg.admobTesting });
     const reward = await AdMob.showRewardVideoAd();
     return !!reward;
   }
@@ -191,7 +151,6 @@
 
   /* ---------- wallet sheet ---------- */
   function openWallet(reason) {
-    if (cfg.tokens === false) return; // admin switched tokens off – rooms are free
     document.querySelector('.walletsheet')?.remove();
     const el = document.createElement('div');
     el.className = 'walletsheet';
@@ -218,7 +177,7 @@
         box.innerHTML = `<div class="wsuser">${me.google.picture ? `<img src="${me.google.picture}" alt="" referrerpolicy="no-referrer">` : ''}<div><b>${(me.google.name || 'Google account').replace(/</g, '&lt;')}</b><small>${(me.google.email || '').replace(/</g, '&lt;')} · tokens saved</small></div><button class="ghost" id="wsOut">Sign out</button></div>`;
         box.querySelector('#wsOut').onclick = logout;
       } else if (await googleOn()) {
-        box.innerHTML = `<p class="wsnote">You are using a guest account. Sign in with Google to get 40 free tokens and keep your tokens and rooms on every device.</p>${gBtn('Continue with Google')}`;
+        box.innerHTML = `<p class="wsnote">You are using a guest account. Sign in to keep your tokens and rooms on every device.</p>${gBtn('Continue with Google')}`;
         box.querySelector('.gbtn').onclick = loginGoogle;
       }
     })();
@@ -237,46 +196,31 @@
     return b;
   }
 
-  // settings the Hoomie admin controls (tokens on/off, ads for tokens on/off, offers)
-  let cfg = { tokens: true, rewardAds: true, liveRooms: true, promos: [] };
-  const cfgReady = fetch('/api/app-config', { cache: 'no-store' }).then((r) => r.json()).then((j) => {
-    cfg = { ...cfg, ...j };
-    document.documentElement.classList.toggle('no-tokens', cfg.tokens === false);
-    document.documentElement.classList.toggle('no-adearn', cfg.rewardAds === false);
-    if (me) emit();
-    return cfg;
-  }).catch(() => cfg);
-  window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; }, get cfg() { return cfg; }, cfgReady };
+  window.HW = { ensure, refresh, api, headers, watchAd, openWallet, chip, loginGoogle, logout, onChange: (f) => subs.add(f), get me() { return me; } };
   // Android app older than the floating-window build: offer a one-tap update
-  const APP_BUILD = 26;
+  const APP_BUILD = 23;
   async function updateBanner() {
     try {
       const C = window.Capacitor;
       if (!C?.isNativePlatform?.()) return;
       const hdr = (C.PluginHeaders || []).find((p) => p.name === 'ScreenShare');
       if (!hdr) return;
-      // Only nag when the phone itself reports an older build. If the check fails for any reason, stay quiet.
-      let have = 0;
       if ((hdr.methods || []).some((m) => m.name === 'info')) {
-        let v = null;
-        for (let i = 0; i < 3 && !v; i++) { v = await C.Plugins?.ScreenShare?.info?.().catch(() => null); if (!v) await new Promise((r) => setTimeout(r, 800)); }
-        if (!v) return;
-        have = Number(v.build) || 0;
-        if (have >= APP_BUILD) { try { localStorage.removeItem('hoomie.updLater'); } catch {} return; }
+        const v = await C.Plugins?.ScreenShare?.info?.().catch(() => null);
+        if ((v?.build || 0) >= APP_BUILD) return;
       }
-      try { const until = Number(localStorage.getItem('hoomie.updLater') || 0); if (until > Date.now()) return; } catch {}
-      if (document.querySelector('.updbar')) return;
+      if (sessionStorage.getItem('hoomie.updLater')) return;
       const APK = 'https://github.com/pharmamarketinghub-hue/milan/releases/latest/download/Hoomie.apk';
       const el = document.createElement('div');
       el.className = 'updbar';
-      el.innerHTML = `<span><b>New Hoomie update</b><small>${have ? `You have build ${have} · new build ${APP_BUILD}. ` : ''}Safer app + new features. If Android says “App not installed”, sign in with Google first (keeps your tokens), uninstall old Hoomie, then install.</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>`;
+      el.innerHTML = '<span><b>New Hoomie update</b><small>New: your notifications stay hidden while you share your screen</small></span><button class="upgo">Update</button><button class="upx" aria-label="Later">✕</button>';
       el.querySelector('.upgo').onclick = () => {
         const NS = C.Plugins?.ScreenShare;
         if (NS?.openBrowser) NS.openBrowser({ url: APK }).catch(() => window.open(APK, '_blank'));
         else window.open(APK, '_blank');
         toast('Downloading… open the file and tap Install. Your account and tokens stay safe.');
       };
-      el.querySelector('.upx').onclick = () => { try { localStorage.setItem('hoomie.updLater', String(Date.now() + 3 * 86400000)); } catch {} el.remove(); };
+      el.querySelector('.upx').onclick = () => { sessionStorage.setItem('hoomie.updLater', '1'); el.remove(); };
       document.body.append(el);
     } catch {}
   }
