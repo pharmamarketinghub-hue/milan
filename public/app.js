@@ -456,7 +456,7 @@
     }
     show('fileVideo');
     if (m.kind === 'file' && !vid.getAttribute('src')) {
-      $('#needFileText').textContent = `"${m.fileName}" ${m.fileSize ? '(' + fmtSize(m.fileSize) + ') ' : ''}is playing. If you have the same file, choose it – otherwise ask them to use "File stream".`;
+      $('#needFileText').textContent = `"${m.fileName}" ${m.fileSize ? '(' + fmtSize(m.fileSize) + ') ' : ''}is playing. If you have the same file, choose it – otherwise ask them to share it again from Movie file.`;
       $('#needFile').classList.remove('hidden');
     }
   }
@@ -1957,9 +1957,8 @@
         return;
       }
       pickingForNeed = false;
-      if (!canControl()) return lockedToast();
-      socket.emit('media:load', { kind: 'file', fileName: f.name, fileSize: f.size });
-      toast('Others need to pick the same file. If they don’t have it, use "File stream".');
+      // one way only: your movie streams live to everyone – nobody else needs the file
+      startFileStream(f);
     };
     $('#pickStreamFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; closeSheet(); if (f) startFileStream(f); };
 

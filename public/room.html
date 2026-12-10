@@ -242,6 +242,7 @@
 <!-- Memory -->
 <div id="boothOv" class="boothov hidden"><div id="boothTxt"></div></div>
 <div id="voicePill" class="voicepill hidden"><i></i> Recording <b id="voiceTime">0:00</b><small>let go to send · slide away to cancel</small></div>
+<input type="file" id="pickStreamFile" accept="video/*,audio/*,.mkv" hidden>
 <div id="memorySheet" class="sheet-wrap hidden">
   <div class="sheet">
     <div class="grab"></div>
@@ -289,7 +290,7 @@
     <div class="grab"></div>
     <h3>Play something</h3>
     <div class="types">
-      <label class="type"><img class="t3d" src="/art3d/clapper.webp" alt="" loading="lazy">Movie file<small>File sync</small><input type="file" id="pickSyncFile" accept="video/*,audio/*,.mkv" hidden></label>
+      <label class="type"><img class="t3d" src="/art3d/clapper.webp" alt="" loading="lazy">Movie file<small>Everyone watches yours</small><input type="file" id="pickSyncFile" accept="video/*,audio/*,.mkv" hidden></label>
       <button class="type on" id="typeYt"><img class="t3d" src="/art3d/play.webp" alt="" loading="lazy">YouTube<small>Video / song</small></button>
       <button class="type" id="optScreen"><img class="t3d" src="/art3d/phone.webp" alt="" loading="lazy"><b id="optScreenTitle">Screen</b><small id="optScreenSub">Any site / tab</small></button>
       <button class="type" id="optBrowser"><img class="t3d" src="/art3d/globe.webp" alt="" loading="lazy"><b>Browser</b><small>Browse together</small></button>
@@ -320,7 +321,6 @@
       <button type="button" id="xSleep"><img class="x3d" src="/art3d/moon.webp" alt="" loading="lazy">Sleep together</button>
       <button type="button" id="xDraw"><img class="x3d" src="/art3d/pencil.webp" alt="" loading="lazy">Draw</button>
     </div>
-    <label class="opt-line"><i class="ic img i-live lg"></i><span><b>File stream</b><small>Only you have the movie? Stream it live to everyone</small></span><input type="file" id="pickStreamFile" accept="video/*,audio/*,.mkv" hidden><svg class="ic"><use href="/icons.svg#i-chevron-right"/></svg></label>
   </div>
 </div>
 

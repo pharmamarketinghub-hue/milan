@@ -1077,3 +1077,6 @@ body.split .tiles, body.theater .tiles, body.theater .dock, body.split .dock { b
   body.chatopen:not(.theater) .side { transform: none; }
   body:not(.theater) .layout { display: block; overflow: hidden; }
 }
+/* the "… is streaming" label shows briefly, then gets out of the movie's way (Stop stays in the dock) */
+.livebanner { animation: lbfade 5s ease forwards; }
+@keyframes lbfade { 0%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
