@@ -647,6 +647,49 @@
     }
     updateMe(); renderTiles(); renderActions();
   }
+  // front / back camera. Phones start on the front ("user") camera; the choice is remembered.
+  let camFacing = load('camFacing', 'user') === 'environment' ? 'environment' : 'user';
+  const camSize = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } };
+  async function getCam(facing) {
+    try { return await navigator.mediaDevices.getUserMedia({ video: { ...camSize, facingMode: { exact: facing } } }); }
+    catch (e) {
+      if (e?.name === 'NotAllowedError') throw e;
+      return navigator.mediaDevices.getUserMedia({ video: { ...camSize, facingMode: facing } }); // laptops: only one camera, take it
+    }
+  }
+  let switching = false;
+  async function switchCam() {
+    if (switching) return;
+    const next = camFacing === 'user' ? 'environment' : 'user';
+    if (!local.camTrack) { camFacing = next; save('camFacing', next); return toggleCam(); }
+    switching = true;
+    const old = local.camTrack;
+    try {
+      // many phones can't open both cameras at once, so let go of the current one first
+      old.stop();
+      let s;
+      try { s = await navigator.mediaDevices.getUserMedia({ video: { ...camSize, facingMode: { exact: next } } }); }
+      catch { s = null; }
+      if (!s) { // this device has no other camera: go back to the one we had
+        s = await getCam(camFacing);
+        toast('This device has only one camera');
+      } else { camFacing = next; save('camFacing', next); }
+      const t = s.getVideoTracks()[0];
+      // swap the track in every call without renegotiating
+      for (const p of peers.values()) {
+        const e = p.senders.get(old.id);
+        if (!e) continue;
+        try { await e.sender.replaceTrack(t); } catch {}
+        p.senders.delete(old.id); p.senders.set(t.id, e);
+      }
+      local.cam.removeTrack(old); local.cam.addTrack(t);
+      local.camTrack = t;
+    } catch (e) {
+      local.cam.removeTrack(old); local.camTrack = null;
+      for (const p of peers.values()) removeTrackFrom(p, old);
+      toast('Could not switch the camera', 'err');
+    } finally { switching = false; updateMe(); renderTiles(); renderActions(); }
+  }
   async function toggleCam() {
     if (local.camTrack) {
       const t = local.camTrack; local.camTrack = null;
@@ -654,7 +697,7 @@
       local.cam.removeTrack(t); t.stop();
     } else {
       try {
-        const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } } });
+        const s = await getCam(camFacing);
         local.camTrack = s.getVideoTracks()[0];
         local.cam.addTrack(local.camTrack);
         publishCamTrack(local.camTrack);
@@ -1026,6 +1069,15 @@
       const hasVideo = me ? !!local.camTrack : !!(u.cam && stream && stream.getVideoTracks().some((t) => t.readyState === 'live'));
       el.classList.toggle('novideo', !hasVideo);
       el.classList.toggle('me', me);
+      el.classList.toggle('rearcam', me && camFacing === 'environment');
+      if (me && hasVideo && !el.querySelector('.camflip')) {
+        const fb = h('button', { class: 'camflip', title: 'Switch camera', 'aria-label': 'Switch between front and back camera' });
+        fb.innerHTML = '<svg class="ic"><use href="/icons.svg#i-switch-camera"/></svg>';
+        fb.addEventListener('pointerdown', (e) => e.stopPropagation());
+        fb.addEventListener('dblclick', (e) => e.stopPropagation());
+        fb.onclick = (e) => { e.stopPropagation(); switchCam(); };
+        el.appendChild(fb);
+      } else if (!(me && hasVideo)) el.querySelector('.camflip')?.remove();
       const av = el.querySelector('.avatar span');
       av.textContent = u.pic ? '' : ((u.name || '?').trim()[0] || '?').toUpperCase();
       av.style.background = u.pic ? `#222 url("${u.pic}") center/cover` : avatarBg(u.name || '?');

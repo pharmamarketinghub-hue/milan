@@ -1190,3 +1190,9 @@ body.split .tiles, body.theater .tiles, body.theater .dock, body.split .dock { b
 .cform input { flex: 1; padding: 12px 14px; border-radius: 22px; border: 1px solid #ffffff1f; background: #0000002e; color: inherit; font: inherit; }
 .cform .primary { width: 46px; height: 46px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
 .socsheet a.ghost-btn { display: block; text-align: center; text-decoration: none; margin-bottom: 8px; }
+
+/* ---- switch front / back camera (own tile) ---- */
+.tile.me.rearcam video { transform: none; }
+.tile .camflip { position: absolute; top: 6px; right: 6px; z-index: 3; width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center; background: #000a; color: #fff; cursor: pointer; backdrop-filter: blur(4px); }
+.tile .camflip .ic { width: 18px; height: 18px; }
+.tile .camflip:active { transform: scale(.92); }
