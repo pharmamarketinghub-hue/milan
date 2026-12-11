@@ -35,6 +35,7 @@ async function init() {
       const db = client.db(process.env.MONGODB_DB || 'hoomie');
       col = db.collection('accounts');
       rcol = db.collection('rooms');
+      col.createIndex({ uname: 1 }, { sparse: true }).catch(() => {}); // fast @username lookups
       console.log('Wallet: MongoDB connected');
       return;
     } catch (e) {
@@ -64,6 +65,18 @@ async function get(id) {
   if (!id) return null;
   if (col) return col.findOne({ _id: id });
   return mem.get(id) || null;
+}
+// for the social features: find an account by a field (e.g. its @username), or many by id
+async function findBy(field, value) {
+  if (col) return col.findOne({ [field]: value });
+  for (const a of mem.values()) if (a[field] === value) return a;
+  return null;
+}
+async function getMany(list) {
+  list = [...new Set((list || []).filter(Boolean))].slice(0, 300);
+  if (!list.length) return [];
+  if (col) return col.find({ _id: { $in: list } }).toArray();
+  return list.map((i) => mem.get(i)).filter(Boolean);
 }
 async function insert(doc) {
   if (col) await col.insertOne(doc);
@@ -240,4 +253,4 @@ async function dropRoom(id) {
 }
 
 const storeKind = () => (col ? 'mongodb' : 'file');
-module.exports = { get, setFields, isPro, useRoom, grantPro, FREE_MAX_PEOPLE, PRO_PRICE, PRO_DAYS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
+module.exports = { get, setFields, findBy, getMany, isPro, useRoom, grantPro, FREE_MAX_PEOPLE, PRO_PRICE, PRO_DAYS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };

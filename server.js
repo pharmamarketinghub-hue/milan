@@ -246,6 +246,7 @@ app.get('/api/me', needAcct(async (req, res, a) => { res.set('Cache-Control', 'n
 app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.adStart(a))));
 app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
 require('./pro')({ app, wallet, needAcct, wrap });
+require('./social')({ app, wallet, needAcct, wrap, cleanName: (n) => cleanName(n), roomExists: (id) => rooms.get(id) || null });
 app.get('/api/ads-config', (req, res) => res.json({
   // Google's public TEST ids until the real AdMob unit is set in Render env vars
   admobRewarded: process.env.ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917',
@@ -612,7 +613,7 @@ function autoResume(room) {
 }
 
 function publicUser(u) {
-  return { id: u.id, name: u.name, mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData };
+  return { id: u.id, name: u.name, pic: u.pic || null, mic: u.mic, cam: u.cam, streams: u.streams, lowData: u.lowData };
 }
 
 /* ---------------- Sockets ---------------- */
@@ -632,7 +633,7 @@ io.on('connection', (socket) => {
 
   socket.on('time', (cb) => typeof cb === 'function' && cb(Date.now()));
 
-  socket.on('join', async ({ roomId, name, key } = {}, cb) => {
+  socket.on('join', async ({ roomId, name, key, pic } = {}, cb) => {
     if (typeof cb !== 'function') cb = () => {};
     if (room) return cb({ error: 'Already joined' });
     roomId = String(roomId || '').toLowerCase();
@@ -649,7 +650,7 @@ io.on('connection', (socket) => {
       r.cleanup = null;
     }
     room = r;
-    const user = { id: socket.id, name: cleanName(name), mic: false, cam: false, streams: {}, lowData: false };
+    const user = { id: socket.id, name: cleanName(name), pic: /^\/api\/pic\/u_[A-Za-z0-9_-]{6,24}\?v=\d{1,6}$/.test(String(pic || '')) ? pic : null, mic: false, cam: false, streams: {}, lowData: false };
     room.users.set(socket.id, user);
     if (!room.hostId || !room.users.has(room.hostId)) room.hostId = socket.id;
     socket.join(roomId);
