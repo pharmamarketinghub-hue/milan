@@ -43,6 +43,7 @@
   .switch input { width: 20px; height: 20px; }
   .msg { padding: 30px 16px; text-align: center; }
   .msg p { color: var(--muted, #b9a9c4); }
+  .msg h2 { text-align: center; font-size: 18px; }
   .scroll { overflow-x: auto; }
   .loginf { max-width: 320px; margin: 10px auto 0; display: flex; flex-direction: column; gap: 10px; }
   .loginf input { padding: 12px 14px; border-radius: 10px; border: 1px solid #ffffff22; background: #00000030; color: #fff; font: inherit; }
@@ -53,7 +54,7 @@
 </head>
 <body class="admin">
 <div class="awrap">
-  <header class="ahead"><img src="/icons/mark.png" alt=""><h1>Hoomie Admin</h1><button class="abtn ghost sm" id="logout" hidden>Sign out</button></header>
+  <header class="ahead"><img src="/icons/mark.png" alt=""><h1>Hoomie Admin</h1><button class="abtn ghost sm" id="logout" style="display:none">Sign out</button></header>
   <div id="gate" class="acard msg">Loading…</div>
   <div id="panel" hidden>
     <section class="acard"><h2>Right now</h2><div class="stats" id="stats"></div></section>
@@ -127,7 +128,7 @@
       };
       return;
     }
-    $('#gate').style.display = 'none'; $('#panel').hidden = false; $('#logout').hidden = false;
+    $('#gate').style.display = 'none'; $('#panel').hidden = false; $('#logout').style.display = '';
     await load();
     users('');
   }
