@@ -35,6 +35,9 @@ async function init() {
       const db = client.db(process.env.MONGODB_DB || 'hoomie');
       col = db.collection('accounts');
       rcol = db.collection('rooms');
+      mcol = db.collection('meta');
+      dcol = db.collection('dms');
+      dcol.createIndex({ pair: 1, ts: -1 }).catch(() => {});
       col.createIndex({ uname: 1 }, { sparse: true }).catch(() => {}); // fast @username lookups
       console.log('Wallet: MongoDB connected');
       return;
@@ -167,10 +170,13 @@ async function googleLogin(g, guestId) {
 }
 
 /* ---------- plans: Free (1 room a day, 2 people, ads) and Pro (₹69 / 30 days) ---------- */
-const FREE_ROOMS_PER_DAY = Number(process.env.FREE_ROOMS_PER_DAY || 1);
-const FREE_MAX_PEOPLE = Number(process.env.FREE_MAX_PEOPLE || 2);
-const PRO_PRICE = Number(process.env.PRO_PRICE || 69); // rupees
-const PRO_DAYS = Number(process.env.PRO_DAYS || 30);
+// Defaults; the admin panel can change them (saved in the settings store and loaded at start)
+const plan = {
+  freeRoomsPerDay: Number(process.env.FREE_ROOMS_PER_DAY || 1),
+  freeMaxPeople: Number(process.env.FREE_MAX_PEOPLE || 2),
+  proPrice: Number(process.env.PRO_PRICE || 69), // rupees
+  proDays: Number(process.env.PRO_DAYS || 30),
+};
 const istDay = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10); // the day resets at midnight India time
 const isPro = (a) => !!a && (a.proUntil || 0) > Date.now();
 const roomsToday = (a) => (a.roomDay === istDay() ? a.roomCount || 0 : 0);
@@ -179,23 +185,23 @@ async function useRoom(a) {
   if (isPro(a)) return { ok: true };
   const fresh = (await get(a._id)) || a;
   const n = roomsToday(fresh);
-  if (n >= FREE_ROOMS_PER_DAY) return { error: `Free plan: ${FREE_ROOMS_PER_DAY} room a day – your free room for today is used. Get Hoomie Pro (₹${PRO_PRICE}) for unlimited rooms, or come back tomorrow.`, needPro: true };
+  if (n >= plan.freeRoomsPerDay) return { error: `Free plan: ${plan.freeRoomsPerDay} room${plan.freeRoomsPerDay > 1 ? 's' : ''} a day – today’s free room${plan.freeRoomsPerDay > 1 ? 's are' : ' is'} used. Get Hoomie Pro (₹${plan.proPrice}) for unlimited rooms, or come back tomorrow.`, needPro: true };
   await setFields(a._id, { roomDay: istDay(), roomCount: n + 1 });
   return { ok: true };
 }
 // Add PRO_DAYS of Pro (on top of any time left). paymentId makes it safe to call twice.
-async function grantPro(id, paymentId) {
+async function grantPro(id, paymentId, days = plan.proDays, amount = plan.proPrice) {
   const a = await get(id);
   if (!a) return null;
   if (paymentId && (a.payments || []).some((p) => p.id === paymentId)) return a;
-  const until = Math.max(Date.now(), a.proUntil || 0) + PRO_DAYS * 86400000;
-  return setFields(id, { proUntil: until }, { payments: { $each: [{ id: paymentId || 'manual', at: Date.now(), amount: PRO_PRICE }], $slice: -50 } });
+  const until = Math.max(Date.now(), a.proUntil || 0) + days * 86400000;
+  return setFields(id, { proUntil: until }, { payments: { $each: [{ id: paymentId || 'manual', at: Date.now(), amount, days }], $slice: -50 } });
 }
 
 function publicAcct(a) {
   const adsToday = a.adDay === today() ? a.adCount || 0 : 0;
   const pro = isPro(a);
-  return { id: a._id, pro, proUntil: pro ? a.proUntil : null, plan: { proPrice: PRO_PRICE, proDays: PRO_DAYS, freeRoomsPerDay: FREE_ROOMS_PER_DAY, freeMaxPeople: FREE_MAX_PEOPLE, freeRoomsLeft: pro ? null : Math.max(0, FREE_ROOMS_PER_DAY - roomsToday(a)) }, google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
+  return { id: a._id, pro, proUntil: pro ? a.proUntil : null, plan: { proPrice: plan.proPrice, proDays: plan.proDays, freeRoomsPerDay: plan.freeRoomsPerDay, freeMaxPeople: plan.freeMaxPeople, freeRoomsLeft: pro ? null : Math.max(0, plan.freeRoomsPerDay - roomsToday(a)) }, google: a.googleSub ? { email: a.email, name: a.name, picture: a.picture } : null, tokens: a.tokens, adsLeft: Math.max(0, ADS_PER_DAY - adsToday), roomCost: ROOM_COST, roomHours: ROOM_HOURS, adReward: AD_REWARD };
 }
 
 /* ---------- ads ---------- */
@@ -231,6 +237,84 @@ async function spend(a, n) {
 
 /* ---------- paid rooms (so a server restart doesn't lose them) ---------- */
 let rcol = null;
+let mcol = null, dcol = null; // settings key/value, direct messages
+
+/* ---------- settings (admin panel) ---------- */
+const mmeta = new Map();
+const META_FILE = path.join(DATA_DIR, 'meta.json');
+async function metaGet(k) {
+  if (mcol) return (await mcol.findOne({ _id: k }))?.v ?? null;
+  if (!mmeta.size) { try { for (const [a, b] of Object.entries(JSON.parse(fs.readFileSync(META_FILE, 'utf8')))) mmeta.set(a, b); } catch {} }
+  return mmeta.get(k) ?? null;
+}
+async function metaSet(k, v) {
+  if (mcol) { await mcol.updateOne({ _id: k }, { $set: { v } }, { upsert: true }); return; }
+  mmeta.set(k, v);
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(META_FILE, JSON.stringify(Object.fromEntries(mmeta))); } catch {}
+}
+
+/* ---------- direct messages between friends ---------- */
+const mdm = new Map(); // pair -> [msg]
+const DM_FILE = path.join(DATA_DIR, 'dms.json');
+let dmLoaded = false, dmTimer = null;
+function dmFileLoad() { if (dmLoaded) return; dmLoaded = true; try { for (const [a, b] of Object.entries(JSON.parse(fs.readFileSync(DM_FILE, 'utf8')))) mdm.set(a, b); } catch {} }
+function dmFileSave() { clearTimeout(dmTimer); dmTimer = setTimeout(() => { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(DM_FILE, JSON.stringify(Object.fromEntries(mdm))); } catch {} }, 500); }
+const pairOf = (a, b) => [a, b].sort().join('|');
+async function dmAdd(from, to, text) {
+  const m = { _id: 'm_' + crypto.randomBytes(6).toString('base64url'), pair: pairOf(from, to), from, text, ts: Date.now() };
+  if (dcol) { await dcol.insertOne(m); return m; }
+  dmFileLoad();
+  const arr = mdm.get(m.pair) || [];
+  arr.push(m); mdm.set(m.pair, arr.slice(-300)); dmFileSave();
+  return m;
+}
+async function dmList(a, b, after = 0, limit = 60) {
+  const pair = pairOf(a, b);
+  if (dcol) return (await dcol.find({ pair, ts: { $gt: after } }).sort({ ts: -1 }).limit(limit).toArray()).reverse();
+  dmFileLoad();
+  return (mdm.get(pair) || []).filter((m) => m.ts > after).slice(-limit);
+}
+async function dmLast(me, ids) {
+  const out = {};
+  if (dcol) {
+    const rows = await dcol.aggregate([{ $match: { pair: { $in: ids.map((i) => pairOf(me, i)) } } }, { $sort: { ts: -1 } }, { $group: { _id: '$pair', m: { $first: '$$ROOT' } } }]).toArray();
+    for (const r of rows) out[r._id] = r.m;
+  } else { dmFileLoad(); for (const i of ids) { const arr = mdm.get(pairOf(me, i)); if (arr?.length) out[pairOf(me, i)] = arr[arr.length - 1]; } }
+  return Object.fromEntries(ids.map((i) => [i, out[pairOf(me, i)] || null]));
+}
+async function dmUnread(me, ids, readMap = {}) {
+  const out = {};
+  for (const i of ids) {
+    const since = readMap[i] || 0;
+    if (dcol) out[i] = await dcol.countDocuments({ pair: pairOf(me, i), from: i, ts: { $gt: since } });
+    else { dmFileLoad(); out[i] = (mdm.get(pairOf(me, i)) || []).filter((m) => m.from === i && m.ts > since).length; }
+  }
+  return out;
+}
+
+/* ---------- admin helpers ---------- */
+async function stats() {
+  const now = Date.now(), day = now - 86400000;
+  if (col) {
+    const [total, pro, google, new24] = await Promise.all([col.estimatedDocumentCount(), col.countDocuments({ proUntil: { $gt: now } }), col.countDocuments({ googleSub: { $exists: true, $ne: null } }), col.countDocuments({ created: { $gt: day } })]);
+    return { total, pro, google, new24 };
+  }
+  const all = [...mem.values()];
+  return { total: all.length, pro: all.filter((a) => (a.proUntil || 0) > now).length, google: all.filter((a) => a.googleSub).length, new24: all.filter((a) => (a.created || 0) > day).length };
+}
+async function search(q, limit = 30) {
+  q = String(q || '').trim().toLowerCase();
+  const rx = q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
+  if (col) {
+    const filter = rx ? { $or: [{ uname: rx }, { email: rx }, { pname: rx }, { name: rx }, { _id: q }] } : {};
+    return col.find(filter, { projection: { ppic: 0, secret: 0, notifs: 0 } }).sort({ created: -1 }).limit(limit).toArray();
+  }
+  return [...mem.values()].filter((a) => !rx || [a.uname, a.email, a.pname, a.name, a._id].some((v) => v && rx.test(v))).sort((x, y) => (y.created || 0) - (x.created || 0)).slice(0, limit);
+}
+async function recentPayments(limit = 30) {
+  const list = col ? await col.find({ 'payments.0': { $exists: true } }, { projection: { payments: 1, email: 1, uname: 1, pname: 1 } }).limit(500).toArray() : [...mem.values()].filter((a) => a.payments?.length);
+  return list.flatMap((a) => a.payments.map((p) => ({ ...p, acct: a._id, who: a.uname ? '@' + a.uname : a.email || a.pname || a._id }))).sort((x, y) => y.at - x.at).slice(0, limit);
+}
 const rmem = new Map();
 async function roomsCol() {
   if (!col) return null;
@@ -253,4 +337,4 @@ async function dropRoom(id) {
 }
 
 const storeKind = () => (col ? 'mongodb' : 'file');
-module.exports = { get, setFields, findBy, getMany, isPro, useRoom, grantPro, FREE_MAX_PEOPLE, PRO_PRICE, PRO_DAYS, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };
+module.exports = { plan, get PRO_PRICE() { return plan.proPrice; }, get PRO_DAYS() { return plan.proDays; }, get FREE_MAX_PEOPLE() { return plan.freeMaxPeople; }, metaGet, metaSet, dmAdd, dmList, dmLast, dmUnread, stats, search, recentPayments, get, setFields, findBy, getMany, isPro, useRoom, grantPro, googleLogin, storeKind, saveRoom, loadRoom, dropRoom, init, create, auth, publicAcct, adStart, adClaim, spend, ROOM_COST, ROOM_HOURS, FREE_TOKENS };

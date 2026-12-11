@@ -247,7 +247,8 @@ app.post('/api/ad/start', needAcct(async (req, res, a) => res.json(await wallet.
 app.post('/api/ad/claim', needAcct(async (req, res, a) => res.json(await wallet.adClaim(a, req.body?.nonce))));
 require('./pro')({ app, wallet, needAcct, wrap });
 require('./social')({ app, wallet, needAcct, wrap, cleanName: (n) => cleanName(n), roomExists: (id) => rooms.get(id) || null });
-app.get('/api/ads-config', (req, res) => res.json({
+let adminApi = null; // set up further down (needs the rooms map)
+app.get('/api/ads-config', (req, res) => res.json(adminApi && !adminApi.adsOn() ? { adsOff: true } : {
   // Google's public TEST ids until the real AdMob unit is set in Render env vars
   admobRewarded: process.env.ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917',
   admobTesting: !process.env.ADMOB_REWARDED_ID,
@@ -406,6 +407,7 @@ const vbPublic = (room) => (room.vb ? { embedUrl: room.vb.embed_url, by: room.vb
 
 /* ---------------- Rooms ---------------- */
 const rooms = new Map();
+adminApi = require('./admin')({ app, wallet, needAcct, wrap, rooms, io });
 const roomRecord = (r) => ({ id: r.id, name: r.name, private: r.private, key: r.key, chatOn: r.chatOn, reactionsOn: r.reactionsOn, scheduledAt: r.scheduledAt, expiresAt: r.expiresAt, owner: r.owner, pro: !!r.pro });
 // Find a live room, or bring a paid one back after a server restart
 async function getRoom(id) {

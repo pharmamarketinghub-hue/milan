@@ -1,217 +1,104 @@
-// Hoomie admin: login, app settings, ads & offers, users, rooms and featured web apps.
-// Sign-in: username + password (hash kept in the ADMIN_PASS_HASH env var or changed from the panel).
-const crypto = require('crypto');
+// Hoomie admin: plans & prices, ads on/off, web apps for everyone, users (search, give/take Pro), payments, live stats.
+// Admins = Google accounts whose email is in ADMIN_EMAILS (Render → Environment, comma separated).
+const path = require('path');
 
-module.exports = function admin({ app, wallet, needAcct, wrap, getRooms, endRoom }) {
-  /* ---------------- auth ---------------- */
-  const ADMIN_EMAILS = String(process.env.ADMIN_EMAILS || 'teamhoomie@gmail.com').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  const isAdmin = (a) => !!(a && a.googleSub && a.email && ADMIN_EMAILS.includes(String(a.email).toLowerCase()));
-  const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
-  const scrypt = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
-  const makeHash = (pw) => { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + scrypt(pw, salt); };
-  const checkHash = (pw, h) => {
-    const [salt, want] = String(h || '').split(':');
-    if (!salt || !want) return false;
-    const got = Buffer.from(scrypt(pw, salt), 'hex'), w = Buffer.from(want, 'hex');
-    return got.length === w.length && crypto.timingSafeEqual(got, w);
-  };
-  async function creds() {
-    const m = await wallet.metaGet('adminCreds').catch(() => null);
-    return { user: (m?.user || process.env.ADMIN_USER || 'sahilvyn').toLowerCase(), hash: m?.hash || process.env.ADMIN_PASS_HASH || '' };
+const DEFAULT_APPS = [
+  { id: 'yt', name: 'YouTube', url: 'https://www.youtube.com' },
+  { id: 'cricbuzz', name: 'Cricbuzz', url: 'https://www.cricbuzz.com' },
+];
+
+function normUrl(u) {
+  u = String(u || '').trim();
+  if (!u) return null;
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try {
+    const x = new URL(u);
+    if (!/^https?:$/.test(x.protocol) || !/\./.test(x.hostname) || x.hostname.length > 100) return null;
+    if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.)/.test(x.hostname)) return null;
+    return x.href.slice(0, 300);
+  } catch { return null; }
+}
+const nameFromUrl = (u) => { try { const h = new URL(u).hostname.replace(/^www\.|^m\./, ''); const n = h.split('.')[0]; return n.charAt(0).toUpperCase() + n.slice(1); } catch { return 'Web app'; } };
+const cleanApp = (x, i) => { const url = normUrl(x?.url); if (!url) return null; return { id: String(x.id || 'a' + Date.now().toString(36) + i).replace(/[^\w-]/g, '').slice(0, 24) || 'a' + i, name: String(x.name || nameFromUrl(url)).trim().slice(0, 24) || nameFromUrl(url), url }; };
+
+module.exports = function setupAdmin({ app, wallet, needAcct, wrap, rooms, io }) {
+  const settings = { webApps: DEFAULT_APPS, adsOn: true };
+  const admins = () => (process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const isAdmin = (a) => !!(a && a.googleSub && a.email && admins().includes(String(a.email).toLowerCase()));
+  const needAdmin = (fn) => needAcct(async (req, res, a) => (isAdmin(a) ? fn(req, res, a) : res.status(403).json({ error: 'Admins only' })));
+
+  // load saved settings once at start
+  (async () => {
+    try {
+      const s = await wallet.metaGet('settings');
+      if (s) applySettings(s, false);
+    } catch (e) { console.error('settings load', e.message); }
+  })();
+  function applySettings(s, strict = true) {
+    const num = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : (strict && v !== undefined ? NaN : d); };
+    const p = s.plan || {};
+    const next = {
+      proPrice: num(p.proPrice, 1, 100000, wallet.plan.proPrice),
+      proDays: num(p.proDays, 1, 3650, wallet.plan.proDays),
+      freeRoomsPerDay: num(p.freeRoomsPerDay, 0, 100, wallet.plan.freeRoomsPerDay),
+      freeMaxPeople: num(p.freeMaxPeople, 2, 12, wallet.plan.freeMaxPeople),
+    };
+    if (Object.values(next).some((v) => Number.isNaN(v))) throw new Error('Check the plan numbers (price 1+, days 1+, free people 2–12)');
+    Object.assign(wallet.plan, next);
+    if (Array.isArray(s.webApps)) settings.webApps = s.webApps.map(cleanApp).filter(Boolean).slice(0, 40);
+    if (typeof s.adsOn === 'boolean') settings.adsOn = s.adsOn;
   }
-  let sessions = null;
-  async function sess() { if (!sessions) sessions = (await wallet.metaGet('adminSessions').catch(() => null)) || {}; return sessions; }
-  async function saveSess() { const now = Date.now(); for (const [k, v] of Object.entries(sessions)) if (v < now) delete sessions[k]; await wallet.metaSet('adminSessions', sessions); }
-  async function validToken(t) { if (!t || t.length < 20) return false; const s = await sess(); const exp = s[sha(t)]; return !!exp && exp > Date.now(); }
-  const tries = new Map(); // ip -> [count, firstAt]
-  const ipOf = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const snapshot = () => ({ plan: { ...wallet.plan }, webApps: settings.webApps, adsOn: settings.adsOn });
 
-  app.post('/api/admin/login', wrap(async (req, res) => {
-    const ip = ipOf(req), now = Date.now();
-    const t = tries.get(ip) || [0, now];
-    if (now - t[1] > 15 * 60000) { t[0] = 0; t[1] = now; }
-    if (t[0] >= 6) return res.status(429).json({ error: 'Too many tries. Wait 15 minutes.' });
-    const c = await creds();
-    const ok = c.hash && String(req.body?.user || '').trim().toLowerCase() === c.user && checkHash(String(req.body?.pass || ''), c.hash);
-    if (!ok) { t[0]++; tries.set(ip, t); return res.status(401).json({ error: c.hash ? 'Wrong username or password' : 'Admin password is not set on the server yet' }); }
-    tries.delete(ip);
-    const token = crypto.randomBytes(32).toString('base64url');
-    (await sess())[sha(token)] = now + 30 * 86400000;
-    await saveSess();
-    res.json({ token, user: c.user });
+  /* ---------- public ---------- */
+  app.get('/api/webapps', needAcct(async (req, res, a) => res.json({ global: settings.webApps, mine: (a.webapps || []).slice(0, 20) })));
+  app.post('/api/webapps', needAcct(async (req, res, a) => {
+    const url = normUrl(req.body?.url);
+    if (!url) return res.status(400).json({ error: 'Paste a website link, e.g. hotstar.com' });
+    const mine = (a.webapps || []).filter((x) => x.url !== url);
+    if (mine.length >= 20) return res.status(400).json({ error: 'You can keep 20 web apps – remove one first' });
+    const item = cleanApp({ id: 'm' + Date.now().toString(36), name: req.body?.name, url }, 0);
+    await wallet.setFields(a._id, { webapps: [...mine, item] });
+    res.json({ ok: true, app: item });
   }));
-
-  const needAdmin = (fn) => wrap(async (req, res) => {
-    const t = String(req.get('x-admin-token') || '');
-    if (await validToken(t)) return fn(req, res, { token: t });
-    const a = await wallet.auth(req).catch(() => null);
-    if (isAdmin(a)) return fn(req, res, { acct: a });
-    return res.status(401).json({ error: 'Please log in to the admin panel', login: true });
-  });
-
-  app.post('/api/admin/logout', needAdmin(async (req, res, who) => {
-    if (who.token) { delete (await sess())[sha(who.token)]; await saveSess(); }
+  app.post('/api/webapps/remove', needAcct(async (req, res, a) => {
+    await wallet.setFields(a._id, { webapps: (a.webapps || []).filter((x) => x.id !== req.body?.id) });
     res.json({ ok: true });
   }));
-  app.post('/api/admin/password', needAdmin(async (req, res) => {
-    const c = await creds();
-    if (!checkHash(String(req.body?.old || ''), c.hash)) return res.status(400).json({ error: 'Current password is wrong' });
-    const pw = String(req.body?.pass || '');
-    if (pw.length < 8) return res.status(400).json({ error: 'New password needs at least 8 characters' });
-    const user = String(req.body?.user || c.user).trim().toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 30) || c.user;
-    await wallet.metaSet('adminCreds', { user, hash: makeHash(pw) });
-    sessions = {}; await saveSess(); // log out everywhere
-    res.json({ ok: true, user });
-  }));
-  app.get('/api/admin/check', needAdmin(async (req, res) => res.json({ ok: true, user: (await creds()).user })));
-  app.get('/api/admin/me', needAcct(async (req, res, a) => res.json({ admin: isAdmin(a) })));
 
-  /* ---------------- app settings ---------------- */
-  const DEFAULTS = { tokens: true, rewardAds: true, liveRooms: true, cinema: true, announce: '', announceLink: '' };
-  let settings = null;
-  async function getSettings() {
-    if (!settings) settings = { ...DEFAULTS, ...((await wallet.metaGet('appSettings').catch(() => null)) || {}) };
-    return settings;
-  }
-  app.get('/api/admin/settings', needAdmin(async (req, res) => res.json({ settings: await getSettings() })));
-  app.post('/api/admin/settings', needAdmin(async (req, res) => {
-    const b = req.body || {}, s = { ...(await getSettings()) };
-    for (const k of ['tokens', 'rewardAds', 'liveRooms', 'cinema']) if (typeof b[k] === 'boolean') s[k] = b[k];
-    if (typeof b.announce === 'string') s.announce = b.announce.replace(/[<>]/g, '').trim().slice(0, 140);
-    if (typeof b.announceLink === 'string') s.announceLink = cleanUrl(b.announceLink, true);
-    settings = s; await wallet.metaSet('appSettings', s);
-    res.json({ settings: s });
-  }));
-
-  /* ---------------- shared helpers ---------------- */
-  function cleanUrl(v, allowEmpty) {
-    v = String(v || '').trim();
-    if (!v) return allowEmpty ? '' : '';
-    if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
-    try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href.slice(0, 500) : ''; } catch { return ''; }
-  }
-  const cleanImg = (v, max) => (typeof v === 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < max ? v : '');
-  const sendImg = (res, d) => {
-    const m = /^data:(image\/[a-z]+);base64,(.+)$/.exec(d || '');
-    if (!m) return res.status(404).end();
-    res.set('Cache-Control', 'public, max-age=86400').type(m[1]).send(Buffer.from(m[2], 'base64'));
-  };
-  // a small editable list kept in the meta collection (web apps, promos)
-  function store(key, max, imgMax) {
-    let cache = null;
-    const all = async () => { if (!cache) { const v = await wallet.metaGet(key).catch(() => null); cache = Array.isArray(v?.list) ? v.list : []; } return cache; };
-    const save = async (l) => { cache = l; await wallet.metaSet(key, { list: l }); };
-    async function edit(b, fields) {
-      const l = [...(await all())];
-      if (b.action === 'delete') return save(l.filter((w) => w.id !== b.id));
-      if (b.action === 'move') { const i = l.findIndex((w) => w.id === b.id), j = i + (b.dir < 0 ? -1 : 1); if (i >= 0 && j >= 0 && j < l.length) { [l[i], l[j]] = [l[j], l[i]]; await save(l); } return; }
-      if (b.action === 'hide') { const w = l.find((x) => x.id === b.id); if (w) { w.hidden = !!b.hidden; await save(l); } return; }
-      const img = b.img === undefined ? undefined : cleanImg(b.img, imgMax);
-      if (b.img && !img) throw new Error('Image is too big or not a picture');
-      const old = b.id && l.find((w) => w.id === b.id);
-      if (old) { Object.assign(old, fields); if (img !== undefined) { old.img = img; old.v = (old.v || 1) + 1; } }
-      else { if (l.length >= max) throw new Error(`You can have up to ${max}`); l.push({ id: crypto.randomBytes(5).toString('hex'), ...fields, img: img || '', v: 1 }); }
-      await save(l);
-    }
-    return { all, edit };
-  }
-
-  /* ---------------- featured web apps ---------------- */
-  const webapps = store('webapps', 40, 180000);
-  const pubApp = (w) => ({ id: w.id, n: w.n, u: w.u, img: w.img ? `/api/webapps/img/${w.id}?v=${w.v || 1}` : '' });
-  app.get('/api/webapps', wrap(async (req, res) => { res.set('Cache-Control', 'public, max-age=60'); res.json({ apps: (await webapps.all()).filter((w) => !w.hidden).map(pubApp) }); }));
-  app.get('/api/webapps/img/:id', wrap(async (req, res) => sendImg(res, (await webapps.all()).find((x) => x.id === req.params.id)?.img)));
-  app.get('/api/admin/webapps', needAdmin(async (req, res) => res.json({ apps: (await webapps.all()).map((w) => ({ ...pubApp(w), hidden: !!w.hidden })) })));
-  app.post('/api/admin/webapps', needAdmin(async (req, res) => {
-    const b = req.body || {};
-    try {
-      if (!b.action) { const n = String(b.n || '').trim().slice(0, 24), u = cleanUrl(b.u); if (!n || !u) return res.status(400).json({ error: 'Enter a name and a valid website link' }); await webapps.edit(b, { n, u }); }
-      else await webapps.edit(b);
-      res.json({ ok: true });
-    } catch (e) { res.status(400).json({ error: e.message }); }
-  }));
-
-  /* ---------------- promos: banner ads and offer slides ---------------- */
-  const promos = store('promos', 30, 240000);
-  const PLACES = ['hero', 'banner'];
-  const pubPromo = (p) => ({ id: p.id, title: p.title, sub: p.sub, link: p.link, place: p.place, img: p.img ? `/api/promos/img/${p.id}?v=${p.v || 1}` : '' });
-  app.get('/api/promos/img/:id', wrap(async (req, res) => sendImg(res, (await promos.all()).find((x) => x.id === req.params.id)?.img)));
-  app.get('/api/admin/promos', needAdmin(async (req, res) => res.json({ promos: (await promos.all()).map((p) => ({ ...pubPromo(p), hidden: !!p.hidden })) })));
-  app.post('/api/admin/promos', needAdmin(async (req, res) => {
-    const b = req.body || {};
-    try {
-      if (!b.action) {
-        const title = String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 60);
-        const sub = String(b.sub || '').replace(/[<>]/g, '').trim().slice(0, 100);
-        const link = cleanUrl(b.link, true);
-        const place = PLACES.includes(b.place) ? b.place : 'banner';
-        if (!title && !b.img && !b.id) return res.status(400).json({ error: 'Add a title or an image' });
-        await promos.edit(b, { title, sub, link, place });
-      } else await promos.edit(b);
-      res.json({ ok: true });
-    } catch (e) { res.status(400).json({ error: e.message }); }
-  }));
-
-  // everything the app needs at start (public)
-  app.get('/api/app-config', wrap(async (req, res) => {
-    const s = await getSettings();
-    res.set('Cache-Control', 'public, max-age=30');
-    res.json({ tokens: s.tokens, rewardAds: s.rewardAds, liveRooms: s.liveRooms, cinema: s.cinema !== false, announce: s.announce, announceLink: s.announceLink, promos: (await promos.all()).filter((p) => !p.hidden).map(pubPromo) });
-  }));
-
-  /* ---------------- dashboard & rooms ---------------- */
-  app.get('/api/admin/stats', needAdmin(async (req, res) => {
-    const list = [...getRooms().values()];
-    const online = list.reduce((n, r) => n + (r.users?.size || 0), 0);
+  /* ---------- admin ---------- */
+  app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+  app.get('/api/admin/me', needAcct(async (req, res, a) => res.json({ admin: isAdmin(a), signedIn: !!a.googleSub, email: a.email || '', setup: admins().length > 0 })));
+  app.get('/api/admin/overview', needAdmin(async (req, res) => {
+    const live = [...rooms.values()];
     res.json({
-      users: await wallet.countAccts().catch(() => 0),
-      rooms: list.length, online, live: list.filter((r) => r.listed).length,
-      list: list.sort((a, b) => (b.users?.size || 0) - (a.users?.size || 0)).slice(0, 100).map((r) => ({
-        id: r.id, name: r.name || 'Watch Party', people: r.users?.size || 0, live: !!r.listed, private: !!r.private,
-        prem: !!r.prem, expiresAt: r.expiresAt || 0, what: r.media?.title || r.media?.kind || '',
-      })),
+      stats: await wallet.stats(),
+      live: { rooms: live.filter((r) => r.users.size).length, people: live.reduce((n, r) => n + r.users.size, 0), proRooms: live.filter((r) => r.pro && r.users.size).length, online: io.engine.clientsCount },
+      payments: await wallet.recentPayments(25),
+      payOn: !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+      settings: snapshot(),
     });
   }));
-  app.post('/api/admin/room/end', needAdmin(async (req, res) => {
-    const ok = endRoom(String(req.body?.id || ''), 'This room was closed by Hoomie');
-    res.json({ ok });
+  app.post('/api/admin/settings', needAdmin(async (req, res) => {
+    try { applySettings(req.body || {}); } catch (e) { return res.status(400).json({ error: e.message }); }
+    await wallet.metaSet('settings', snapshot());
+    res.json({ ok: true, settings: snapshot() });
+  }));
+  app.get('/api/admin/users', needAdmin(async (req, res) => {
+    const list = await wallet.search(req.query.q, 40);
+    res.json({ users: list.map((u) => ({ id: u._id, name: u.pname || u.name || '', uname: u.uname || '', email: u.email || '', created: u.created || 0, proUntil: (u.proUntil || 0) > Date.now() ? u.proUntil : null, friends: (u.friends || []).length, paid: (u.payments || []).filter((p) => !/^admin/.test(p.id)).length })) });
+  }));
+  app.post('/api/admin/users/pro', needAdmin(async (req, res, a) => {
+    const id = String(req.body?.id || ''), days = Math.round(Number(req.body?.days));
+    const u = await wallet.get(id);
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    if (days > 0 && days <= 3650) await wallet.grantPro(id, 'admin_' + Date.now(), days, 0);
+    else if (days === 0) await wallet.setFields(id, { proUntil: 0 });
+    else return res.status(400).json({ error: 'Days: 1–3650, or 0 to remove Pro' });
+    const r = await wallet.get(id);
+    console.log(`admin ${a.email} set Pro for ${id}: ${days} days`);
+    res.json({ ok: true, proUntil: (r.proUntil || 0) > Date.now() ? r.proUntil : null });
   }));
 
-  /* ---------------- users ---------------- */
-  const view = (u) => u && ({
-    id: u._id, uname: u.uname || '', name: u.pname || u.name || '', email: u.email || '', google: !!u.googleSub,
-    tokens: u.tokens || 0, created: u.created || 0, lastLogin: u.lastLogin || 0, 
-    banned: !!u.banned, pic: u.ppic || '', emoji: u.pemoji || '',
-  });
-  async function findUser(q) {
-    q = String(q || '').trim();
-    if (!q) return null;
-    if (q.startsWith('@')) q = q.slice(1);
-    return (await wallet.findBy('uname', q.toLowerCase()).catch(() => null))
-      || (q.includes('@') ? await wallet.findBy('email', q).catch(() => null) || await wallet.findBy('email', q.toLowerCase()).catch(() => null) : null)
-      || (await wallet.get(q).catch(() => null));
-  }
-  app.get('/api/admin/user', needAdmin(async (req, res) => {
-    const u = await findUser(req.query.q);
-    if (!u) return res.status(404).json({ error: 'No user found. Try @username, Gmail or account ID.' });
-    res.json({ user: view(u) });
-  }));
-  app.post('/api/admin/tokens', needAdmin(async (req, res) => {
-    const u = await wallet.get(String(req.body?.id || ''));
-    if (!u) return res.status(404).json({ error: 'User not found' });
-    const delta = Math.trunc(Number(req.body?.delta) || 0);
-    if (!delta || Math.abs(delta) > 100000) return res.status(400).json({ error: 'Enter a number of tokens' });
-    const tokens = Math.max(0, (u.tokens || 0) + delta);
-    await wallet.setFields(u._id, { tokens });
-    res.json({ user: view({ ...u, tokens }) });
-  }));
-  app.post('/api/admin/ban', needAdmin(async (req, res) => {
-    const u = await wallet.get(String(req.body?.id || ''));
-    if (!u) return res.status(404).json({ error: 'User not found' });
-    const banned = !!req.body?.ban;
-    await wallet.setFields(u._id, { banned });
-    res.json({ user: view({ ...u, banned }) });
-  }));
-
-  return { isAdmin, getSettings };
+  return { adsOn: () => settings.adsOn, webApps: () => settings.webApps };
 };

@@ -31,7 +31,9 @@ module.exports = function setupSocial({ app, wallet, needAcct, wrap, cleanName, 
   app.get('/api/social', needAcct(async (req, res, a) => {
     const [friends, reqIn, reqOut] = await Promise.all([wallet.getMany(ids(a.friends)), wallet.getMany(ids(a.freqIn)), wallet.getMany(ids(a.freqOut))]);
     const notifs = ids(a.notifs).slice(-20).reverse();
+    const unreadDm = await wallet.dmUnread(a._id, ids(a.friends), a.dmRead || {});
     res.json({
+      dmUnread: Object.values(unreadDm).reduce((x, y) => x + y, 0),
       me: { id: a._id, name: a.pname || '', uname: a.uname || '', pic: picUrl(a), google: !!a.googleSub },
       friends: friends.map(card).sort((x, y) => x.name.localeCompare(y.name)),
       reqIn: reqIn.map(card), reqOut: reqOut.map(card),
@@ -120,6 +122,37 @@ module.exports = function setupSocial({ app, wallet, needAcct, wrap, cleanName, 
     if (lastInvite.size > 5000) lastInvite.clear();
     await notify(id, { type: 'invite', from: card(a), roomId, roomName: room.name || '', key: room.private ? room.key : '' });
     res.json({ ok: true, msg: 'Invite sent' });
+  }));
+
+  /* ---------- chats with friends (no room needed) ---------- */
+  app.get('/api/dm', needAcct(async (req, res, a) => {
+    const fr = ids(a.friends);
+    const [friends, last, unread] = await Promise.all([wallet.getMany(fr), wallet.dmLast(a._id, fr), wallet.dmUnread(a._id, fr, a.dmRead || {})]);
+    const threads = friends.map((f) => ({ ...card(f), last: last[f._id] ? { text: last[f._id].text, ts: last[f._id].ts, mine: last[f._id].from === a._id } : null, unread: unread[f._id] || 0 }));
+    threads.sort((x, y) => (y.last?.ts || 0) - (x.last?.ts || 0) || x.name.localeCompare(y.name));
+    res.json({ threads });
+  }));
+  app.get('/api/dm/:id', needAcct(async (req, res, a) => {
+    const id = String(req.params.id);
+    if (!ids(a.friends).includes(id)) return res.status(403).json({ error: 'You can chat with friends only' });
+    const msgs = await wallet.dmList(a._id, id, Number(req.query.after) || 0, 80);
+    if (msgs.length || !(a.dmRead || {})[id]) await wallet.setFields(a._id, { dmRead: { ...(a.dmRead || {}), [id]: Date.now() } });
+    const f = await wallet.get(id);
+    res.json({ friend: f ? card(f) : null, msgs: msgs.map((m) => ({ id: m._id, mine: m.from === a._id, text: m.text, ts: m.ts })) });
+  }));
+  const dmRate = new Map();
+  app.post('/api/dm/:id', needAcct(async (req, res, a) => {
+    const id = String(req.params.id);
+    if (!ids(a.friends).includes(id)) return res.status(403).json({ error: 'You can chat with friends only' });
+    const text = String(req.body?.text || '').replace(/\s+$/g, '').slice(0, 1000);
+    if (!text.trim()) return res.status(400).json({ error: 'Empty message' });
+    const now = Date.now(), r = (dmRate.get(a._id) || []).filter((t) => now - t < 10000);
+    if (r.length >= 12) return res.status(429).json({ error: 'Slow down a little 🙂' });
+    r.push(now); dmRate.set(a._id, r);
+    if (dmRate.size > 5000) dmRate.clear();
+    const m = await wallet.dmAdd(a._id, id, text);
+    await wallet.setFields(a._id, { dmRead: { ...(a.dmRead || {}), [id]: now } });
+    res.json({ ok: true, msg: { id: m._id, mine: true, text: m.text, ts: m.ts } });
   }));
 
   app.post('/api/notifs/read', needAcct(async (req, res, a) => {
