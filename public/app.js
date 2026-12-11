@@ -1332,8 +1332,17 @@
   function openTool(tool) {
     const alone = S.users.size < 2;
     if (tool === 'sleep') return setSleep(true);
-    if (tool === 'browser') { $('#optBrowser').click(); const bu = new URLSearchParams(location.search).get('bu'); if (bu) $('#brUrl').value = bu.slice(0, 300); return; }
-    if (tool === 'memory') return alone ? (toast('Memories work best together – invite your person, turn cameras on, then tap 📷'), flash($('#btnMemory'))) : makeMemory();
+    if (tool === 'browser') {
+      const q = new URLSearchParams(location.search), bu = (q.get('bu') || '').slice(0, 300);
+      // web app from home: open the website straight away in the shared browser
+      if (bu && q.get('go') && S.config?.vbrowser) { vbStart(bu); return; }
+      $('#optBrowser').click(); if (bu) $('#brUrl').value = bu; return;
+    }
+    if (tool === 'memory') {
+      if (!alone) return makeMemory();
+      openInvite();
+      return toast('📸 Photo booth: invite a friend, turn cameras on, then tap More → Photo booth');
+    }
     if (tool === 'nudge') { flash($('#btnNudge')); return toast(alone ? 'Invite your person – then tap 💓 any time to buzz their phone' : 'Tap 💓 to buzz their phone'); }
     if (tool === 'voice') { document.querySelector('[data-tab="chat"]')?.click(); flash($('#btnVoice')); return toast('Tap 🎤 to record, tap again to send'); }
   }
@@ -2073,4 +2082,6 @@
   $('#nameInput').value = load('name', '');
   $('#nameInput').focus();
   $('#joinForm').onsubmit = start;
+  // one-tap rooms from home (web app, photo booth, sleep): the creator goes straight in
+  if (new URLSearchParams(location.search).get('tool') && load('name', '')) setTimeout(() => $('#joinForm').requestSubmit(), 250);
 })();

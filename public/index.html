@@ -77,6 +77,7 @@
   <header class="apphead">
     <div class="brandrow"><img src="/icons/mark.png" alt=""><b>Hoomie</b></div>
     <span id="tokSlot"></span>
+    <button class="icon-btn chatsbtn" id="chatsBtn" title="Chats" aria-label="Chats"><svg class="ic"><use href="/icons.svg#i-message-circle"/></svg><i class="pbadge hidden" id="chatsBadge"></i></button>
     <button class="avatar-btn" id="meBtn" title="Profile & friends"></button>
   </header>
   <div class="startcard">
@@ -99,6 +100,13 @@
     <button class="qcard art big" data-go="create" data-type="youtube"><img class="a3d" src="/art3d/tv.webp" alt="" loading="lazy"><b>Movie / Show</b><small>YouTube, your file, screen, browser, Netflix…</small></button>
     <button class="qcard art big" data-go="create" data-type="games"><img class="a3d" src="/art3d/gamepad.webp" alt="" loading="lazy"><b>Games</b><small>Chess, Ludo, Draw &amp; Guess…</small></button>
   </div>
+  <div class="quick two">
+    <button class="qcard art big" data-quick="memory" data-name="Photo booth"><img class="a3d" src="/art3d/camera.webp" alt="" loading="lazy"><b>Photo booth</b><small>4 snaps together, one photo strip</small></button>
+    <button class="qcard art big" data-quick="sleep" data-name="Sleep together"><img class="a3d" src="/art3d/moon.webp" alt="" loading="lazy"><b>Sleep together</b><small>Fall asleep on a quiet call</small></button>
+  </div>
+
+  <div class="sect"><h3>Web apps</h3><small class="muted">Tap one – a room opens with the website</small></div>
+  <div class="webapps" id="webApps"></div>
 
   <div class="hidden" aria-hidden="true">
   
@@ -362,6 +370,56 @@
   }
 
   $$('[data-go="create"]').forEach((b) => (b.onclick = () => { setType(b.dataset.type); show('sCreate'); }));
+
+  // ---------- one-tap rooms: Photo booth, Sleep together, web apps ----------
+  async function quickRoom(name, kind, params, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      await window.HW.ensure();
+      const j = await window.HW.api('/api/rooms', { name: name.slice(0, 40) });
+      if (j.error) { if (j.needPro) window.HW.openPro(j.error); else toast(j.error); return; }
+      window.HW.refresh?.().catch(() => {});
+      remember({ id: j.id, key: j.key, name: j.name, icon: kind === 'browser' ? '🌐' : '🎬', kind: kind === 'browser' ? 'browser' : 'youtube', title: name });
+      location.href = roomUrl(j.id, j.key) + (j.key ? '&' : '?') + params;
+    } catch { toast('Could not reach the server, please try again'); }
+    finally { if (btn) btn.disabled = false; }
+  }
+  $$('[data-quick]').forEach((b) => (b.onclick = () => quickRoom(b.dataset.name, b.dataset.quick, 'tool=' + b.dataset.quick, b)));
+
+  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+  async function loadWebApps() {
+    try {
+      await window.HW.ensure();
+      const j = await (await fetch('/api/webapps', { headers: window.HW.headers() })).json();
+      const box = $('#webApps');
+      const tile = (a, mine) => `<div class="wapp" data-url="${esc(a.url)}" data-name="${esc(a.name)}"><button class="wtap"><span class="wico"><img src="https://www.google.com/s2/favicons?domain=${esc(hostOf(a.url))}&sz=64" alt="" loading="lazy"></span><b>${esc(a.name)}</b></button>${mine ? `<button class="wdel" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">×</button>` : ''}</div>`;
+      box.innerHTML = (j.global || []).map((a) => tile(a, false)).join('') + (j.mine || []).map((a) => tile(a, true)).join('') + `<div class="wapp"><button class="wtap" id="waAdd"><span class="wico add">＋</span><b>Add web app</b></button></div>`;
+      box.querySelectorAll('.wapp[data-url] .wtap').forEach((b) => (b.onclick = () => { const w = b.closest('.wapp'); quickRoom(w.dataset.name, 'browser', 'tool=browser&go=1&bu=' + encodeURIComponent(w.dataset.url), b); }));
+      box.querySelectorAll('.wdel').forEach((b) => (b.onclick = async () => { if (!confirm('Remove this web app?')) return; await window.HW.api('/api/webapps/remove', { id: b.dataset.id }); loadWebApps(); }));
+      $('#waAdd').onclick = addWebApp;
+    } catch {}
+  }
+  function addWebApp() {
+    document.querySelector('.washeet')?.remove();
+    const el = document.createElement('div');
+    el.className = 'walletsheet washeet';
+    el.innerHTML = `<div class="wsbg"></div><div class="wscard"><div class="wsgrab"></div>
+      <h3 class="wstitle">Add a web app</h3><p class="muted small">Paste any website link. It becomes an app on your home – one tap opens it in a room with friends.</p>
+      <form id="waForm" autocomplete="off"><input id="waUrl" placeholder="Website link, e.g. hotstar.com" inputmode="url" required>
+      <input id="waName" placeholder="Name (optional)" maxlength="24"><button class="primary big block">Add app</button></form></div>`;
+    document.body.appendChild(el);
+    el.querySelector('.wsbg').onclick = () => el.remove();
+    setTimeout(() => el.querySelector('#waUrl').focus(), 50);
+    el.querySelector('#waForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await window.HW.api('/api/webapps', { url: el.querySelector('#waUrl').value, name: el.querySelector('#waName').value });
+      if (r.error) return toast(r.error);
+      el.remove(); toast(`✓ ${r.app.name} added`); loadWebApps();
+    };
+  }
+  loadWebApps();
+  $('#chatsBtn').onclick = () => window.HS?.openChats();
   $$('.chip').forEach((c) => c.addEventListener('click', () => $$('.chip').forEach((x) => x.classList.toggle('on', x === c))));
 
   // join

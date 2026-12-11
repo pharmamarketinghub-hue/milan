@@ -21,8 +21,8 @@
   function avatar(p, size = 40) {
     const name = p?.name || L('name', '') || '?';
     return p?.pic
-      ? `<span class="sav" style="width:${size}px;height:${size}px"><img src="${esc(p.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${esc(initial(name))}'}))"></span>`
-      : `<span class="sav" style="width:${size}px;height:${size}px;background:${colorOf(name)}"><b>${esc(initial(name))}</b></span>`;
+      ? `<span class="sav" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px"><img src="${esc(p.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${esc(initial(name))}'}))"></span>`
+      : `<span class="sav" style="width:${size}px;height:${size}px;background:${colorOf(name)};font-size:${Math.round(size * 0.42)}px"><b>${esc(initial(name))}</b></span>`;
   }
 
   async function load() {
@@ -52,6 +52,8 @@
     b.title = 'Profile & friends';
     b.setAttribute('aria-label', 'Profile and friends');
     b.innerHTML = avatar(me, 38) + (window.HW?.me?.pro ? '<i class="pcrown">👑</i>' : '') + (badge ? `<i class="pbadge">${badge > 9 ? '9+' : badge}</i>` : '');
+    const cb = $('#chatsBadge'), n = data?.dmUnread || 0;
+    if (cb) { cb.textContent = n > 9 ? '9+' : n; cb.classList.toggle('hidden', !n); }
   }
 
   /* ---------- profile sheet ---------- */
@@ -82,6 +84,7 @@
         <div class="proline ${W.pro ? 'on' : ''}">${W.pro
           ? `<span class="crown">👑</span><div><b>Hoomie Pro</b><small>Active till ${new Date(W.proUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</small></div>`
           : `<div><b>Free plan</b><small>1 room a day · 2 people · ads</small></div><button class="primary" id="pPro">Get Pro · ₹${W.plan?.proPrice ?? 69}</button>`}</div>
+        <a class="ghost-btn block hidden" id="pAdmin" href="/admin">⚙️ Admin panel</a>
         <button class="ghost-btn block" id="pAcct">${me.google ? '✓ Signed in with Google' : 'Sign in with Google (keep your account)'}</button>
       </section>
       <section data-p="friends" hidden>
@@ -129,6 +132,7 @@
     };
     $('#pPro', el)?.addEventListener('click', () => { el.remove(); window.HW.openPro(); });
     $('#pAcct', el).onclick = () => { el.remove(); window.HW.openWallet(); };
+    if (me.google) get('/api/admin/me').then((r) => { if (r.admin) $('#pAdmin', el)?.classList.remove('hidden'); }).catch(() => {});
 
     // friends
     $('#pAdd', el).onsubmit = async (e) => {
@@ -230,7 +234,75 @@
     });
   }
 
-  window.HS = { load, openProfile, avatar, onChange: (f) => subs.add(f), get data() { return data; } };
+  /* ---------- Chats: talk to friends without a room ---------- */
+  const ago = (t) => { const d = (Date.now() - t) / 60000; return d < 1 ? 'now' : d < 60 ? Math.floor(d) + 'm' : d < 1440 ? Math.floor(d / 60) + 'h' : new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
+  const clock = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  let chatTimer = 0;
+  function chatShell(inner) {
+    let el = $('#chatsScreen');
+    if (!el) { el = document.createElement('div'); el.id = 'chatsScreen'; el.className = 'chatsscreen'; document.body.appendChild(el); history.pushState({ chats: 1 }, ''); }
+    el.innerHTML = inner;
+    return el;
+  }
+  function closeChats() { clearInterval(chatTimer); $('#chatsScreen')?.remove(); load(); }
+  window.addEventListener('popstate', () => { if ($('#chatsScreen')) closeChats(); });
+  async function openChats() {
+    clearInterval(chatTimer);
+    const el = chatShell(`<header class="chead"><button class="back" data-x aria-label="Back"><svg class="ic"><use href="/icons.svg#i-chevron-left"/></svg></button><h2>Chats</h2><button class="ghost-btn small" data-add>＋ Add friend</button></header><div class="clist"><p class="muted center">Loading…</p></div>`);
+    el.querySelector('[data-x]').onclick = () => history.back();
+    el.querySelector('[data-add]').onclick = () => openProfile('friends');
+    const j = await get('/api/dm');
+    const list = el.querySelector('.clist');
+    if (!list) return;
+    list.innerHTML = (j.threads || []).length ? j.threads.map((t) => `<button class="crow" data-id="${esc(t.id)}">${avatar(t, 48)}<div class="fmeta"><b>${esc(t.name)}</b><small>${t.last ? (t.last.mine ? 'You: ' : '') + esc(t.last.text.slice(0, 60)) : '@' + esc(t.uname) + ' · say hi 👋'}</small></div><div class="cside">${t.last ? `<small>${ago(t.last.ts)}</small>` : ''}${t.unread ? `<i class="pbadge">${t.unread}</i>` : ''}</div></button>`).join('')
+      : `<div class="cempty"><p>No chats yet.</p><p class="muted">Add friends by their @username, then chat here any time – no room needed.</p><button class="primary" data-add2>Add friends</button></div>`;
+    list.querySelectorAll('.crow').forEach((b) => (b.onclick = () => openThread(b.dataset.id)));
+    list.querySelector('[data-add2]')?.addEventListener('click', () => openProfile('friends'));
+  }
+  async function openThread(id) {
+    clearInterval(chatTimer);
+    const f = (data?.friends || []).find((x) => x.id === id) || { id, name: 'Friend' };
+    const el = chatShell(`<header class="chead"><button class="back" data-x aria-label="Back"><svg class="ic"><use href="/icons.svg#i-chevron-left"/></svg></button>${avatar(f, 36)}<h2>${esc(f.name)}</h2><button class="primary small" data-watch>🍿 Watch</button></header>
+      <div class="cmsgs"></div>
+      <form class="cform" autocomplete="off"><input placeholder="Message ${esc(f.name.split(' ')[0])}…" maxlength="1000" enterkeyhint="send"><button class="primary" aria-label="Send"><svg class="ic"><use href="/icons.svg#i-send"/></svg></button></form>`);
+    el.querySelector('[data-x]').onclick = () => openChats();
+    el.querySelector('[data-watch]').onclick = (e) => watchWith(id, e.currentTarget);
+    const box = el.querySelector('.cmsgs');
+    let last = 0;
+    const add = (m) => {
+      if (box.querySelector(`[data-m="${m.id}"]`)) return;
+      const d = document.createElement('div');
+      d.className = 'cmsg' + (m.mine ? ' mine' : '');
+      d.dataset.m = m.id;
+      d.innerHTML = `<span>${esc(m.text)}</span><small>${clock(m.ts)}</small>`;
+      box.appendChild(d);
+      last = Math.max(last, m.ts);
+    };
+    const pull = async () => {
+      const j = await get(`/api/dm/${encodeURIComponent(id)}?after=${last}`).catch(() => ({}));
+      if (j.error) { box.innerHTML = `<p class="muted center">${esc(j.error)}</p>`; clearInterval(chatTimer); return; }
+      const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+      (j.msgs || []).forEach(add);
+      if (!last && !(j.msgs || []).length) box.innerHTML = `<p class="muted center cfirst">Say hi to ${esc(f.name)} 👋</p>`;
+      if (near || !box.dataset.seen) { box.scrollTop = box.scrollHeight; box.dataset.seen = 1; }
+    };
+    await pull();
+    chatTimer = setInterval(() => { if (!document.hidden && $('#chatsScreen')) pull(); }, 3000);
+    const form = el.querySelector('.cform'), input = form.querySelector('input');
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      box.querySelector('.cfirst')?.remove();
+      const r = await api(`/api/dm/${encodeURIComponent(id)}`, { text });
+      if (r.error) { toast(r.error); input.value = text; return; }
+      add(r.msg); box.scrollTop = box.scrollHeight;
+    };
+    if (!matchMedia('(pointer: coarse)').matches) input.focus();
+  }
+
+  window.HS = { load, openProfile, openChats, openThread, avatar, onChange: (f) => subs.add(f), get data() { return data; } };
 
   const boot = () => {
     const b = $('#meBtn');

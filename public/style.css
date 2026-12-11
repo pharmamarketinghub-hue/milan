@@ -1115,8 +1115,7 @@ body.split .tiles, body.theater .tiles, body.theater .dock, body.split .dock { b
 .avatar-btn.profbtn.pro .sav { box-shadow: 0 0 0 2px #ffc24b; }
 .sav { display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; color: #fff; font-weight: 800; background: #2b1d36; }
 .sav img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sav b { font-size: .45em; line-height: 1; }
-.sav[style*="96px"] b { font-size: 40px; } .sav[style*="38px"] b, .sav[style*="40px"] b { font-size: 17px; } .sav[style*="44px"] b, .sav[style*="42px"] b { font-size: 18px; } .sav[style*="34px"] b { font-size: 15px; }
+.sav b { font-size: 1em; line-height: 1; }
 .profbtn .pcrown { position: absolute; top: -10px; right: -6px; font-style: normal; font-size: 14px; filter: drop-shadow(0 1px 2px #0008); }
 .profbtn .pbadge { position: absolute; bottom: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--red, #f0203a); color: #fff; font: 700 11px/18px system-ui; font-style: normal; text-align: center; border: 2px solid var(--bg, #140c16); }
 .socsheet .wscard { text-align: left; }
@@ -1152,3 +1151,42 @@ body.split .tiles, body.theater .tiles, body.theater .dock, body.split .dock { b
 .fchip { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; color: inherit; font: inherit; font-size: 12px; cursor: pointer; min-width: 56px; }
 .fchip.sent { opacity: .55; }
 .fchip.sent::after { content: '✓ sent'; font-size: 11px; color: #4ade80; }
+
+/* ---- home: chats button + web apps ---- */
+.chatsbtn { position: relative; margin-right: 6px; }
+.chatsbtn .pbadge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--red, #f0203a); color: #fff; font: 700 11px/18px system-ui; font-style: normal; text-align: center; }
+.webapps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 8px; margin: 6px 0 22px; }
+@media (min-width: 560px) { .webapps { grid-template-columns: repeat(6, 1fr); } }
+.wapp { position: relative; }
+.wapp .wtap { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.wapp .wtap:disabled { opacity: .5; }
+.wico { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; background: var(--panel2, #2b1d36); border: 1px solid #ffffff14; box-shadow: 0 6px 18px #0005; }
+.wico img { width: 32px; height: 32px; border-radius: 8px; }
+.wico.add { font-size: 26px; color: var(--gold, #ffc24b); border-style: dashed; border-color: #ffc24b66; }
+.wapp b { font-size: 12px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wapp .wdel { position: absolute; top: -6px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #000a; color: #fff; font-size: 15px; line-height: 20px; cursor: pointer; }
+.washeet form { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.washeet input { padding: 12px 14px; border-radius: 12px; border: 1px solid #ffffff1f; background: #0000002e; color: inherit; font: inherit; }
+
+/* ---- Chats screen ---- */
+.chatsscreen { position: fixed; inset: 0; z-index: 900; background: var(--bg, #140c16); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+.chead { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #ffffff12; }
+.chead h2 { flex: 1; margin: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chead .back { background: none; border: 0; color: inherit; padding: 6px; cursor: pointer; }
+.chead .small { padding: 7px 12px; font-size: 13px; border-radius: 10px; }
+.clist { flex: 1; overflow-y: auto; padding: 6px 12px 20px; }
+.crow { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 4px; background: none; border: 0; border-bottom: 1px solid #ffffff0d; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.crow .fmeta small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cside { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.cside small { color: var(--muted, #b9a9c4); font-size: 11px; }
+.cside .pbadge { position: static; min-width: 20px; height: 20px; border-radius: 10px; background: var(--red, #f0203a); color: #fff; font: 700 11px/20px system-ui; font-style: normal; text-align: center; padding: 0 5px; }
+.cempty { text-align: center; padding: 40px 20px; }
+.cmsgs { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+.cmsg { align-self: flex-start; max-width: 78%; background: var(--panel2, #2b1d36); padding: 8px 12px; border-radius: 16px 16px 16px 4px; display: flex; flex-direction: column; gap: 2px; word-wrap: break-word; }
+.cmsg.mine { align-self: flex-end; background: linear-gradient(135deg, #f0203a, #c0122b); border-radius: 16px 16px 4px 16px; }
+.cmsg span { white-space: pre-wrap; }
+.cmsg small { font-size: 10px; opacity: .65; align-self: flex-end; }
+.cform { display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #ffffff12; }
+.cform input { flex: 1; padding: 12px 14px; border-radius: 22px; border: 1px solid #ffffff1f; background: #0000002e; color: inherit; font: inherit; }
+.cform .primary { width: 46px; height: 46px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
+.socsheet a.ghost-btn { display: block; text-align: center; text-decoration: none; margin-bottom: 8px; }
