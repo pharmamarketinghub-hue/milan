@@ -64,12 +64,16 @@
       h('img', { class: 'lart g3d', src: '/art3d/' + ((CATALOG.find((c) => c.type === G.type) || {}).art || 'gamepad') + '.webp', alt: '' }),
       h('h3', {}, G.title),
       h('p', { class: 'muted' }, G.min === G.max ? `${G.min} players needed` : `${G.min}–${G.max} players`),
-      h('div', { class: 'gplayers' }, ...G.players.map((p) => h('span', { class: 'gp' }, h('i', { style: `background:${HM.avatarBg(p.name)}` }, p.name[0]?.toUpperCase()), p.id === me() ? 'You' : p.name))),
+      h('div', { class: 'gplayers' }, ...G.players.map((p) => h('span', { class: 'gp' }, h('i', { style: `background:${p.bot ? '#6b6f80' : HM.avatarBg(p.name)}` }, p.bot ? '🤖' : p.name[0]?.toUpperCase()), p.id === me() ? 'You' : p.name))),
       G.players.length ? null : h('p', { class: 'muted small' }, 'No one yet'),
       h('div', { class: 'row2' },
         joined ? h('button', { class: 'ghost-btn big', onclick: () => HM.socket().emit('game:leave') }, 'Leave') : h('button', { class: 'ghost-btn big', disabled: G.players.length >= G.max, onclick: () => HM.socket().emit('game:join') }, 'Join'),
         canStart ? h('button', { class: 'primary big', disabled: G.players.length < G.min, onclick: () => HM.socket().emit('game:start') }, 'Start') : h('button', { class: 'primary big', disabled: true }, 'Host will start')),
       G.type === 'talk' ? modePicker() : null,
+      G.type === 'ludo' && canStart ? h('div', { class: 'row2' },
+        h('button', { class: 'ghost-btn', disabled: G.players.length >= G.max, onclick: () => HM.socket().emit('game:bot', { add: true }) }, '+ Add bot'),
+        G.players.some((p) => p.bot) ? h('button', { class: 'ghost-btn', onclick: () => HM.socket().emit('game:bot', { add: false }) }, 'Remove bot') : null) : null,
+      G.type === 'ludo' ? h('p', { class: 'muted small' }, 'Play with friends in the room, add bots, or mix both. If someone leaves mid-game, a bot plays for them.') : null,
     );
   }
   function overBanner() {
@@ -157,7 +161,9 @@
   }
 
   /* ---------------------------------------------------------------- ludo */
-  const LCOL = { red: '#e53935', green: '#43a047', yellow: '#fbc02d', blue: '#1e88e5' };
+  const LCOL = { red: '#ff5f78', green: '#3cc98a', yellow: '#f7bd2a', blue: '#4aa0f5' };
+  let L3 = window.HoomieLudo3D;
+  if (!L3) { const sc = document.createElement('script'); sc.src = '/ludo3d.js?v=1'; sc.onload = () => { L3 = window.HoomieLudo3D; if (G?.type === 'ludo') render(); }; document.head.append(sc); }
   const TRACK = [];
   (() => {
     const add = (r, c) => TRACK.push([r, c]);
@@ -216,6 +222,22 @@
     const myColor = G.colors?.[me()];
     const turnId = G.players[G.turn]?.id;
     const myTurn = turnId === me() && G.phase === 'play';
+    const turnColor = G.colors?.[turnId];
+    if (L3 && !L3.ready && !L3.failed) { L3.onReady = () => render(); L3.load(); }
+    if (L3?.ready) {
+      L3.update(G, me(), { pick: (t) => act({ type: 'move', token: t }), roll: () => act({ type: 'roll' }), name: (id) => (id === me() ? 'You' : name(id)) });
+      const r = L3.record();
+      return h('div', { class: 'gwrap' },
+        h('div', { class: 'vs wrap' }, ...G.players.map((p, i) => h('span', { class: 'vsp' + (G.turn === i && G.phase === 'play' ? ' on' : '') }, h('i', { class: 'lchip', style: `background:${LCOL[G.colors[p.id]]}` }), p.id === me() ? 'You' : p.name, p.bot || (G.auto || []).includes(p.id) ? ' 🤖' : '', G.winners?.includes(p.id) ? ' 🏆' : ''))),
+        L3.el,
+        h('div', { class: 'ludobar' },
+          h('div', { class: 'dice', style: `--tc:${LCOL[turnColor] || '#fff'}` }, G.dice ? DICE[G.dice] : '🎲'),
+          h('div', { class: 'grow' }, h('b', {}, myTurn ? (G.rolled ? 'Tap a glowing buddy' : 'Your turn – roll the dice') : `${name(turnId)}’s turn`), h('small', { class: 'muted' }, G.log || 'Drag the board sideways to spin it')),
+          myTurn && !G.rolled ? h('button', { class: 'primary', onclick: () => act({ type: 'roll' }) }, 'Roll') : null),
+        L3.oddsEl,
+        r.g ? h('p', { class: 'muted small' }, `Your Ludo record on this device: ${r.w} won of ${r.g} (${Math.round((100 * r.w) / r.g)}%)`) : null,
+        overBanner());
+    }
     const board = h('div', { class: 'ludo' }, h('img', { src: ludoBoardCanvas(), alt: '' }));
     const seen = {};
     for (const [color, toks] of Object.entries(G.tokens || {})) {
@@ -231,7 +253,6 @@
         }));
       });
     }
-    const turnColor = G.colors?.[turnId];
     return h('div', { class: 'gwrap' },
       h('div', { class: 'vs wrap' }, ...G.players.map((p, i) => h('span', { class: 'vsp' + (G.turn === i && G.phase === 'play' ? ' on' : '') }, h('i', { class: 'lchip', style: `background:${LCOL[G.colors[p.id]]}` }), p.id === me() ? 'You' : p.name, G.winners?.includes(p.id) ? ' 🏆' : ''))),
       board,
