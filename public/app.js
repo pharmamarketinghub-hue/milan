@@ -415,7 +415,12 @@
   function renderStage() {
     const ids = ['stageEmpty', 'ytWrap', 'fileVideo', 'liveVideo', 'streamVideo', 'ottStage'];
     $('#stage')?.classList.toggle('ottmode', !S.live && S.media?.kind === 'ott');
-    const show = (id) => ids.forEach((x) => $('#' + x).classList.toggle('hidden', x !== id));
+    const show = (id) => {
+      ids.forEach((x) => $('#' + x).classList.toggle('hidden', x !== id));
+      // something to watch (not your own share): phones get the wide button and turn wide when rotated
+      document.body.classList.toggle('stagebusy', id !== 'stageEmpty' && !(S.live && S.live.from === S.me));
+      try { autoWide(); } catch {}
+    };
     const lv = $('#liveVideo');
     $('#needFile').classList.add('hidden');
     const live = S.live;
@@ -1360,6 +1365,16 @@
     setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
   }
   function toggleFullscreen() { setTheater(!document.body.classList.contains('theater')); }
+  // Phone turned sideways while something is playing → wide (theater) view; back upright → normal again
+  const landPhone = matchMedia('(orientation: landscape) and (max-height: 500px)');
+  let autoTheater = false;
+  function autoWide() {
+    const busy = document.body.classList.contains('stagebusy'), th = document.body.classList.contains('theater');
+    if (landPhone.matches && busy && !th) { autoTheater = true; setTheater(true); }
+    else if ((!landPhone.matches || !busy) && th && autoTheater) { autoTheater = false; setTheater(false); }
+  }
+  landPhone.addEventListener?.('change', () => setTimeout(autoWide, 150));
+  $('#wideBtn')?.addEventListener('click', (e) => { e.stopPropagation(); autoTheater = false; setTheater(true); });
   let pseudoFs = false;
   function toggleFullscreenOld() {
     const st = $('#stage');
