@@ -10,7 +10,7 @@ const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
-const { GAMES, lobbyJoin, lobbyLeave } = require('./games');
+const { GAMES, lobbyJoin, lobbyLeave, lobbyBot, isBot, botName } = require('./games');
 const wallet = require('./wallet');
 
 const PORT = process.env.PORT || 3000;
@@ -584,7 +584,7 @@ function gameView(room, uid) {
   const G = GAMES[g.type];
   return {
     type: g.type, title: G.title, phase: g.phase, min: g.min, max: g.max, winner: g.winner, msg: g.msg, host: g.host,
-    players: g.players.map((id) => ({ id, name: room.users.get(id)?.name || 'Left' })),
+    players: g.players.map((id) => ({ id, bot: isBot(id), name: isBot(id) ? botName(id) : room.users.get(id)?.name || 'Left' })),
     ...(g.phase === 'lobby' ? {} : G.view(g, uid)),
   };
 }
@@ -875,11 +875,20 @@ io.on('connection', (socket) => {
     lobbyLeave(room.game, socket.id);
     sendGame(room);
   });
+  socket.on('game:bot', ({ add } = {}) => {
+    const g = room?.game;
+    if (!g) return;
+    if (socket.id !== g.host && socket.id !== room.hostId) return socket.emit('toast', 'Only the person who created the game can add bots');
+    const err = lobbyBot(g, !!add);
+    if (err) socket.emit('toast', err);
+    sendGame(room);
+  });
   socket.on('game:start', () => {
     const g = room?.game;
     if (!g || g.phase !== 'lobby') return;
     if (socket.id !== g.host && socket.id !== room.hostId) return socket.emit('toast', 'Only the person who created the game can start it');
     if (g.players.length < g.min) return socket.emit('toast', `At least ${g.min} players are needed`);
+    if (g.players.every(isBot)) return socket.emit('toast', 'At least one person has to join');
     GAMES[g.type].start(g, room, () => sendGame(room));
     sendGame(room);
   });
@@ -1025,7 +1034,9 @@ io.on('connection', (socket) => {
     if (r.game) {
       const g = r.game;
       lobbyLeave(g, socket.id);
-      if (g.phase !== 'lobby' && g.players.includes(socket.id)) {
+      if (g.phase === 'play' && g.type === 'ludo' && g.players.includes(socket.id) && GAMES.ludo.takeover(g, socket.id, r.users)) {
+        g.msg = `${self?.name || 'A player'} left – a bot plays for them`;
+      } else if (g.phase !== 'lobby' && g.players.includes(socket.id)) {
         const left = g.players.filter((p) => r.users.has(p));
         if (left.length < g.min) { clearTimeout(g._t); g.phase = 'over'; g.winner = left[0] || null; g.msg = `${self?.name || 'A player'} left`; }
       }

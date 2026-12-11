@@ -108,14 +108,32 @@ const chess = {
 const COLORS = ['red', 'green', 'yellow', 'blue'];
 const STARTS = { red: 0, green: 13, yellow: 26, blue: 39 };
 const SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+const isBot = (id) => typeof id === 'string' && id.startsWith('bot:');
+const botName = (id) => 'Bot ' + String(id).slice(4);
+function lobbyBot(g, add) {
+  if (g.type !== 'ludo') return 'Bots are only available in Ludo';
+  if (g.phase !== 'lobby') return 'The game has already started';
+  if (add) {
+    if (g.players.length >= g.max) return `Only ${g.max} players can play`;
+    let n = 1; while (g.players.includes('bot:' + n)) n++;
+    g.players.push('bot:' + n);
+  } else {
+    const i = g.players.map(isBot).lastIndexOf(true);
+    if (i < 0) return 'No bots to remove';
+    g.players.splice(i, 1);
+  }
+}
 const ludo = {
   title: 'Ludo',
-  create: () => ({ ...baseGame('ludo', 2, 4), colors: {}, tokens: {}, turn: 0, dice: null, rolled: false, movable: [], winners: [], log: '' }),
-  start(g) {
+  create: () => ({ ...baseGame('ludo', 2, 4), colors: {}, tokens: {}, turn: 0, dice: null, rolled: false, movable: [], winners: [], log: '', auto: [], rollId: 0 }),
+  start(g, room, tick) {
+    if (tick) g._tick = tick;
     const cols = g.players.length === 2 ? ['red', 'yellow'] : COLORS.slice(0, g.players.length);
     g.colors = {}; g.tokens = {};
     g.players.forEach((p, i) => { g.colors[p] = cols[i]; g.tokens[cols[i]] = [-1, -1, -1, -1]; });
-    g.phase = 'play'; g.turn = 0; g.dice = null; g.rolled = false; g.movable = []; g.winners = []; g.winner = null; g.sixes = 0; g.log = '';
+    g.phase = 'play'; g.turn = 0; g.dice = null; g.lastDice = null; g.rolled = false; g.movable = []; g.winners = []; g.winner = null; g.sixes = 0; g.log = ''; g.msg = '';
+    g.rollId = (g.rollId || 0) + 1;
+    this.drive(g);
   },
   movableFor(g, color, d) {
     return g.tokens[color].map((p, i) => ((p === -1 && d === 6) || (p >= 0 && p + d <= 56) ? i : -1)).filter((i) => i >= 0);
@@ -127,7 +145,62 @@ const ludo = {
     }
     g.dice = null; g.rolled = false; g.movable = []; g.sixes = 0;
   },
-  act(g, uid, a) {
+  /* bots: a bot (or a player who left mid-game) plays automatically */
+  isAuto: (g, id) => isBot(id) || (g.auto || []).includes(id),
+  drive(g) {
+    clearTimeout(g._t);
+    if (g.phase !== 'play') return;
+    const uid = g.players[g.turn];
+    if (!this.isAuto(g, uid)) return;
+    g._t = setTimeout(() => {
+      if (g.phase !== 'play' || g.players[g.turn] !== uid) return;
+      if (!g.rolled) this.act(g, uid, { type: 'roll' });
+      else this.act(g, uid, { type: 'move', token: this.botPick(g, g.colors[uid]) });
+      if (g._tick) g._tick();
+    }, g.rolled ? 650 : 950);
+  },
+  takeover(g, id, users) {
+    if (g.phase !== 'play' || isBot(id)) return false;
+    const humans = g.players.filter((p) => p !== id && !isBot(p) && !(g.auto || []).includes(p) && users.has(p) && !g.winners.includes(p));
+    if (!humans.length) return false;
+    g.auto = [...(g.auto || []), id];
+    this.drive(g);
+    return true;
+  },
+  threat(g, color, idx) {
+    for (const [c, toks] of Object.entries(g.tokens)) {
+      if (c === color) continue;
+      for (const q of toks) { if (q < 0 || q > 50) continue; const d = (idx - (STARTS[c] + q) % 52 + 52) % 52; if (d >= 1 && d <= 6 && q + d <= 50) return true; }
+    }
+    return false;
+  },
+  botPick(g, color) {
+    const d = g.dice;
+    let best = g.movable[0], bs = -1e9;
+    for (const t of g.movable) {
+      const p = g.tokens[color][t], np = p < 0 ? 0 : p + d;
+      let s = np + Math.random() * 25;
+      if (np === 56) s += 1000; if (p < 0) s += 300; if (np > 50 && p <= 50) s += 150;
+      if (np <= 50) {
+        const idx = (STARTS[color] + np) % 52;
+        if (SAFE.has(idx)) s += 80;
+        else {
+          for (const [c, toks] of Object.entries(g.tokens)) if (c !== color) for (const q of toks) if (q >= 0 && q <= 50 && (STARTS[c] + q) % 52 === idx) s += 500 + q * 2;
+          if (this.threat(g, color, idx)) s -= 220;
+        }
+      }
+      if (p >= 0 && p <= 50) { const ci = (STARTS[color] + p) % 52; if (!SAFE.has(ci) && this.threat(g, color, ci)) s += 160; }
+      if (s > bs) { bs = s; best = t; }
+    }
+    return best;
+  },
+  act(g, uid, a, tick) {
+    if (tick) g._tick = tick;
+    const err = this.play(g, uid, a);
+    this.drive(g);
+    return err;
+  },
+  play(g, uid, a) {
     if (a.type === 'rematch') { this.start(g); return; }
     if (g.phase !== 'play') return 'The game is not running';
     if (g.players[g.turn] !== uid) return 'It is not your turn';
@@ -135,11 +208,16 @@ const ludo = {
     if (a.type === 'roll') {
       if (g.rolled) return 'Move a token first';
       g.dice = 1 + Math.floor(Math.random() * 6);
+      g.rollId = (g.rollId || 0) + 1;
       g.rolled = true;
       g.sixes = g.dice === 6 ? (g.sixes || 0) + 1 : 0;
-      if (g.sixes === 3) { g.log = 'Three sixes – turn lost'; this.next(g); return; }
+      if (g.sixes === 3) { g.log = 'Three sixes – turn lost'; const d = g.dice; this.next(g); g.lastDice = d; return; }
       g.movable = this.movableFor(g, color, g.dice);
-      if (!g.movable.length) { g.log = 'No moves possible'; const d = g.dice; this.next(g); g.lastDice = d; }
+      if (!g.movable.length) {
+        const d = g.dice; g.log = 'No moves possible';
+        if (d === 6) { g.dice = null; g.rolled = false; g.movable = []; } else this.next(g);
+        g.lastDice = d;
+      }
       return;
     }
     if (a.type === 'move') {
@@ -162,18 +240,19 @@ const ludo = {
         }
       }
       if (pos === 56) { bonus = true; g.log = 'Token reached home! 🏠'; }
+      g.lastDice = d;
       if (g.tokens[color].every((p) => p === 56) && !g.winners.includes(uid)) {
         g.winners.push(uid);
         if (!g.winner) g.winner = uid;
-        if (g.winners.length >= g.players.length - 1) { g.phase = 'over'; return; }
+        const humansLeft = g.players.filter((p) => !g.winners.includes(p) && !this.isAuto(g, p));
+        if (g.winners.length >= g.players.length - 1 || !humansLeft.length) { g.phase = 'over'; clearTimeout(g._t); return; }
         this.next(g); return;
       }
-      g.lastDice = d;
       if (bonus) { g.dice = null; g.rolled = false; g.movable = []; } else this.next(g);
       return;
     }
   },
-  view: (g) => ({ colors: g.colors, tokens: g.tokens, turn: g.turn, dice: g.dice ?? g.lastDice ?? null, rolled: g.rolled, movable: g.movable, winners: g.winners, log: g.log }),
+  view: (g) => ({ colors: g.colors, tokens: g.tokens, turn: g.turn, dice: g.dice ?? g.lastDice ?? null, rolled: g.rolled, movable: g.movable, winners: g.winners, log: g.log, auto: g.auto || [], rollId: g.rollId || 0 }),
 };
 
 /* ------------------------------------------------------------------ Draw & Guess */
@@ -341,4 +420,4 @@ const talk = {
 };
 
 const GAMES = { tictactoe, connect4, chess, ludo, draw, talk };
-module.exports = { GAMES, lobbyJoin, lobbyLeave };
+module.exports = { GAMES, lobbyJoin, lobbyLeave, lobbyBot, isBot, botName };
