@@ -84,7 +84,7 @@
         <div class="proline ${W.pro ? 'on' : ''}">${W.pro
           ? `<span class="crown">👑</span><div><b>Hoomie Pro</b><small>Active till ${new Date(W.proUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</small></div>`
           : `<div><b>Free plan</b><small>1 room a day · 2 people · ads</small></div><button class="primary" id="pPro">Get Pro · ₹${W.plan?.proPrice ?? 69}</button>`}</div>
-        <a class="ghost-btn block hidden" id="pAdmin" href="/admin">⚙️ Admin panel</a>
+        <a class="ghost-btn block hidden" id="pAdmin" href="https://hoomie.in/admin">⚙️ Admin panel</a>
         <button class="ghost-btn block" id="pAcct">${me.google ? '✓ Signed in with Google' : 'Sign in with Google (keep your account)'}</button>
       </section>
       <section data-p="friends" hidden>
@@ -132,7 +132,7 @@
     };
     $('#pPro', el)?.addEventListener('click', () => { el.remove(); window.HW.openPro(); });
     $('#pAcct', el).onclick = () => { el.remove(); window.HW.openWallet(); };
-    if (me.google) get('/api/admin/me').then((r) => { if (r.admin) $('#pAdmin', el)?.classList.remove('hidden'); }).catch(() => {});
+    fetch('/api/admin/me', { credentials: 'same-origin' }).then((r) => r.json()).then((r) => { if (r.admin) $('#pAdmin', el)?.classList.remove('hidden'); }).catch(() => {});
 
     // friends
     $('#pAdd', el).onsubmit = async (e) => {

@@ -7,7 +7,6 @@
 <title>Hoomie Admin</title>
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="/style.css">
-<script src="/wallet.js"></script>
 <style>
   body.admin { background: var(--bg, #140c16); color: #f4eef7; margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; }
   .awrap { max-width: 980px; margin: 0 auto; padding: 18px 16px 80px; }
@@ -45,13 +44,16 @@
   .msg { padding: 30px 16px; text-align: center; }
   .msg p { color: var(--muted, #b9a9c4); }
   .scroll { overflow-x: auto; }
+  .loginf { max-width: 320px; margin: 10px auto 0; display: flex; flex-direction: column; gap: 10px; }
+  .loginf input { padding: 12px 14px; border-radius: 10px; border: 1px solid #ffffff22; background: #00000030; color: #fff; font: inherit; }
+  .lerr { color: #ff6b81; min-height: 1em; margin: 0; }
   #atoasts { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
   #atoasts div { background: #2b1d36; border: 1px solid #ffffff22; padding: 10px 14px; border-radius: 12px; }
 </style>
 </head>
 <body class="admin">
 <div class="awrap">
-  <header class="ahead"><img src="/icons/mark.png" alt=""><h1>Hoomie Admin</h1><small id="who"></small></header>
+  <header class="ahead"><img src="/icons/mark.png" alt=""><h1>Hoomie Admin</h1><button class="abtn ghost sm" id="logout" hidden>Sign out</button></header>
   <div id="gate" class="acard msg">Loading…</div>
   <div id="panel" hidden>
     <section class="acard"><h2>Right now</h2><div class="stats" id="stats"></div></section>
@@ -85,6 +87,11 @@
     </section>
 
     <section class="acard">
+      <h2>Change admin password</h2>
+      <form class="aline" id="pwForm" autocomplete="off"><input type="password" id="pwOld" placeholder="Current password" autocomplete="current-password"><input type="password" id="pwNew" placeholder="New password (8+ characters)" autocomplete="new-password"><button class="abtn ghost">Change</button></form>
+    </section>
+
+    <section class="acard">
       <h2>Payments</h2>
       <div class="scroll"><table><thead><tr><th>When</th><th>Who</th><th>Amount</th><th>Days</th><th>Payment id</th></tr></thead><tbody id="pays"></tbody></table></div>
     </section>
@@ -96,24 +103,31 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const toast = (m) => { const t = document.createElement('div'); t.textContent = m; $('#atoasts').append(t); setTimeout(() => t.remove(), 3500); };
-  window.hoomieToast = toast;
-  const get = async (u) => { await HW.ensure(); return (await fetch(u, { headers: HW.headers() })).json(); };
+  const get = async (u) => (await fetch(u, { credentials: 'same-origin' })).json();
+  const post = async (u, body) => { const r = await fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); const j = await r.json().catch(() => ({})); if (r.status === 401 && j.login) { location.reload(); } return j; };
   const day = (t) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' }) : '–');
   let S = null;
 
   async function boot() {
     const me = await get('/api/admin/me');
-    $('#who').textContent = me.email || '';
     if (!me.admin) {
-      $('#gate').innerHTML = !me.signedIn
-        ? `<h2>Sign in to continue</h2><p>Use the Google account that is set as admin.</p><button class="abtn" id="gSign">Sign in with Google</button>`
-        : !me.setup
-          ? `<h2>Admin is not set up yet</h2><p>In Render → Environment add <b>ADMIN_EMAILS</b> = <b>${esc(me.email)}</b> and deploy again.</p>`
-          : `<h2>No admin access</h2><p>${esc(me.email)} is not an admin account.</p>`;
-      $('#gSign')?.addEventListener('click', () => HW.openWallet());
+      $('#gate').innerHTML = `<h2>Admin sign in</h2>
+        <form id="loginForm" class="loginf" autocomplete="on">
+          <input id="lUser" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+          <input id="lPass" type="password" placeholder="Password" autocomplete="current-password" required>
+          <button class="abtn">Sign in</button><p class="lerr" id="lErr"></p>
+        </form>${me.setup ? '' : '<p>The admin password is not set on the server yet.</p>'}`;
+      $('#loginForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const b = e.target.querySelector('button'); b.disabled = true;
+        const r = await post('/api/admin/login', { user: $('#lUser').value, pass: $('#lPass').value });
+        b.disabled = false;
+        if (r.ok) return boot();
+        $('#lErr').textContent = r.error || 'Could not sign in';
+      };
       return;
     }
-    $('#gate').style.display = 'none'; $('#panel').hidden = false;
+    $('#gate').style.display = 'none'; $('#panel').hidden = false; $('#logout').hidden = false;
     await load();
     users('');
   }
@@ -148,7 +162,7 @@
   };
   async function save(body, btn) {
     btn.disabled = true;
-    try { const r = await HW.api('/api/admin/settings', body); if (r.error) return toast(r.error); S = r.settings; renderApps(); toast('Saved ✓'); }
+    try { const r = await post('/api/admin/settings', body); if (r.error) return toast(r.error); S = r.settings; renderApps(); toast('Saved ✓'); }
     finally { btn.disabled = false; }
   }
   $('#savePlan').onclick = (e) => save({ plan: { proPrice: +$('#pPrice').value, proDays: +$('#pDays').value, freeRoomsPerDay: +$('#pRooms').value, freeMaxPeople: +$('#pPeople').value }, adsOn: $('#adsOn').checked }, e.target);
@@ -164,12 +178,19 @@
       <td><div class="aline"><button class="abtn sm" data-pro="${esc(u.id)}" data-days="30">+30 days Pro</button>${u.proUntil ? `<button class="abtn ghost sm" data-pro="${esc(u.id)}" data-days="0">Remove Pro</button>` : ''}</div></td></tr>`).join('') || '<tr><td colspan="5">No users found</td></tr>';
     $('#users').querySelectorAll('[data-pro]').forEach((b) => (b.onclick = async () => {
       if (b.dataset.days === '0' && !confirm('Remove Pro from this user?')) return;
-      const r = await HW.api('/api/admin/users/pro', { id: b.dataset.pro, days: +b.dataset.days });
+      const r = await post('/api/admin/users/pro', { id: b.dataset.pro, days: +b.dataset.days });
       if (r.error) return toast(r.error);
       toast('Done ✓'); users($('#uQ').value); load();
     }));
   }
   $('#uForm').onsubmit = (e) => { e.preventDefault(); users($('#uQ').value.trim()); };
+  $('#logout').onclick = async () => { await post('/api/admin/logout'); location.reload(); };
+  $('#pwForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await post('/api/admin/password', { old: $('#pwOld').value, pass: $('#pwNew').value });
+    if (r.error) return toast(r.error);
+    $('#pwOld').value = ''; $('#pwNew').value = ''; toast('Password changed ✓');
+  };
   boot().catch(() => { $('#gate').textContent = 'Could not load – check your internet and reload.'; });
 })();
 </script>
