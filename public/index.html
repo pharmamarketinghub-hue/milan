@@ -15,6 +15,7 @@
 <meta name="monetag" content="951c2ef804bc824105153cb94a540386">
 <script src="/wallet.js"></script>
 <script src="/ads.js" defer></script>
+<script src="/social.js" defer></script>
 </head>
 <body class="home">
 
@@ -76,7 +77,7 @@
   <header class="apphead">
     <div class="brandrow"><img src="/icons/mark.png" alt=""><b>Hoomie</b></div>
     <span id="tokSlot"></span>
-    <button class="avatar-btn" id="meBtn" title="Change name"></button>
+    <button class="avatar-btn" id="meBtn" title="Profile & friends"></button>
   </header>
   <div class="startcard">
     <div class="heroart" aria-hidden="true"><img class="h1" src="/art3d/clapper.webp" alt="" loading="lazy"><img class="h2" src="/art3d/popcorn.webp" alt="" loading="lazy"><img class="h3" src="/art3d/tickets.webp" alt="" loading="lazy"></div>
@@ -221,7 +222,7 @@
   const S = (k, v) => { try { localStorage.setItem('hoomie.' + k, JSON.stringify(v)); } catch {} };
   const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 3500); };
   window.hoomieToast = toast;
-  $('#tokSlot').replaceWith(window.HW.chip());
+  $('#tokSlot').remove(); // one profile button only (see social.js)
   // plan line under "Create Room": what the free plan allows, or the Pro badge
   const planHint = (m) => { const el = $('#planHint'); if (!el || !m) return; el.innerHTML = m.pro ? '👑 Pro · unlimited rooms · up to 12 people · no ads' : `Free: ${m.plan.freeRoomsLeft ? 'your 1 free room today' : 'today’s free room is used'} · ${m.plan.freeMaxPeople} people · <b>Get Pro ₹${m.plan.proPrice}</b>`; };
   window.HW.onChange(planHint); planHint(window.HW.me);
@@ -278,15 +279,15 @@
     const n = $('#nameIn').value.trim();
     if (!n) return $('#nameIn').focus();
     S('name', n.slice(0, 24));
+    window.HW?.api?.('/api/profile', { name: n.slice(0, 24) }).then(() => window.HS?.load()).catch(() => {});
     renderHome(); show('sHome', false);
   };
-  $('#meBtn').onclick = () => { $('#nameIn').value = L('name', ''); show('sStart'); };
+  // #meBtn = the one profile button (photo/initial, Pro crown, friend badge) – social.js opens the Profile sheet
 
   // ---------- home ----------
   function initials(n) { return ((n || '?').trim()[0] || '?').toUpperCase(); }
   function renderHome() {
     renderMeet();
-    $('#meBtn').textContent = initials(L('name', ''));
     if (isApp || !/Android/i.test(navigator.userAgent)) $('#appCta').classList.add('hidden');
     if (!isApp && !/Android/i.test(navigator.userAgent)) $('#appCta').classList.remove('hidden');
     const list = L('recent', []);

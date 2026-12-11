@@ -107,7 +107,8 @@
   }
 
   function doJoin() {
-    socket.emit('join', { roomId, name: S.name, key: roomKey }, async (res) => {
+    let myPic = null; try { myPic = JSON.parse(localStorage.getItem('hoomie.pic') || 'null'); } catch {}
+    socket.emit('join', { roomId, name: S.name, key: roomKey, pic: myPic }, async (res) => {
       if (res?.error) {
         toast(res.error, 'err');
         $('#joinModal').classList.remove('hidden');
@@ -1026,8 +1027,8 @@
       el.classList.toggle('novideo', !hasVideo);
       el.classList.toggle('me', me);
       const av = el.querySelector('.avatar span');
-      av.textContent = ((u.name || '?').trim()[0] || '?').toUpperCase();
-      av.style.background = avatarBg(u.name || '?');
+      av.textContent = u.pic ? '' : ((u.name || '?').trim()[0] || '?').toUpperCase();
+      av.style.background = u.pic ? `#222 url("${u.pic}") center/cover` : avatarBg(u.name || '?');
       el.querySelector('.tname').textContent = (id === S.hostId ? '👑 ' : '') + u.name + (me ? ' (You)' : '') + (u.mic ? ' 🎤' : ' 🔇');
       watchLevel(id, stream, el);
     }
@@ -1090,7 +1091,7 @@
     const url = inviteUrl();
     const name = S.meta?.name || 'Hoomie Room';
     $('#iName').textContent = name;
-    $('#iMeta').textContent = `👤 ${S.users.size}/12 joined` + (S.meta?.private ? ' · 🔒 Private' : '');
+    $('#iMeta').textContent = `👤 ${S.users.size}/${S.meta?.maxPeople || 12} joined` + (S.meta?.private ? ' · 🔒 Private' : '');
     $('#iLink').textContent = url.replace(/^https?:\/\//, '');
     $('#iCode').textContent = fmtCode(roomId);
     $('#iPin').textContent = roomKey; $('#iPinWrap').classList.toggle('hidden', !roomKey);

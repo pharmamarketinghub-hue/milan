@@ -1109,3 +1109,46 @@ body.split .tiles, body.theater .tiles, body.theater .dock, body.split .dock { b
 .procmp th, .procmp td { padding: 9px 6px; text-align: center; border-bottom: 1px solid #ffffff14; }
 .procmp td:first-child, .procmp th:first-child { text-align: left; color: var(--muted, #b9a9c4); }
 .procmp th:last-child, .procmp td:last-child { color: var(--gold, #ffc24b); }
+
+/* ---- profile button + Profile & Friends sheet ---- */
+.avatar-btn.profbtn { position: relative; width: 40px; height: 40px; padding: 0; border-radius: 50%; overflow: visible; background: transparent; border: 0; }
+.avatar-btn.profbtn.pro .sav { box-shadow: 0 0 0 2px #ffc24b; }
+.sav { display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; color: #fff; font-weight: 800; background: #2b1d36; }
+.sav img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sav b { font-size: .45em; line-height: 1; }
+.sav[style*="96px"] b { font-size: 40px; } .sav[style*="38px"] b, .sav[style*="40px"] b { font-size: 17px; } .sav[style*="44px"] b, .sav[style*="42px"] b { font-size: 18px; } .sav[style*="34px"] b { font-size: 15px; }
+.profbtn .pcrown { position: absolute; top: -10px; right: -6px; font-style: normal; font-size: 14px; filter: drop-shadow(0 1px 2px #0008); }
+.profbtn .pbadge { position: absolute; bottom: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--red, #f0203a); color: #fff; font: 700 11px/18px system-ui; font-style: normal; text-align: center; border: 2px solid var(--bg, #140c16); }
+.socsheet .wscard { text-align: left; }
+.ptabs { display: flex; gap: 6px; background: #ffffff0d; padding: 4px; border-radius: 12px; margin: 4px 0 14px; }
+.ptabs button { flex: 1; padding: 9px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-weight: 700; opacity: .7; cursor: pointer; }
+.ptabs button.on { background: var(--panel2, #2b1d36); opacity: 1; }
+.ptabs .dot { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; margin-left: 4px; font-style: normal; background: var(--red, #f0203a); color: #fff; border-radius: 9px; padding: 0 5px; font-size: 11px; vertical-align: 1px; }
+.pphoto { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 12px; }
+.pphotobtn { position: relative; cursor: pointer; }
+.pphotobtn .pcam { position: absolute; right: -2px; bottom: 2px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--red, #f0203a); font-size: 15px; border: 3px solid var(--panel, #21152a); }
+.pfield { display: flex; flex-direction: column; gap: 5px; margin: 0 0 12px; }
+.pfield > span { font-size: 13px; color: var(--muted, #b9a9c4); }
+.pfield input, .unamebox input, .addfriend input { width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 12px; border: 1px solid #ffffff1f; background: #0000002e; color: inherit; font: inherit; }
+.unamebox { position: relative; flex: 1; }
+.unamebox b { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); opacity: .6; }
+.unamebox input { padding-left: 30px; }
+.pfield small.ok { color: #4ade80; } .pfield small.bad { color: #ff6b81; }
+.socsheet .proline { margin: 14px 0 10px; }
+.addfriend { display: flex; gap: 8px; margin-bottom: 6px; }
+.addfriend .primary { padding: 0 18px; }
+.psub { margin: 16px 0 8px; font-size: 14px; color: var(--muted, #b9a9c4); font-weight: 700; }
+.frow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #ffffff10; }
+.frow.pending { opacity: .65; }
+.fmeta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fmeta b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fmeta small { color: var(--muted, #b9a9c4); font-size: 12px; }
+.frow .small, .invpop .small { padding: 7px 12px; font-size: 13px; border-radius: 10px; }
+.socsheet .empty { margin: 10px 0; }
+.invpop { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 9999; width: min(420px, calc(100vw - 20px)); display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--panel, #21152a); border: 1px solid #ffc24b55; box-shadow: 0 12px 40px #000a; animation: invin .35s ease; }
+@keyframes invin { from { transform: translate(-50%, -20px); opacity: 0; } }
+#friendInvite { margin-bottom: 10px; }
+.finv { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 8px; }
+.fchip { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; color: inherit; font: inherit; font-size: 12px; cursor: pointer; min-width: 56px; }
+.fchip.sent { opacity: .55; }
+.fchip.sent::after { content: '✓ sent'; font-size: 11px; color: #4ade80; }
