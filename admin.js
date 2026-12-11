@@ -1,6 +1,16 @@
-// Hoomie admin: plans & prices, ads on/off, web apps for everyone, users (search, give/take Pro), payments, live stats.
-// Admins = Google accounts whose email is in ADMIN_EMAILS (Render → Environment, comma separated).
+// Hoomie admin (hoomie.in/admin): plans & prices, ads on/off, web apps for everyone, users (search, give/take Pro), payments, live stats.
+// Sign-in: username + password. The username is ADMIN_USER (default "sahilvyn"); the password is kept only as a
+// salted scrypt hash – in ADMIN_PASS_HASH (Render → Environment) or, once changed from the panel, in the settings store.
 const path = require('path');
+const crypto = require('crypto');
+const scrypt = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
+const makeHash = (pw) => { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + scrypt(pw, salt); };
+const checkHash = (pw, stored) => {
+  const [salt, want] = String(stored || '').split(':');
+  if (!salt || !want || want.length !== 64) return false;
+  const got = Buffer.from(scrypt(pw, salt), 'hex'), w = Buffer.from(want, 'hex');
+  return got.length === w.length && crypto.timingSafeEqual(got, w);
+};
 
 const DEFAULT_APPS = [
   { id: 'yt', name: 'YouTube', url: 'https://www.youtube.com' },
@@ -23,15 +33,59 @@ const cleanApp = (x, i) => { const url = normUrl(x?.url); if (!url) return null;
 
 module.exports = function setupAdmin({ app, wallet, needAcct, wrap, rooms, io }) {
   const settings = { webApps: DEFAULT_APPS, adsOn: true };
-  const admins = () => (process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  const isAdmin = (a) => !!(a && a.googleSub && a.email && admins().includes(String(a.email).toLowerCase()));
-  const needAdmin = (fn) => needAcct(async (req, res, a) => (isAdmin(a) ? fn(req, res, a) : res.status(403).json({ error: 'Admins only' })));
+  /* ---------- username + password sign-in, kept in a signed HttpOnly cookie for 12 hours ---------- */
+  const ADMIN_USER = () => (process.env.ADMIN_USER || 'sahilvyn').trim().toLowerCase();
+  let passHash = null; // from the settings store once changed in the panel
+  const currentHash = () => passHash || process.env.ADMIN_PASS_HASH || '';
+  const COOKIE = 'hm_adm', TTL = 12 * 3600000;
+  const sign = (exp) => crypto.createHmac('sha256', 'hoomie-admin|' + currentHash()).update('adm|' + exp).digest('hex');
+  const tokenOk = (t) => {
+    const [exp, sig] = String(t || '').split('.');
+    if (!currentHash() || !exp || !sig || Number(exp) < Date.now()) return false;
+    const want = sign(exp);
+    return sig.length === want.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want));
+  };
+  const cookieOf = (req) => (String(req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '=')) || '').slice(COOKIE.length + 1);
+  const isAdminReq = (req) => tokenOk(decodeURIComponent(cookieOf(req)));
+  const setCookie = (res, val, maxAge) => res.set('Set-Cookie', `${COOKIE}=${encodeURIComponent(val)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${Math.floor(maxAge / 1000)}`);
+  const needAdmin = (fn) => wrap(async (req, res) => (isAdminReq(req) ? fn(req, res, { email: 'admin' }) : res.status(401).json({ error: 'Please sign in again', login: true })));
+  const fails = new Map(); // ip -> [times]
+  const ipOf = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  app.post('/api/admin/login', wrap(async (req, res) => {
+    const ip = ipOf(req), now = Date.now();
+    const f = (fails.get(ip) || []).filter((t) => now - t < 15 * 60000);
+    if (f.length >= 8) return res.status(429).json({ error: 'Too many wrong tries – wait 15 minutes' });
+    const user = String(req.body?.user || '').trim().toLowerCase(), pass = String(req.body?.pass || '');
+    if (!currentHash()) return res.status(503).json({ error: 'Admin password is not set up on the server yet (ADMIN_PASS_HASH)' });
+    if (user !== ADMIN_USER() || !checkHash(pass, currentHash())) {
+      f.push(now); fails.set(ip, f); if (fails.size > 5000) fails.clear();
+      await new Promise((r) => setTimeout(r, 600));
+      return res.status(401).json({ error: 'Wrong username or password' });
+    }
+    fails.delete(ip);
+    const exp = now + TTL;
+    setCookie(res, exp + '.' + sign(exp), TTL);
+    console.log('admin signed in from', ip);
+    res.json({ ok: true });
+  }));
+  app.post('/api/admin/logout', (req, res) => { setCookie(res, '', 0); res.json({ ok: true }); });
+  app.post('/api/admin/password', needAdmin(async (req, res) => {
+    const { old, pass } = req.body || {};
+    if (!checkHash(String(old || ''), currentHash())) return res.status(400).json({ error: 'Current password is wrong' });
+    if (String(pass || '').length < 8) return res.status(400).json({ error: 'New password: at least 8 characters' });
+    passHash = makeHash(pass);
+    await wallet.metaSet('adminPass', passHash);
+    const exp = Date.now() + TTL;
+    setCookie(res, exp + '.' + sign(exp), TTL); // the old sessions stop working, this one stays signed in
+    res.json({ ok: true });
+  }));
 
   // load saved settings once at start
   (async () => {
     try {
       const s = await wallet.metaGet('settings');
       if (s) applySettings(s, false);
+      passHash = (await wallet.metaGet('adminPass')) || null;
     } catch (e) { console.error('settings load', e.message); }
   })();
   function applySettings(s, strict = true) {
@@ -68,7 +122,7 @@ module.exports = function setupAdmin({ app, wallet, needAcct, wrap, rooms, io })
 
   /* ---------- admin ---------- */
   app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
-  app.get('/api/admin/me', needAcct(async (req, res, a) => res.json({ admin: isAdmin(a), signedIn: !!a.googleSub, email: a.email || '', setup: admins().length > 0 })));
+  app.get('/api/admin/me', (req, res) => res.json({ admin: isAdminReq(req), setup: !!currentHash() }));
   app.get('/api/admin/overview', needAdmin(async (req, res) => {
     const live = [...rooms.values()];
     res.json({
@@ -96,7 +150,7 @@ module.exports = function setupAdmin({ app, wallet, needAcct, wrap, rooms, io })
     else if (days === 0) await wallet.setFields(id, { proUntil: 0 });
     else return res.status(400).json({ error: 'Days: 1–3650, or 0 to remove Pro' });
     const r = await wallet.get(id);
-    console.log(`admin ${a.email} set Pro for ${id}: ${days} days`);
+    console.log(`admin set Pro for ${id}: ${days} days`);
     res.json({ ok: true, proUntil: (r.proUntil || 0) > Date.now() ? r.proUntil : null });
   }));
 
