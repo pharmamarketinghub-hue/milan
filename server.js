@@ -35,7 +35,7 @@ const appOrigin = (req) => {
   return 'https://app.' + h.replace(/^www\./, '');
 };
 const SITE_DIR = path.join(__dirname, 'site');
-const sitePages = { '/': 'index.html', '/download': 'download.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/contact': 'contact.html', '/about': 'index.html' };
+const sitePages = { '/': 'index.html', '/download': 'download.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/contact': 'contact.html', '/pricing': 'pricing.html', '/refund': 'refund.html', '/about': 'index.html' };
 const fsP = require('fs');
 function renderSite(file, req) {
   let html = fsP.readFileSync(path.join(SITE_DIR, file), 'utf8');
@@ -46,7 +46,12 @@ function renderSite(file, req) {
     .replace(/{{ADSENSE_CLIENT}}/g, client)
     .replace(/{{AD_SLOT_1}}/g, process.env.ADSENSE_SLOT_1 || '')
     .replace(/{{AD_SLOT_2}}/g, process.env.ADSENSE_SLOT_2 || '')
-    .replace(/{{YEAR}}/g, String(new Date().getFullYear()));
+    .replace(/{{YEAR}}/g, String(new Date().getFullYear()))
+    .replace(/{{PRO_PRICE}}/g, String(wallet.plan.proPrice))
+    .replace(/{{PRO_DAYS}}/g, String(wallet.plan.proDays))
+    .replace(/{{FREE_PEOPLE}}/g, String(wallet.plan.freeMaxPeople))
+    .replace(/{{FREE_ROOMS}}/g, String(wallet.plan.freeRoomsPerDay))
+    .replace(/{{PRO_PEOPLE}}/g, String(MAX_USERS));
   // Monetag vignette banner: website pages only (never the web app, rooms or Android app); not on the download page
   const mz = process.env.MONETAG_ZONE === undefined ? '12465430' : process.env.MONETAG_ZONE;
   if (mz && mz !== 'off' && file !== 'download.html') {
@@ -127,7 +132,7 @@ app.use((req, res, next) => {
     return res.type('text/plain').send(c ? `google.com, ${c}, DIRECT, f08c47fec0942fa0\n` : '');
   }
   if (req.path === '/robots.txt') return res.type('text/plain').send('User-agent: *\nAllow: /\nSitemap: https://hoomie.in/sitemap.xml\n');
-  if (req.path === '/sitemap.xml') return res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['', 'download', 'blog', ...(fsP.existsSync(path.join(SITE_DIR, 'blog')) ? fsP.readdirSync(path.join(SITE_DIR, 'blog')).filter((f) => f.endsWith('.html') && f !== 'index.html').map((f) => 'blog/' + f.slice(0, -5)) : []), 'privacy', 'terms', 'contact'].map((p) => `<url><loc>https://hoomie.in/${p}</loc></url>`).join('')}</urlset>`);
+  if (req.path === '/sitemap.xml') return res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['', 'download', 'blog', ...(fsP.existsSync(path.join(SITE_DIR, 'blog')) ? fsP.readdirSync(path.join(SITE_DIR, 'blog')).filter((f) => f.endsWith('.html') && f !== 'index.html').map((f) => 'blog/' + f.slice(0, -5)) : []), 'pricing', 'refund', 'privacy', 'terms', 'contact'].map((p) => `<url><loc>https://hoomie.in/${p}</loc></url>`).join('')}</urlset>`);
   // Monetag site verification file (website only; the web app keeps its own /sw.js)
   if (req.path === '/sw.js') return res.type('application/javascript').sendFile(path.join(SITE_DIR, 'monetag-sw.js'));
   if (req.path === '/apk') return res.redirect(302, APK_URL);
