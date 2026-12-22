@@ -44,6 +44,8 @@ if (!m.includes('android:scheme="hoomie"')) m = m.replace(/(<activity[\s\S]*?Mai
 // Picture-in-picture: Hoomie floats over other apps while you share your screen
 if (!m.includes('supportsPictureInPicture')) m = m.replace(/<activity([^>]*?)android:name="([^"]*MainActivity)"/, '<activity$1android:name="$2" android:supportsPictureInPicture="true" android:resizeableActivity="true"');
 if (!m.includes('hardwareAccelerated')) m = m.replace('<application', '<application android:hardwareAccelerated="true"');
+// more memory for big movie files
+if (!m.includes('largeHeap')) m = m.replace('<application', '<application android:largeHeap="true"');
 fs.writeFileSync(mf, m);
 
 // Gradle: deps + fixed signing key (so updates install over the old app)
