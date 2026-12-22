@@ -17,8 +17,8 @@ module.exports = function setupPro({ app, wallet, needAcct, wrap }) {
 
   // 1) the page asks for an order
   app.post('/api/pro/order', needAcct(async (req, res, a) => {
-    if (!payOn()) return res.status(503).json({ error: 'Payments are being set up – Pro will be available very soon.' });
-    if (!a.googleSub) return res.status(400).json({ error: 'Sign in with Google first, so Pro stays with you on every device.', needLogin: true });
+    if (!payOn()) return res.status(503).json({ error: 'Payments are being set up – this will be available very soon.' });
+    if (!a.googleSub) return res.status(400).json({ error: 'Sign in with Google first, so your unlocked features stay with you on every device.', needLogin: true });
     const r = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from(KEY_ID() + ':' + KEY_SECRET()).toString('base64') },

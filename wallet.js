@@ -185,7 +185,7 @@ async function useRoom(a) {
   if (isPro(a)) return { ok: true };
   const fresh = (await get(a._id)) || a;
   const n = roomsToday(fresh);
-  if (n >= plan.freeRoomsPerDay) return { error: `Free plan: ${plan.freeRoomsPerDay} room${plan.freeRoomsPerDay > 1 ? 's' : ''} a day – today’s free room${plan.freeRoomsPerDay > 1 ? 's are' : ' is'} used. Get Hoomie Pro (₹${plan.proPrice}) for unlimited rooms, or come back tomorrow.`, needPro: true };
+  if (n >= plan.freeRoomsPerDay) return { error: `Free plan: ${plan.freeRoomsPerDay} room${plan.freeRoomsPerDay > 1 ? 's' : ''} a day – today’s free room${plan.freeRoomsPerDay > 1 ? 's are' : ' is'} used. Unlock all features (₹${plan.proPrice}) for unlimited rooms, or come back tomorrow.`, needPro: true };
   await setFields(a._id, { roomDay: istDay(), roomCount: n + 1 });
   return { ok: true };
 }

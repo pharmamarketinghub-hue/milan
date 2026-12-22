@@ -650,7 +650,7 @@ io.on('connection', (socket) => {
     if (room) return cb({ error: 'Already joined' });
     if (r.private && String(key || '') !== String(r.key)) return cb({ error: key ? 'Wrong PIN – ask the host for the room PIN.' : 'This room has a PIN – ask the host for it.', needPin: true });
     if (r.users.size >= MAX_USERS) return cb({ error: `Room is full (max ${MAX_USERS} people)` });
-    if (!r.pro && r.users.size >= wallet.FREE_MAX_PEOPLE) return cb({ error: `This free room is full – free rooms are for ${wallet.FREE_MAX_PEOPLE} people. With Hoomie Pro the host can bring up to ${MAX_USERS}.`, needPro: true });
+    if (!r.pro && r.users.size >= wallet.FREE_MAX_PEOPLE) return cb({ error: `This free room is full – free rooms are for ${wallet.FREE_MAX_PEOPLE} people. With all features unlocked the host can bring up to ${MAX_USERS}.`, needPro: true });
     rooms.set(roomId, r);
     if (r.cleanup) {
       clearTimeout(r.cleanup);
