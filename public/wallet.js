@@ -165,8 +165,8 @@
       ${reason ? `<p class="wsreason">${reason}</p>` : ''}
       <h3 class="wstitle">Your account</h3>
       ${me?.pro
-        ? `<div class="proline on"><span class="crown">👑</span><div><b>Hoomie Pro</b><small>Active till ${new Date(me.proUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small></div></div>`
-        : `<div class="proline"><div><b>Free plan</b><small>${me?.plan?.freeRoomsPerDay ?? 1} room a day · ${me?.plan?.freeMaxPeople ?? 2} people · with ads</small></div><button class="primary" id="wsPro">Get Pro · ₹${me?.plan?.proPrice ?? 69}</button></div>`}
+        ? `<div class="proline on"><span class="crown">👑</span><div><b>All features unlocked</b><small>Till ${new Date(me.proUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small></div></div>`
+        : `<div class="proline"><div><b>Free plan</b><small>${me?.plan?.freeRoomsPerDay ?? 1} room a day · ${me?.plan?.freeMaxPeople ?? 2} people · with ads</small></div><button class="primary" id="wsPro">Unlock all · ₹${me?.plan?.proPrice ?? 69}</button></div>`}
       <div class="wsacct" id="wsAcct"></div>
     </div>`;
     document.body.appendChild(el);
@@ -196,15 +196,16 @@
     el.innerHTML = `<div class="wsbg"></div><div class="wscard">
       <div class="wsgrab"></div>
       ${reason ? `<p class="wsreason">${reason}</p>` : ''}
-      <div class="prohead"><span class="crown big">👑</span><h3>Hoomie Pro</h3><p><b>₹${price}</b> for ${days} days</p></div>
-      <table class="procmp"><thead><tr><th></th><th>Free</th><th>Pro</th></tr></thead><tbody>
+      <div class="prohead"><span class="crown big">👑</span><h3>Unlock all of Hoomie</h3><p><b>₹${price}</b> for ${days} days</p></div>
+      <table class="procmp"><thead><tr><th></th><th>Free</th><th>Unlocked</th></tr></thead><tbody>
         <tr><td>Rooms</td><td>1 a day</td><td><b>Unlimited</b></td></tr>
         <tr><td>People in a room</td><td>2</td><td><b>Up to 12</b></td></tr>
         <tr><td>Screen share quality</td><td>HD</td><td><b>Ultra · 60fps</b></td></tr>
         <tr><td>Ads</td><td>Yes</td><td><b>No ads</b></td></tr>
+        <tr><td>Movie file stream</td><td>HD · logo on</td><td><b>Full HD · logo off</b></td></tr>
         <tr><td>Room waits after everyone leaves</td><td>5 hours</td><td><b>24 hours</b></td></tr>
       </tbody></table>
-      <button class="primary big block" id="proBuy">${me?.pro ? `Add ${days} more days · ₹${price}` : `Get Pro · ₹${price}`}</button>
+      <button class="primary big block" id="proBuy">${me?.pro ? `Add ${days} more days · ₹${price}` : `Unlock all · ₹${price}`}</button>
       <small class="muted center block">One-time payment by UPI, card or net banking. No auto-renewal.</small>
     </div>`;
     document.body.appendChild(el);
@@ -214,9 +215,9 @@
   }
   async function buyPro(btn, close) {
     if (!proCfg) proCfg = await fetch('/api/pro').then((r) => r.json()).catch(() => ({}));
-    if (!proCfg.payOn) return toast('Payments are being set up – Pro will be available very soon.');
+    if (!proCfg.payOn) return toast('Payments are being set up – this will be available very soon.');
     if (!me?.google) {
-      if (await googleOn()) { toast('Sign in with Google first, so Pro stays with you on every device'); setTimeout(loginGoogle, 900); }
+      if (await googleOn()) { toast('Sign in with Google first, so your unlocked features stay with you on every device'); setTimeout(loginGoogle, 900); }
       return;
     }
     // Inside the Android app, UPI apps open better from the browser: pay on app.hoomie.in with the same Google account
@@ -224,7 +225,7 @@
       const url = location.origin + '/?pro=1';
       const NS = window.Capacitor?.Plugins?.ScreenShare;
       if (NS?.openBrowser) NS.openBrowser({ url }).catch(() => window.open(url, '_blank')); else window.open(url, '_blank');
-      return toast('Pay in the browser with the same Google account – Pro turns on here too');
+      return toast('Pay in the browser with the same Google account – everything unlocks here too');
     }
     btn.disabled = true; const old = btn.textContent; btn.textContent = 'Opening payment…';
     try {
@@ -233,14 +234,14 @@
       await loadScript('https://checkout.razorpay.com/v1/checkout.js');
       const rz = new window.Razorpay({
         key: o.keyId, order_id: o.orderId, amount: o.amount, currency: o.currency,
-        name: 'Hoomie Pro', description: `${me?.plan?.proDays ?? 30} days of Hoomie Pro`,
+        name: 'Hoomie', description: `All features for ${me?.plan?.proDays ?? 30} days`,
         prefill: { name: o.name || '', email: o.email || '' }, theme: { color: '#f0203a' },
         handler: async (resp) => {
           const v = await api('/api/pro/verify', resp);
           if (v.error) return toast(v.error);
           await refresh();
           close?.();
-          toast('👑 Welcome to Hoomie Pro! Ads are off and your rooms are unlimited.');
+          toast('👑 Everything is unlocked! Ads are off and your rooms are unlimited.');
           setTimeout(() => location.reload(), 1500);
         },
       });

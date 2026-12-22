@@ -69,6 +69,8 @@
       <video id="fileVideo" class="hidden" playsinline></video>
       <video id="liveVideo" class="hidden" playsinline autoplay></video>
       <video id="streamVideo" class="hidden" playsinline controls></video>
+      <div id="hostSub" class="hostsub hidden"></div>
+      <div id="fileTools" class="filetools hidden"><button id="subBtn" type="button">CC Subtitles</button><button id="logoBtn" type="button">Logo: on</button></div>
       <canvas id="doodle" class="doodle"></canvas>
 
       <div class="tiles" id="tiles"></div>
@@ -178,7 +180,7 @@
         <label for="quality" class="muted small">Screen share quality</label>
         <select id="quality">
           <option value="hd">HD (recommended)</option>
-          <option value="ultra">Ultra – 60fps 👑 Pro</option>
+          <option value="ultra">Ultra – 60fps 👑</option>
           <option value="saver">Data saver – slow internet</option>
         </select>
       </div>
@@ -246,6 +248,7 @@
 <div id="boothOv" class="boothov hidden"><div id="boothTxt"></div></div>
 <div id="voicePill" class="voicepill hidden"><i></i> Recording <b id="voiceTime">0:00</b><small>let go to send · slide away to cancel</small></div>
 <input type="file" id="pickStreamFile" accept="video/*,audio/*,.mkv" hidden>
+<input type="file" id="pickSubs" accept=".srt,.vtt,text/vtt,application/x-subrip" hidden>
 <div id="memorySheet" class="sheet-wrap hidden">
   <div class="sheet">
     <div class="grab"></div>

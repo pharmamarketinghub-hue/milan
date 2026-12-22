@@ -82,8 +82,8 @@
         <label class="pfield"><span>Username</span><div class="unamebox"><b>@</b><input id="pUname" maxlength="20" value="${esc(me.uname)}" placeholder="pick a username" autocapitalize="off" autocomplete="off" spellcheck="false"></div><small id="pUnameMsg" class="muted">Friends add you with this</small></label>
         <button class="primary big block" id="pSave">Save</button>
         <div class="proline ${W.pro ? 'on' : ''}">${W.pro
-          ? `<span class="crown">👑</span><div><b>Hoomie Pro</b><small>Active till ${new Date(W.proUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</small></div>`
-          : `<div><b>Free plan</b><small>1 room a day · 2 people · ads</small></div><button class="primary" id="pPro">Get Pro · ₹${W.plan?.proPrice ?? 69}</button>`}</div>
+          ? `<span class="crown">👑</span><div><b>All features unlocked</b><small>Till ${new Date(W.proUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</small></div>`
+          : `<div><b>Free plan</b><small>1 room a day · 2 people · ads</small></div><button class="primary" id="pPro">Unlock all · ₹${W.plan?.proPrice ?? 69}</button>`}</div>
         <a class="ghost-btn block hidden" id="pAdmin" href="https://hoomie.in/admin">⚙️ Admin panel</a>
         <button class="ghost-btn block" id="pAcct">${me.google ? '✓ Signed in with Google' : 'Sign in with Google (keep your account)'}</button>
       </section>

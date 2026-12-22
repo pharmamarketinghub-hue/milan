@@ -966,39 +966,152 @@
   }
 
   /* ---------------- file stream (only you have the file) ---------------- */
+  // The movie is never read into memory: the browser plays it straight from the file, and each
+  // frame is drawn (scaled down) onto a canvas that is sent to everyone. Big 4K/MKV files used to
+  // crash phones because the full-size picture was captured; now the picture is at most 1080p
+  // (720p on phones on the free plan) and the sound goes through WebAudio.
+  const paid = () => !!window.HW?.me?.pro;
+  const markImg = new Image(); markImg.src = '/icons/mark.png';
+  const FS = { subs: null, logo: true }; // subtitles cues + logo on/off (paid can turn the logo off)
+  const fileCap = () => {
+    const phone = isNativeApp() || isMobileWeb();
+    if (S.quality === 'saver') return { w: 854, h: 480, fps: 24 };
+    if (paid()) return phone ? { w: 1920, h: 1080, fps: 30 } : { w: 1920, h: 1080, fps: S.quality === 'ultra' ? 60 : 30 };
+    return phone ? { w: 1280, h: 720, fps: 30 } : { w: 1920, h: 1080, fps: 30 };
+  };
+  function parseSubs(text) {
+    const cues = [];
+    const t2s = (t) => { const m = t.trim().replace(',', '.').match(/(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)/); return m ? (+(m[1] || 0)) * 3600 + +m[2] * 60 + +m[3] : NaN; };
+    for (const block of text.replace(/\r/g, '').split(/\n\s*\n/)) {
+      const lines = block.split('\n').filter((l) => l.trim());
+      const i = lines.findIndex((l) => l.includes('-->'));
+      if (i < 0) continue;
+      const [a, b] = lines[i].split('-->');
+      const start = t2s(a), end = t2s(b.split(' ').filter(Boolean)[0] || '');
+      const txt = lines.slice(i + 1).join('\n').replace(/<[^>]+>/g, '').replace(/\{[^}]+\}/g, '').trim();
+      if (txt && start < end) cues.push({ start, end, txt });
+    }
+    return cues.sort((x, y) => x.start - y.start);
+  }
+  function drawSubs(ctx, W, H, t) {
+    const cue = FS.subs?.find((c) => t >= c.start && t <= c.end);
+    if (!cue) return;
+    const fs = Math.round(H * 0.052);
+    ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fs * 0.16); ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.fillStyle = '#fff';
+    const lines = cue.txt.split('\n').slice(-3);
+    lines.forEach((l, i) => { const y = H - H * 0.06 - (lines.length - 1 - i) * fs * 1.2; ctx.strokeText(l, W / 2, y, W * 0.92); ctx.fillText(l, W / 2, y, W * 0.92); });
+  }
+  // a tiny worker keeps the frames coming while Hoomie is in the background / PiP (page timers get throttled there)
+  let tickWorker = null;
+  const tickSrc = 'let h;onmessage=(e)=>{clearInterval(h);if(e.data>0)h=setInterval(()=>postMessage(0),e.data)}';
   async function startFileStream(f) {
     if (S.live && S.live.from !== S.me && !canControl()) return toast('Someone else is sharing right now.');
     if (local.screen) stopScreen(true);
     if (local.file) stopFileStream(true);
     const el = $('#streamVideo');
+    el.preload = 'auto';
     el.src = URL.createObjectURL(f);
     el.volume = volume;
-    try { await el.play(); } catch { toast('This file can’t play in the browser. Try an MP4 (H.264) file.', 'err'); return; }
-    const cap = el.captureStream ? el.captureStream() : el.mozCaptureStream?.();
-    if (!cap) return toast('This browser can’t stream files. Please use Chrome.', 'err');
-    if (!cap.getTracks().length) await new Promise((r) => { cap.addEventListener('addtrack', r, { once: true }); setTimeout(r, 1500); });
-    cap.getVideoTracks().forEach((t) => (t.contentHint = 'motion'));
-    cap.addEventListener('addtrack', (e) => {
-      if (local.file !== cap) return;
-      for (const p of peers.values()) addTrackTo(p, e.track, cap, 'file');
+    const ok = await new Promise((r) => {
+      const done = (v) => { el.removeEventListener('loadedmetadata', y); el.removeEventListener('error', n); clearTimeout(tm); r(v); };
+      const y = () => done(true), n = () => done(false);
+      el.addEventListener('loadedmetadata', y); el.addEventListener('error', n);
+      const tm = setTimeout(() => done(el.readyState > 0), 20000);
     });
-    local.file = cap;
-    publishTracks(cap, 'file');
+    if (!ok) { stopFileEl(el); return toast('This file can’t play here. Try an MP4 (H.264) file – some MKV/HEVC files are not supported on this device.', 'err'); }
+    try { await el.play(); } catch { stopFileEl(el); return toast('This file can’t play here. Try an MP4 (H.264) file.', 'err'); }
+
+    // picture: scaled canvas
+    const cap = fileCap();
+    const vw = el.videoWidth || 1280, vh = el.videoHeight || 720, audioOnly = !el.videoWidth;
+    const k = Math.min(1, cap.w / vw, cap.h / vh);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round((vw * k) / 2) * 2; canvas.height = Math.round((vh * k) / 2) * 2;
+    const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+    const stream = canvas.captureStream(0);
+    const vt = stream.getVideoTracks()[0];
+    vt.contentHint = 'motion';
+    let lastT = -1;
+    const draw = () => {
+      if (!local.file || local.file !== out) return;
+      const W = canvas.width, H = canvas.height;
+      if (audioOnly) {
+        ctx.fillStyle = '#0c0c0c'; ctx.fillRect(0, 0, W, H);
+        if (markImg.complete) { const mw = W * 0.3, mh = mw * markImg.height / markImg.width; ctx.drawImage(markImg, (W - mw) / 2, H * 0.3, mw, mh); }
+        ctx.fillStyle = '#fff'; ctx.font = `600 ${Math.round(H * 0.045)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.fillText(f.name, W / 2, H * 0.8, W * 0.9);
+      } else {
+        if (el.readyState < 2) return;
+        if (el.paused && el.currentTime === lastT) { vt.requestFrame?.(); return; } // keep the stream alive without redrawing
+        lastT = el.currentTime;
+        ctx.drawImage(el, 0, 0, W, H);
+      }
+      if (FS.subs) {
+        drawSubs(ctx, W, H, el.currentTime);
+        const cue = FS.subs.find((c) => el.currentTime >= c.start && el.currentTime <= c.end)?.txt || '';
+        const hs = $('#hostSub'); if (hs && hs.textContent !== cue) hs.textContent = cue;
+      }
+      if ((FS.logo || !paid()) && markImg.complete && markImg.naturalWidth) {
+        const mw = Math.max(48, W * 0.085), mh = mw * markImg.height / markImg.width;
+        ctx.globalAlpha = 0.55; ctx.drawImage(markImg, W - mw - W * 0.02, H * 0.03, mw, mh); ctx.globalAlpha = 1;
+      }
+      vt.requestFrame?.();
+    };
+    try { tickWorker ??= new Worker(URL.createObjectURL(new Blob([tickSrc], { type: 'text/javascript' }))); } catch { tickWorker = null; }
+    let timer = null;
+    if (tickWorker) { tickWorker.onmessage = draw; tickWorker.postMessage(Math.round(1000 / cap.fps)); }
+    else timer = setInterval(draw, Math.round(1000 / cap.fps));
+
+    // sound: WebAudio from the element (you still hear it), no full-size video capture
+    let actxF = null, srcNode = null;
+    const out = new MediaStream([vt]);
+    try {
+      actxF = new AudioContext();
+      srcNode = actxF.createMediaElementSource(el);
+      const dest = actxF.createMediaStreamDestination();
+      srcNode.connect(dest); srcNode.connect(actxF.destination);
+      if (actxF.state === 'suspended') actxF.resume().catch(() => {});
+      for (const t of dest.stream.getAudioTracks()) out.addTrack(t);
+    } catch {}
+    out._fileStop = () => {
+      tickWorker?.postMessage(0); clearInterval(timer);
+      vt.stop(); out.getAudioTracks().forEach((t) => t.stop());
+      try { srcNode?.disconnect(); actxF?.close(); } catch {}
+    };
+    el.onerror = () => { if (local.file === out) { toast('The movie stopped: this file could not be read any more.', 'err'); stopFileStream(); } };
+    local.file = out;
+    draw();
+    publishTracks(out, 'file');
     updateMe();
     socket.emit('live:start', { kind: 'file', label: f.name });
-    renderActions(); renderStage();
+    renderActions(); renderStage(); renderFileTools();
+    if (canvas.height < vh && (isNativeApp() || isMobileWeb())) toast(`Streaming at ${canvas.height}p so your phone stays smooth.`);
+  }
+  function stopFileEl(el) {
+    el.pause();
+    const src = el.getAttribute('src');
+    if (src) { URL.revokeObjectURL(src); el.removeAttribute('src'); el.load(); }
   }
   function stopFileStream(silent) {
     if (!local.file) return;
     const cap = local.file; local.file = null;
     unpublishStream(cap);
-    const el = $('#streamVideo');
-    el.pause();
-    const src = el.getAttribute('src');
-    if (src) { URL.revokeObjectURL(src); el.removeAttribute('src'); el.load(); }
+    cap._fileStop?.();
+    // a media element can only be wired into WebAudio once, so use a fresh <video> next time
+    const old = $('#streamVideo');
+    stopFileEl(old);
+    const fresh = old.cloneNode(false); fresh.removeAttribute('src'); old.replaceWith(fresh);
+    FS.subs = null;
     updateMe();
     if (!silent) socket.emit('live:stop');
-    renderActions(); renderStage();
+    renderActions(); renderStage(); renderFileTools();
+  }
+  function renderFileTools() {
+    const on = !!local.file;
+    $('#fileTools')?.classList.toggle('hidden', !on);
+    $('#hostSub')?.classList.toggle('hidden', !on || !FS.subs);
+    if ($('#subBtn')) $('#subBtn').textContent = FS.subs ? 'CC Subtitles ✓' : 'CC Subtitles';
+    if ($('#logoBtn')) $('#logoBtn').textContent = FS.logo || !paid() ? 'Logo: on' : 'Logo: off';
   }
 
   /* ---------------- speaking indicator ---------------- */
@@ -2057,6 +2170,22 @@
       // one way only: your movie streams live to everyone – nobody else needs the file
       startFileStream(f);
     };
+    $('#subBtn')?.addEventListener('click', () => {
+      if (FS.subs) { FS.subs = null; renderFileTools(); return toast('Subtitles off'); }
+      $('#pickSubs').click();
+    });
+    $('#pickSubs')?.addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      if (f.size > 5e6) return toast('That subtitle file is too big.', 'err');
+      const cues = parseSubs(await f.text());
+      if (!cues.length) return toast('No subtitles found. Use an .srt or .vtt file.', 'err');
+      FS.subs = cues; renderFileTools(); toast(`Subtitles on (${cues.length} ${cues.length === 1 ? 'line' : 'lines'}). Everyone sees them.`);
+    });
+    $('#logoBtn')?.addEventListener('click', () => {
+      if (!paid()) return window.HW?.openPro?.('Removing the Hoomie logo from your movie is part of the full Hoomie');
+      FS.logo = !FS.logo; renderFileTools();
+    });
     $('#pickStreamFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; closeSheet(); if (f) startFileStream(f); };
 
     $('#reactPicker').replaceChildren(...REACTS.map((em) => h('button', { title: 'React', onclick: () => { if (S.meta && !S.meta.reactions) return toast('The host turned reactions off'); socket.emit('react', em); } }, em)));
@@ -2089,7 +2218,7 @@
     if (S.quality === 'ultra' && !window.HW?.me?.pro) { S.quality = 'hd'; $('#quality').value = 'hd'; }
     window.HW?.onChange?.((m) => { if (S.quality === 'ultra' && !m?.pro) { S.quality = 'hd'; $('#quality').value = 'hd'; save('quality', 'hd'); } });
     $('#quality').onchange = (e) => {
-      if (e.target.value === 'ultra' && !window.HW?.me?.pro) { e.target.value = S.quality; return window.HW?.openPro?.('Ultra quality (60fps) is part of Hoomie Pro'); }
+      if (e.target.value === 'ultra' && !window.HW?.me?.pro) { e.target.value = S.quality; return window.HW?.openPro?.('Ultra quality (60fps) comes with all features unlocked'); }
       S.quality = e.target.value; save('quality', S.quality);
       const q = QUALITY[S.quality];
       local.screen?.getVideoTracks()[0]?.applyConstraints({ width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: q.fps } }).catch(() => {});

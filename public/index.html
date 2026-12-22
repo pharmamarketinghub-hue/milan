@@ -232,7 +232,7 @@
   window.hoomieToast = toast;
   $('#tokSlot').remove(); // one profile button only (see social.js)
   // plan line under "Create Room": what the free plan allows, or the Pro badge
-  const planHint = (m) => { const el = $('#planHint'); if (!el || !m) return; el.innerHTML = m.pro ? '👑 Pro · unlimited rooms · up to 12 people · no ads' : `Free: ${m.plan.freeRoomsLeft ? 'your 1 free room today' : 'today’s free room is used'} · ${m.plan.freeMaxPeople} people · <b>Get Pro ₹${m.plan.proPrice}</b>`; };
+  const planHint = (m) => { const el = $('#planHint'); if (!el || !m) return; el.innerHTML = m.pro ? '👑 Unlocked · unlimited rooms · up to 12 people · no ads' : `Free: ${m.plan.freeRoomsLeft ? 'your 1 free room today' : 'today’s free room is used'} · ${m.plan.freeMaxPeople} people · <b>Unlock all ₹${m.plan.proPrice}</b>`; };
   window.HW.onChange(planHint); planHint(window.HW.me);
   $('#planHint').onclick = () => { if (!window.HW.me?.pro) window.HW.openPro(); };
   const isApp = !!window.Capacitor?.isNativePlatform?.();
